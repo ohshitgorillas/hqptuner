@@ -1,6 +1,6 @@
 # State
 
-Phase: 11 of 11 (Agent tooling and repo guards)
-Status: phase complete
-Next: /cad-milestone (the audit gate precedes any ship)
+Phase: 1 of 0 (no active cycle)
+Status: ready to plan
+Next: /cad-phase add
 Updated: 2026-11-16

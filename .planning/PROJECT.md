@@ -12,6 +12,8 @@ A user on any supported platform installs HQPTuner, reaches it from their browse
 
 ### Validated
 
+- ✓ A fresh Windows install is reachable from other devices on the network, including the installer-started launch - v1.20.2
+- ✓ Installing a new Windows version over an existing one leaves an app that starts with its tray icon - v1.20.2
 - ✓ Plain-English "Simplified" option names for filters, modulators and dithers - v1.20.1
 - ✓ Filter narrowing over the manual's filter knowledge, with Favorites - v1.20.1
 - ✓ Easy Mode: curated filter presets with an Emphasis nudge - v1.20.1
@@ -29,10 +31,15 @@ A user on any supported platform installs HQPTuner, reaches it from their browse
 
 ### Active
 
-Milestone v1.20.2: the Windows app problems a user reported against v1.20.1, under the accepted testing policy.
+No cycle open.
 
-- [ ] A Windows user can reach HQPTuner from other devices on their network after a fresh install
-- [ ] A Windows user can install a new version over an existing one and the app starts
+Last cycle shipped: milestone v1.20.2, the Windows app problems a user reported against v1.20.1, under the accepted testing policy.
+
+- Closed 2026-11-16. Requirements WIN-01 and WIN-02. 11 phases, 341 commits since `release: 1.20.1`.
+- Audit PASS: 2 of 2 requirements traced to a verified phase, 63 of 63 acceptance criteria covered by UAT.
+- Manifest version 1.20.2, release commit `6c5edbb5`, tag `v1.20.2`, authored by `scripts/bump.sh` before this close.
+- Requirement rows: `REQUIREMENTS.md` `## Shipped`. Phase narrative: git history up to tag `v1.20.2`. Residue (deviations, UAT items, decisions): `.planning/ARCHIVE.md`.
+- Outstanding: publishing the release (`/ship dev|beta|main`) is the owner's call.
 
 ### Out of Scope
 

@@ -6,19 +6,13 @@
 
 ## Active
 
-Committed scope. Each maps to exactly one roadmap phase.
+No cycle open.
 
-### Windows app
-
-- [ ] **WIN-01**: A Windows user can open HQPTuner from another device on their network right after a fresh install, including the launch the installer starts itself.
-- [ ] **WIN-02**: A Windows user can install a new version over an existing one, and the app then starts with its tray icon and no error dialog.
+Milestone v1.20.2 shipped WIN-01 and WIN-02; their rows are under `## Shipped`. `/cad-phase add` opens the next cycle.
 
 ## Shipped
 
-Delivered and verified. Kept as rows for shipped-scope trace; git history
-holds the full requirement text. Archived out of `## Traceability` so a new
-milestone's audit starts clean (the audit seam parses only the Traceability
-table).
+Delivered and verified. Kept as rows for shipped-scope trace; git history holds the full requirement text. Archived out of `## Traceability` so a new milestone's audit starts clean (the audit seam parses only the Traceability table).
 
 | Requirement | Phase | Status | Milestone |
 |-------------|-------|--------|-----------|
