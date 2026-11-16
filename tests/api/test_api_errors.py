@@ -37,6 +37,17 @@ def deaf_client(http_client: TestClient, http_daemon: dict[str, Any]) -> TestCli
 
 
 @pytest.fixture
+def unread_forms_client(http_daemon: dict[str, Any], request: pytest.FixtureRequest) -> TestClient:
+    """An app ready on both lanes whose 8088 daemon refuses /matrix and /speakers from the start.
+
+    Readiness reads /config alone, so the app is ready while those two forms were never read.
+    """
+    http_daemon["_fail_paths"] = ["/matrix", "/speakers"]
+    client: TestClient = request.getfixturevalue("http_client")
+    return client
+
+
+@pytest.fixture
 def unloaded_client(tmp_path: Path, closed_port: int) -> Iterator[TestClient]:
     """An app started with neither lane answering, so no daemon reading was ever taken."""
     cfg = Config(
@@ -92,6 +103,13 @@ def test_form_routes_before_any_fetch_are_unavailable(unloaded_client: TestClien
     # credentials present, but neither daemon answered at start-up, so the manager
     # never completed a connect and no form fetch was ever attempted
     assert unloaded_client.get(path).status_code == 503
+
+
+@pytest.mark.parametrize("path", ["/api/matrix", "/api/speakers"])
+def test_form_routes_whose_page_the_daemon_refused_report_the_failed_read(
+    unread_forms_client: TestClient, path: str
+) -> None:
+    assert unread_forms_client.get(path).json().get("code") == "daemon_read_failed"
 
 
 # --- live routes without a connected daemon --------------------------------------
