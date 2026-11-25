@@ -3,7 +3,7 @@ status: testing
 phase: 7
 fields_version: 1
 started: 2026-11-19
-updated: 2026-11-24
+updated: 2026-11-25
 ---
 
 ## Items
@@ -66,7 +66,7 @@ evidence: The table diff is empty. make check: pytest 3676 passed; JS 12 fail, a
 
 ### 8. Source page meters, spectrum styles and aurora look unchanged
 expected: On the dev build, the Source page meters, every spectrum style and the aurora move and look as they did before the painters took dt in ms (plan 3)
-status: fail
+status: skipped
 first_pass: fail
 source: model
 evidence: SUMMARY deviation for plans 1, 2, 3, 6, 7 and 11 (task-check never rebuilt hqptuner:dev). The tests/js/model/gauges/meter/*.test.js suites judge model state, not the painted picture.
@@ -74,6 +74,7 @@ reported: fail: different rates still run at different delays. it's closer, but 
 severity: major
 cause: Owner verdict of 2026-11-23 on the rebuilt dev build, so not a pass (plan 19 Verify). The automated check plan 18 added passes at 21d07176: ok 894, 895, 938 and the other painter cases in /tmp/gate-make-o2Ve03XD.log. Diagnosis by code reading, not measured live: hqptuner/static/model/gauges/playhead.js:109 sets the playhead at a restart to `newest - delay` and from then on moves it by wall time only, so the lag is fixed by how far the stamps ran ahead of wall time when the track started. docs/spec/timing.md (The two clocks) says the playhead follows the line's lead; settledLead (:164) and followLine (:195) exist in the same file and no production code calls them. The size of the opening lead depends on the rate through the feed's stride (hqptuner/engine/meterfeed.py:116-123). No rate branch, tolerance or offset was found in the feed, delay, loop or playhead path. The 12 red tests (playhead-lag 8, playhead-motion 3, playhead-scroll 1) assert exactly the missing behavior, e.g. test_a_start_stands_one_delay_behind_the_line_when_the_paint_ran_9_ms_after_the_arrival. This is phase 8's stated bug and its success criterion 2.
 fix: left open by owner 2026-11-23: phase 8 makes the playhead follow the line
+reason: Owner decision of 2026-11-25 on the dev build rebuilt at 2026-11-25T11:58:05-08:00 (SUMMARY.md, plan 19 task 2). Asked whether the surfaces look as before the phase: "no, but that is not the correct goalpost, because they have all improved." The owner closed the item as accepted as improved; phases 8 and 9 changed these surfaces on purpose, so "look unchanged" no longer applies. The cause of the 2026-11-23 fail, the rate-dependent delay, was phase 8's bug: its 12 playhead tables pass at 22a7314f (`scripts/gate.sh make check` exit=0, log /tmp/gate-make-wblcECG1.log, `# fail 0`).
 
 ### 9. Source drawer spectrogram looks unchanged
 expected: On the dev build, the Source drawer's spectrogram scrolls and paints as before, with no seam or gap between slices (plan 2)
@@ -123,18 +124,19 @@ fix: e87d056c, retest
 
 ### 13. Suite `scripts/gate.sh make check` is green
 expected: `scripts/gate.sh make check` exits 0
-status: fail
+status: pass
 first_pass: fail
 source: model
+evidence: At 22a7314f: `scripts/gate.sh make check` exit=0, log /tmp/gate-make-wblcECG1.log: JS `# tests 5552`, `# pass 5552`, `# fail 0`; no `not ok` line. The 12 phase 8 playhead tables that held this item red now pass.
 cause: At 21d07176: `scripts/gate.sh make check` exit=2, log /tmp/gate-make-o2Ve03XD.log: pytest `3681 passed, 164 deselected`; JS `# tests 5653`, `# pass 5641`, `# fail 12`. The 12 `not ok` lines (2218-2224, 2230, 2249, 2252, 2253, 2257) are in playhead-lag.test.js (8), playhead-motion.test.js (3) and playhead-scroll.test.js (1), and `git diff --stat 503ddec8` over those three files prints nothing. No other failure. The suite stays red until phase 8 makes those tables pass.
 fix: left open by owner: phase 8 owns the 12 red tables
 
 ## Summary
 
 total: 13
-passed: 11
-failed: 2
+passed: 12
+failed: 0
 pending: 0
-skipped: 0
+skipped: 1
 blocked: 0
 reworked: 6

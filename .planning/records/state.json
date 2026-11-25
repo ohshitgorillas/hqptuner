@@ -3,8 +3,8 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 7,
-    "status": "executed",
-    "next": "/cad-verify 7",
+    "status": "phase complete",
+    "next": "/cad-milestone",
     "updated": "2026-11-25"
   },
   "phases": [
@@ -155,7 +155,7 @@
       "n": 7,
       "name": "One time base",
       "description": "a single time base, shared core structures everywhere, no duplicated code",
-      "status": "executed",
+      "status": "complete",
       "plans": [
         {
           "file": "PLAN-1.md",
