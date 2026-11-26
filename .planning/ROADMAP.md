@@ -18,6 +18,7 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 - [ ] **Phase 10: Text stays easy to read** - every piece of text the user reads has enough contrast and a face that reads at small sizes, checked at 13-inch iPad size
 - [ ] **Phase 11: Station builder** - a station can be built from scratch through the Station builder's Overview and ten steps, and a station can be deleted there
 - [ ] **Phase 12: Filter list fits in Compact** - the filter list shows whole at the Compact display format
+- [ ] **Phase 13: Spectrum options above the spectrum** - some of the Spectrum options sit above the spectrum, in line with SOURCE, as on the spectrogram page
 
 ## Phase Details
 
@@ -189,4 +190,17 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 1. At Compact, every filter picker's list shows all its entries inside the sheet, with no entry clipped and no scrolling.
 2. At Normal and Expanded the filter list is laid out as it is today.
 3. Every row of the list stays the same height and type size as today; the fit does not come from shrinking text.
+
+### Phase 13: Spectrum options above the spectrum
+
+**Goal:** Some of the Spectrum options sit above the spectrum, in line with SOURCE, the way the spectrogram page carries its options.
+
+**Depends on:** Nothing
+
+**Success Criteria:**
+
+1. The Spectrum options the owner names, fixed before planning, show above the spectrum on the same line as SOURCE.
+2. Each moved option does what it did where it was, and shows in one place only.
+3. The options not named stay where they are today.
+4. The line fits at Compact, Normal and Expanded without wrapping or clipping.
 

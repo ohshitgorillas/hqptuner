@@ -291,6 +291,13 @@
       "description": "the filter list shows whole at the Compact display format",
       "status": "unplanned",
       "plans": []
+    },
+    {
+      "n": 13,
+      "name": "Spectrum options above the spectrum",
+      "description": "some of the Spectrum options sit above the spectrum, in line with SOURCE, as on the spectrogram page",
+      "status": "unplanned",
+      "plans": []
     }
   ],
   "requirements": [
