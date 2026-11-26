@@ -18,7 +18,7 @@ import { edit } from "../../../../hqptuner/static/store/actions.js";
 import { pickApplyMode, showTab } from "../../../../hqptuner/static/store/faceplate/drawer.js";
 import { drawerTree, fire } from "../../support/rendered/drawer-render.js";
 import { resetDrawerStore } from "../../support/rendered/drawer-stage.js";
-import { seedReadings } from "../../support/readings.js";
+import { fieldReading, seedReadings } from "../../support/readings.js";
 import { ok, stagingWire } from "../../support/wire/wire.js";
 import { elements, attr, classes, hasAttr, text } from "../../support/markup.js";
 
@@ -296,12 +296,21 @@ test("test_a_note_prints_what_its_function_reads_now_after_it_changes", () => {
   assert.equal(noteText(schema), "second");
 });
 
+/** The backends the daemon's form lists for the group tests. */
+const BACKENDS = ["net", "alsa", "combo"].map((value) => ({ value, label: value }));
+
 /**
- * Whether the net group is hidden while the schema names `backend`, or null when the group is missing.
+ * Whether the net group is hidden while the schema names `backend` and the daemon's form lists the backends of
+ * `BACKENDS`, or null when the group is missing.
  *
  * @param {string} backend
  */
-const netHidden = (backend) => {
+const netHidden = async (backend) => {
+  await seedReadings({
+    volume_max: -3,
+    mode: "pcm",
+    backend: fieldReading(backend, { choices: BACKENDS }),
+  });
   const schema = drawerOf([{ group: "net", label: "net", rows: [{ key: "volume_max" }] }], { group: () => backend });
   const grp = markup(schema).find((e) => attr(e, "data-be") === "net");
   return grp ? hasAttr(grp, "hidden") : null;
@@ -314,8 +323,8 @@ const SHOWN = [
 ];
 
 for (const row of SHOWN) {
-  test(`test_${row.name}`, () => {
-    assert.equal(netHidden(row.backend), row.want);
+  test(`test_${row.name}`, async () => {
+    assert.equal(await netHidden(row.backend), row.want);
   });
 }
 

@@ -17,6 +17,7 @@ import { effective } from "../../../../hqptuner/static/store/resolve.js";
 import { pickChannelLayout } from "../../../../hqptuner/static/store/faceplate/drawers/output.js";
 import { configRoute, fire } from "../../support/rendered/drawer-render.js";
 import {
+  BOTH_BACKENDS,
   BOTH_FILE,
   outputMarkup,
   outputTree,
@@ -104,6 +105,27 @@ test("test_the_alsa_backend_shows_only_its_own_device_picker", async () => {
 
 test("test_the_combo_backend_shows_both_device_pickers", async () => {
   assert.deepEqual(await shownPickers("combo"), ["net_device", "alsa_device"]);
+});
+
+/** Load the daemon whose form lists only the network backend and Combo, with Combo in force. */
+async function loadWithoutAlsa() {
+  file = { ...BOTH_FILE, backend: "combo" };
+  await seedForm(served(wire), { backend: BOTH_BACKENDS.filter((option) => option.value !== "alsa") });
+}
+
+test("test_a_daemon_without_alsa_shows_no_alsa_group_under_combo", async () => {
+  await loadWithoutAlsa();
+  const groups = outputMarkup().filter((e) => attr(e, "data-be") !== undefined && !hasAttr(e, "hidden"));
+  assert.deepEqual([...new Set(groups.map((e) => attr(e, "data-be")))], ["network"]);
+});
+
+test("test_a_daemon_without_alsa_shows_no_alsa_device_picker_under_combo", async () => {
+  await loadWithoutAlsa();
+  const pickers = outputMarkup().filter((e) => classes(e).includes("devpick"));
+  assert.deepEqual(
+    pickers.map((e) => attr(e, "data-k")),
+    ["net_device"],
+  );
 });
 
 test("test_the_mode_row_offers_pcm_and_sdm_only", () => {

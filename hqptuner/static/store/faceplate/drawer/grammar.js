@@ -211,7 +211,8 @@ export function rowShown(row, tab) {
 }
 
 /**
- * Whether a backend group is shown: the schema names its backend or `combo`, or names none.
+ * Whether a backend group is shown: the daemon's form lists that backend, and the schema names it or `combo`; a schema
+ * naming no backend shows every group. Until the form's backends are served, none shows.
  *
  * @param {DrawerSchema} drawer
  * @param {string} group
@@ -219,7 +220,9 @@ export function rowShown(row, tab) {
  */
 export function groupShown(drawer, group) {
   const backend = drawer.group?.();
-  return backend === undefined || backend === group || backend === "combo";
+  if (backend === undefined) return true;
+  const listed = rowOptions("backend").some((option) => String(option.value) === group);
+  return listed && (backend === group || backend === "combo");
 }
 
 /**

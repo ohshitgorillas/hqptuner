@@ -55,6 +55,13 @@ const DEVICE_OPTIONS = {
   alsa_device: [{ value: ALSA, label: "HDA NVidia: HDMI 0" }],
 };
 
+/** The backends a daemon with every backend's form fields lists, as the `backend` select gives them. */
+export const BOTH_BACKENDS = [
+  { value: "network", label: "Network" },
+  { value: "alsa", label: "ALSA" },
+  { value: "combo", label: "Combo" },
+];
+
 /**
  * A reading carrying `choices`: the served reading itself with them set, else a reading of the plain value.
  *
@@ -67,8 +74,8 @@ function withChoices(entry, choices) {
 }
 
 /**
- * Load the readings the daemon serves, each carrying the choices the form lists for its field: the device fields' own,
- * `options` over them; a reading that is a plain value is served as a reading of that value, an already served one keeps
+ * Load the readings the daemon serves, each carrying the choices the form lists for its field: the device fields' own
+ * and both backends, `options` over them; a reading that is a plain value is served as a reading of that value, an already served one keeps
  * its members.
  *
  * @param {Record<string, unknown>} readings
@@ -76,7 +83,7 @@ function withChoices(entry, choices) {
  */
 export async function seedForm(readings, options = {}) {
   /** @type {Record<string, { value: string, label: string }[]>} */
-  const listed = { ...DEVICE_OPTIONS, ...options };
+  const listed = { ...DEVICE_OPTIONS, backend: BOTH_BACKENDS, ...options };
   await seedReadings(
     Object.fromEntries(
       Object.entries(readings).map(([name, entry]) => [
