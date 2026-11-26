@@ -58,6 +58,11 @@ Name it in a test's arguments (or `usefixtures`) to have the HTTP fake serve HQP
 read from `tests/support/fixtures/config-form-6.2.1.html`, instead of its small hand-made one. The form's `backend` and
 `channels` follow `stack.http_state`; the rest is as HQPlayer served it. The default form returns after the module.
 
+`staged_changes` — function-scoped, yields a call
+-------------------------------------------------
+Reads the staged buffer through the app (`GET /api/config/pending`), flattened to one value per setting name: a
+restore-lane setting under its name, a live-lane one as `<key>.<arg>`.
+
 `browser` — module-scoped, yields `playwright.sync_api.Browser`
 ----------------------------------------------------------------
 
@@ -84,11 +89,12 @@ Controls are addressed by machine identity: `data-testid` on the shell chrome,
 `data-k` on every field wrapper, `data-v` on every option row.
 """
 
+import functools
 import http.client
 import json
 import urllib.parse
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -113,6 +119,7 @@ __all__ = [
     "session_archive",
     "session_start",
     "stack",
+    "staged_changes",
 ]
 
 #: The HQPlayer release whose captured `/config` form `real_form` has the HTTP fake serve.
@@ -293,6 +300,19 @@ def _serve_real_form(stack: stack_support.Stack, *, on: bool) -> bool:
     state["_real_form"] = REAL_FORM_RELEASE if on else None
     with state.condition:
         return bool(state.condition.wait_for(lambda: state["_config_reads"] >= arrived, timeout=FORM_SWITCH_TIMEOUT))
+
+
+def _staged_changes(page: Page, base_url: str) -> dict[str, str]:
+    """The app's staged buffer as `GET /api/config/pending` answers it, flattened to one value per setting name."""
+    buffer = page.request.get(f"{base_url}/api/config/pending").json()
+    live = {f"{key}.{arg}": value for key, args in buffer["live"].items() for arg, value in args.items()}
+    return {**buffer["http"], **live}
+
+
+@pytest.fixture
+def staged_changes(page: Page, stack: stack_support.Stack) -> Callable[[], dict[str, str]]:
+    """A call that reads what the app holds staged, from the app and never from the page's copy."""
+    return functools.partial(_staged_changes, page, stack.base_url)
 
 
 @pytest.fixture(scope="module")

@@ -1,8 +1,8 @@
 """Channels and DAC bits, changed in the Output drawer, stage real changes.
 
 The HTTP fake serves HQPlayer's captured 6.2.1 `/config` form (the `real_form` fixture). In the Output drawer's Format
-tab a user switches the channel layout and types into the number boxes; what is staged is read back from
-`GET /api/config/pending` through the app, never from the page's copy.
+tab a user switches the channel layout and types into the number boxes; what is staged is read from the app's own
+staged buffer, never from the page's copy.
 
 Policy notes:
 
@@ -142,8 +142,8 @@ def _type_into(page: Page, box: Locator, value: str) -> str:
     return before
 
 
-def _staged(page: Page, stack: stack_support.Stack, row: str | None = None) -> dict[str, str]:
-    """What the app holds staged, every setting's staged value by name.
+def _staged(page: Page, staged_changes: Callable[[], dict[str, str]], row: str | None = None) -> dict[str, str]:
+    """What the app holds staged.
 
     With `row`, first waits for that row to show an edit against it, so the answer is read once the edit has landed; a
     row that never shows one reads as nothing waited for, and the answer says what is staged all the same.
@@ -151,28 +151,27 @@ def _staged(page: Page, stack: stack_support.Stack, row: str | None = None) -> d
     if row is not None:
         with contextlib.suppress(PlaywrightTimeout):
             page.locator(f"{row}{DIRTY}").wait_for(state="attached", timeout=SETTLE_MS)
-    buffer = page.request.get(f"{stack.base_url}/api/config/pending").json()
-    live = {f"{key}.{arg}": value for key, args in buffer["live"].items() for arg, value in args.items()}
-    return {**buffer["http"], **live}
+    return staged_changes()
 
 
 @pytest.mark.usefixtures("real_form")
 @pytest.mark.parametrize(
-    ("start", "layout"),
+    "move",
     [(OTHER_LAYOUT, "2"), (DEFAULT_CHANNELS, "6"), (DEFAULT_CHANNELS, "8")],
 )
 def test_a_layout_picked_from_another_stages_its_channel_count(
     page: Page,
     stack: stack_support.Stack,
     engine_channels: Callable[[str], None],
-    start: str,
-    layout: str,
+    staged_changes: Callable[[], dict[str, str]],
+    move: tuple[str, str],
 ) -> None:
     """Stereo, 5.1 or 7.1, picked from another layout that the switch shows lit, stages its channel count alone."""
+    start, layout = move
     engine_channels(start)
     lit = _start_on(page, stack, start)
     _pick(page, layout)
-    assert (lit, _staged(page, stack, CHANNELS_ROW)) == (start, {"channels": layout})
+    assert (lit, _staged(page, staged_changes, CHANNELS_ROW)) == (start, {"channels": layout})
 
 
 @pytest.mark.usefixtures("real_form")
@@ -188,26 +187,32 @@ def test_manual_shows_the_channel_count_in_force_in_an_enabled_box(
 
 @pytest.mark.usefixtures("real_form")
 def test_manual_picked_from_a_layout_stages_nothing(
-    page: Page, stack: stack_support.Stack, engine_channels: Callable[[str], None]
+    page: Page,
+    stack: stack_support.Stack,
+    engine_channels: Callable[[str], None],
+    staged_changes: Callable[[], dict[str, str]],
 ) -> None:
     """Manual, picked from a layout, is lit on the switch while the staged buffer stays empty."""
     engine_channels(OTHER_LAYOUT)
     _start_on(page, stack, OTHER_LAYOUT)
     _pick(page, "manual")
     _manual_box(page)
-    assert (_lit(page), _staged(page, stack)) == ("manual", {})
+    assert (_lit(page), _staged(page, staged_changes)) == ("manual", {})
 
 
 @pytest.mark.usefixtures("real_form")
 def test_a_channel_count_typed_into_the_manual_box_stages_it(
-    page: Page, stack: stack_support.Stack, engine_channels: Callable[[str], None]
+    page: Page,
+    stack: stack_support.Stack,
+    engine_channels: Callable[[str], None],
+    staged_changes: Callable[[], dict[str, str]],
 ) -> None:
     """A different channel count typed over the one the Manual box holds stages that count alone."""
     engine_channels(OTHER_LAYOUT)
     _start_on(page, stack, OTHER_LAYOUT)
     _pick(page, "manual")
     before = _type_into(page, _manual_box(page), MANUAL_TYPED)
-    assert (before, _staged(page, stack, CHANNELS_ROW)) == (OTHER_LAYOUT, {"channels": MANUAL_TYPED})
+    assert (before, _staged(page, staged_changes, CHANNELS_ROW)) == (OTHER_LAYOUT, {"channels": MANUAL_TYPED})
 
 
 @pytest.mark.usefixtures("real_form")
@@ -218,16 +223,20 @@ def test_dac_bits_shows_the_value_the_form_gives(page: Page, stack: stack_suppor
 
 
 @pytest.mark.usefixtures("real_form")
-def test_a_dac_bits_value_inside_the_limits_stages_that_value(page: Page, stack: stack_support.Stack) -> None:
+def test_a_dac_bits_value_inside_the_limits_stages_that_value(
+    page: Page, stack: stack_support.Stack, staged_changes: Callable[[], dict[str, str]]
+) -> None:
     """A DAC bits value typed inside 0 to 32 over the form's own stages that value alone."""
     _drawer(page, stack)
     before = _type_into(page, _bits_box(page), BITS_INSIDE)
-    assert (before, _staged(page, stack, BITS_ROW)) == (FORM_BITS, {"net_bits": BITS_INSIDE})
+    assert (before, _staged(page, staged_changes, BITS_ROW)) == (FORM_BITS, {"net_bits": BITS_INSIDE})
 
 
 @pytest.mark.usefixtures("real_form")
-def test_a_dac_bits_value_beyond_the_limit_stages_the_limit(page: Page, stack: stack_support.Stack) -> None:
+def test_a_dac_bits_value_beyond_the_limit_stages_the_limit(
+    page: Page, stack: stack_support.Stack, staged_changes: Callable[[], dict[str, str]]
+) -> None:
     """A 64 typed over the form's DAC bits stages one change, of 32, and no 64 is staged anywhere."""
     _drawer(page, stack)
     before = _type_into(page, _bits_box(page), BITS_BEYOND)
-    assert (before, _staged(page, stack, BITS_ROW)) == (FORM_BITS, {"net_bits": BITS_LIMIT})
+    assert (before, _staged(page, staged_changes, BITS_ROW)) == (FORM_BITS, {"net_bits": BITS_LIMIT})
