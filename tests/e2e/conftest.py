@@ -52,6 +52,13 @@ staged" of a freshly loaded page without racing the answer — the leak surfaces
 assertion failing. Anything else server-side a new test learns to mutate belongs
 in that fixture too.
 
+`real_form` — function-scoped, yields nothing
+---------------------------------------------
+Name it in a test's arguments to have the HTTP fake serve HQPlayer's own 6.2.1 `/config` form, read from
+`tests/support/fixtures/config-form-6.2.1.html`, instead of its small hand-made one. The form's `backend`,
+`channels` and `alsa_bits` follow `stack.http_state`; the rest is as HQPlayer served it. The default form returns
+after the test.
+
 `browser` — module-scoped, yields `playwright.sync_api.Browser`
 ----------------------------------------------------------------
 
@@ -103,10 +110,20 @@ __all__ = [
     "clean_slate",
     "page",
     "pytest_collection_modifyitems",
+    "real_form",
     "session_archive",
     "session_start",
     "stack",
 ]
+
+#: The HQPlayer release whose captured `/config` form `real_form` has the HTTP fake serve.
+REAL_FORM_RELEASE = "6.2.1"
+
+#: A setting only the captured form lists: the small form the fake serves by default has no `integrator` select.
+REAL_FORM_MARK = "integrator"
+
+#: Ceiling on the app reading a changed `/config` form on its next poll.
+FORM_SWITCH_TIMEOUT = 15.0
 
 #: Ceiling on one reset call. Generous — the app is on loopback and answering
 #: already, so a reset that takes this long is a hang worth failing on.
@@ -255,6 +272,49 @@ def clean_slate(stack: stack_support.Stack, session_start: tuple[set[str], set[s
             raise _ResetIncompleteError(presets=presets - started_with)
     for name in sorted(live - live_at_start):
         _call(f"{base}/api/livepresets/{urllib.parse.quote(name, safe='')}", "DELETE")
+
+
+class _FormNotServedError(RuntimeError):
+    """The app did not read the captured form within the ceiling, so the test would run on the small default."""
+
+    def __init__(self) -> None:
+        super().__init__(f"the app never read the captured {REAL_FORM_RELEASE} form within {FORM_SWITCH_TIMEOUT}s")
+
+
+def _serves_real_form(base_url: str) -> bool:
+    """Whether `/api/config` serves choices for `REAL_FORM_MARK`, which only the captured form lists."""
+    config = _call(f"{base_url}/api/config", "GET")
+    fields = config.get("fields") if isinstance(config, dict) else None
+    reading = fields.get(REAL_FORM_MARK) if isinstance(fields, dict) else None
+    return isinstance(reading, dict) and bool(reading.get("choices"))
+
+
+def _serve_real_form(stack: stack_support.Stack, *, on: bool) -> bool:
+    """Have the HTTP fake serve the captured form, or the small default, and wait for the app to read it.
+
+    The app's own polls write the fake's `_requests` through `NotifyingState`, which wakes the wait. Whether the app
+    was serving the form asked for when the wait ended; a timeout is quiet.
+    """
+    stack.http_state["_real_form"] = REAL_FORM_RELEASE if on else None
+    with stack.http_state.condition:
+        return stack.http_state.condition.wait_for(
+            lambda: _serves_real_form(stack.base_url) is on, timeout=FORM_SWITCH_TIMEOUT
+        )
+
+
+@pytest.fixture
+def real_form(stack: stack_support.Stack) -> Iterator[None]:
+    """Have the HTTP fake serve HQPlayer's own 6.2.1 `/config` form for this test, the small default after it.
+
+    Both switches wait for the app to have read the form asked for, so the test starts on the real form and the next
+    test never starts on it.
+    """
+    try:
+        if not _serve_real_form(stack, on=True):
+            raise _FormNotServedError
+        yield
+    finally:
+        _serve_real_form(stack, on=False)
 
 
 @pytest.fixture(scope="module")

@@ -51,6 +51,11 @@ TERMINATE_TIMEOUT = 5.0
 #: `_log_started_message`). It is logged at INFO, so the stack sets that level rather than inheriting one.
 SERVING_LINE = re.compile(rb"Uvicorn running on https?://\S+:(\d+)")
 
+#: The HQPlayer release whose captured current choices the fake's config file carries from the start. The app reads the
+#: file once per connection, so it is told before the app starts; the form it serves stays the small default until a
+#: test asks for the captured one (`real_form` in conftest).
+REAL_FILE_RELEASE = "6.2.1"
+
 #: The app's log level: the lowest that still logs `SERVING_LINE`.
 APP_LOG_LEVEL = "INFO"
 
@@ -365,7 +370,7 @@ def stack(tmp: Path) -> Iterator[Stack]:
     control_state: dict[str, str] = dict(DEFAULTS)
     control_log = NotifyingLog()
     control = spawn_control(control_state, control_log)
-    http_state = NotifyingState(fake_http.state())
+    http_state = NotifyingState(fake_http.state(_real_file=REAL_FILE_RELEASE))
     http = fake_http.spawn(http_state)
     metering = fake_metering.Stream()
     meter = fake_metering.spawn_stream(metering)

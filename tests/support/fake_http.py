@@ -25,6 +25,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 from fake_config_xml import adopt_cfg, cfg_xml, elem_attr
+from realforms import config_form, real_config_html
 
 #: Guards every read-modify-write of a served state dict. Handlers run on their
 #: own threads (see `_Server`), and the read lane mutates state too — it counts
@@ -100,6 +101,8 @@ def _working_member(st: dict[str, Any]) -> str:
 
 def _backup_zip(st: dict[str, Any]) -> bytes:
     xml = cfg_xml(st)
+    if st.get("_real_file"):
+        xml = _real_form_file(st, xml)
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:
         z.writestr(_working_member(st), xml)
@@ -111,8 +114,64 @@ def _backup_zip(st: dict[str, Any]) -> bytes:
     return out.getvalue()
 
 
+#: The committed form's selects and number inputs whose current choice follows the state key of the same name, when
+#: the state holds one: the rest of the form is served as HQPlayer wrote it.
+_REAL_FORM_SELECTS = ("backend",)
+_REAL_FORM_NUMBERS = ("channels", "alsa_bits")
+
+
+def _real_form_render(st: dict[str, Any]) -> str:
+    """GET /config as the HQPlayer release named by ``_real_form`` serves it, from the committed capture.
+
+    The state keys in the two tables above are laid over the capture, so a restore the app applies reads back as the
+    daemon would show it. Nothing else of the markup is derived here."""
+    page = real_config_html(st["_real_form"])
+    for name in _REAL_FORM_SELECTS:
+        if name in st:
+            page = _choose(page, name, str(st[name]))
+    for name in _REAL_FORM_NUMBERS:
+        if name in st:
+            page = _fill(page, name, str(st[name]))
+    return page
+
+
+def _choose(page: str, name: str, value: str) -> str:
+    """``page`` with the ``name`` select's ``selected`` mark moved to the option holding ``value``."""
+
+    def moved(select: re.Match[str]) -> str:
+        options = select[2].replace(" selected", "")
+        mark = f'<option value="{value}"'
+        return select[1] + options.replace(mark, f"{mark} selected", 1) + select[3]
+
+    return re.sub(rf'(<select name="{name}">)(.*?)(</select>)', moved, page, flags=re.DOTALL)
+
+
+def _fill(page: str, name: str, value: str) -> str:
+    """``page`` with the ``name`` number input's value set to ``value``."""
+    return re.sub(rf'(<input type="number" name="{name}" value=")[^"]*(")', lambda m: m[1] + value + m[2], page)
+
+
+#: The captured form's selects the config file carries on ``<engine>`` under another name: form name -> attribute.
+_REAL_FORM_ENGINE_ATTRS = {
+    "sdm_conversion": "sdm_conversion",
+    "integrator": "sdm_integrator",
+    "pcm_conversion": "pdm_conv",
+}
+
+
+def _real_form_file(st: dict[str, Any], xml: bytes) -> bytes:
+    """``xml`` with the ``<engine>`` attributes the release ``_real_file`` names holds its current choices in.
+
+    A state key named like a form field overrides the capture's own, so the file the app reads agrees with the form."""
+    current = {field["name"]: field["value"] for field in config_form(real_config_html(st["_real_file"]))["fields"]}
+    attrs = "".join(f'{attr}="{st.get(name, current[name])}" ' for name, attr in _REAL_FORM_ENGINE_ATTRS.items())
+    return xml.replace(b"<engine ", f"<engine {attrs}".encode(), 1)
+
+
 def _http_render(st: dict[str, Any]) -> str:
     """GET /config form — the read side, rendered from state."""
+    if st.get("_real_form"):
+        return _real_form_render(st)
     opts = "".join(
         f'<option value="{v}"{" selected" if st["backend"] == v else ""}>{v}</option>' for v in ("alsa", "network")
     )
@@ -589,6 +648,12 @@ def state(**extra: object) -> dict[str, Any]:
         # another: the window after a preset load, before the form catches up.
         # None means the two routes agree, which is the ordinary case.
         "_form_net_device": None,
+        # the HQPlayer release whose captured form GET /config serves in place of the small one below; None
+        # keeps the small one, which every suite but the browser's real-form cases reads
+        "_real_form": None,
+        # the same release, for the config file: GET /backup carries that capture's current choices on <engine>. The
+        # app reads the file once per connection, so a case that wants them asks before the app starts.
+        "_real_file": None,
         # the endpoints GET /config offers as net_device options
         "_net_endpoints": ["S26/hw:CARD=Output,DEV=0", "S30/hw:CARD=Other,DEV=0"],
         "_saved": {},
