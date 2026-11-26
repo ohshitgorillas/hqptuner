@@ -176,10 +176,16 @@ class FileSelector:
 
 @dataclass(frozen=True)
 class BoundsSelector:
-    """Required numeric bounds; a None source means no daemon source is known."""
+    """Required numeric bounds; a None source means no daemon source is known.
+
+    A stated limit stands in for one the daemon's form leaves out; a limit the form gives always wins.
+    """
 
     source: Literal["config_form", "matrix_form", "speakers_form", "volume_range"] | None
     key: str
+    stated_min: int | float | None = None
+    stated_max: int | float | None = None
+    stated_step: int | float | None = None
 
 
 @dataclass(frozen=True)

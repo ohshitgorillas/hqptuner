@@ -1,6 +1,8 @@
 """Numeric limits require complete, current evidence from their daemon source."""
 
+import re
 from functools import partial
+from pathlib import Path
 from typing import Literal
 
 import pytest
@@ -18,12 +20,23 @@ LIMITS = ("min", "max", "step")
 FORM_LIMITS = '<input type="number" name="gain_comp" min="-13.5" max="7.25" step="0.125">'
 OTHER_LIMITS = '<input type="number" name="channels" min="3" max="19" step="2">'
 RANGE = {"min": "-61.5", "max": "4.25", "step": "0.25"}
+FIXTURES = Path(__file__).parent.parent / "support" / "fixtures"
+RELEASES = ("6.0.4", "6.2.1")
+STEEPNESS = {"min": 0.1, "max": 10, "step": 0.1}
 
 
 def take_form(readings: Readings, html: str, generation: int = GENERATION) -> None:
     readings.take_file(
         generation=generation,
         config_form=parse_config_form(f'<form method="post">{html}</form>'),
+    )
+
+
+def take_real_forms(readings: Readings, release: str, config_html: str | None = None) -> None:
+    readings.take_file(
+        generation=GENERATION,
+        config_form=parse_config_form(config_html or (FIXTURES / f"config-form-{release}.html").read_text()),
+        matrix_form=parse_matrix_form((FIXTURES / f"matrix-{release}.html").read_text()),
     )
 
 
@@ -265,3 +278,43 @@ def test_ending_newer_engine_view_does_not_revive_old_file_bounds(maximum: float
         None,
         {"min": -13.5, "max": maximum, "step": 0.125},
     )
+
+
+# Break: leave a field without limits because the form gives no step, or no min and max, or state the wrong ones.
+@pytest.mark.parametrize("release", RELEASES)
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("channels", {"min": 2, "max": 32, "step": 1}),
+        ("alsa_offset", {"min": 0, "max": 31, "step": 1}),
+        ("alsa_bits", {"min": 0, "max": 32, "step": 1}),
+        ("alsa_period", {"min": -1, "max": 250, "step": 1}),
+        ("net_bits", {"min": 0, "max": 32, "step": 1}),
+        ("net_period", {"min": -1, "max": 250, "step": 1}),
+        ("fixed_volume", {"min": -60, "max": 0, "step": 0.1}),
+        ("volume_max", {"min": -120, "max": 12, "step": 0.1}),
+        ("volume_min", {"min": -120, "max": 0, "step": 0.1}),
+        ("defaults_volume", {"min": -60, "max": 0, "step": 0.1}),
+        ("post_loudness_lowsteep", STEEPNESS),
+        ("post_loudness_highsteep", STEEPNESS),
+    ],
+)
+def test_real_form_silence_is_filled_by_the_stated_limit(release: str, name: str, expected: Bounds) -> None:
+    readings = Readings()
+    take_real_forms(readings, release)
+    row = query.field(name)
+    assert row is not None
+    assert bounds_of(readings, row) == expected
+
+
+# Break: let a stated step override the one the daemon's form gives.
+@pytest.mark.parametrize("step", [2, 5])
+def test_the_forms_own_step_beats_the_stated_one(step: int) -> None:
+    html = (FIXTURES / "config-form-6.2.1.html").read_text()
+    readings = Readings()
+    take_real_forms(readings, "6.2.1", re.sub(r'(<input[^>]*name="channels")', rf'\1 step="{step}"', html))
+    row = query.field("channels")
+    assert row is not None
+    bounds = bounds_of(readings, row)
+    assert bounds is not None
+    assert bounds["step"] == step

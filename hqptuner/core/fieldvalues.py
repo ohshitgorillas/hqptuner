@@ -90,10 +90,14 @@ def _number(value: object) -> int | float | None:
     return value if math.isfinite(value) else None
 
 
-def _bounds(evidence: FormField) -> Bounds | None:
-    minimum = _number(evidence.get("min"))
-    maximum = _number(evidence.get("max"))
-    step = _number(evidence.get("step"))
+def _stood_in(reported: int | float | None, stated: int | float | None) -> int | float | None:
+    return stated if reported is None else reported
+
+
+def _bounds(evidence: FormField, selector: BoundsSelector) -> Bounds | None:
+    minimum = _stood_in(_number(evidence.get("min")), selector.stated_min)
+    maximum = _stood_in(_number(evidence.get("max")), selector.stated_max)
+    step = _stood_in(_number(evidence.get("step")), selector.stated_step)
     if minimum is None or maximum is None or step is None:
         return None
     return Bounds(min=minimum, max=maximum, step=step)
@@ -128,4 +132,4 @@ def bounds_of(readings: Readings, row: Field) -> Bounds | None:
     source = Source.ENGINE if selector.source == "volume_range" else Source.FILE
     if not _current(readings, source, selector.source):
         return None
-    return _bounds(_evidence(readings, selector))
+    return _bounds(_evidence(readings, selector), selector)

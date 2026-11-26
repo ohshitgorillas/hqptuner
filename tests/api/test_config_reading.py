@@ -11,17 +11,30 @@ from fastapi import FastAPI
 from virtual_clock import VirtualClock
 
 from hqptuner.api.routes import config
-from hqptuner.conf.formparse import parse_config_form
+from hqptuner.conf.formparse import parse_config_form, parse_matrix_form
 from hqptuner.config import Config
 from hqptuner.core.lifecycle import Fact
 from hqptuner.core.manager import ConnectionManager
 from hqptuner.core.pending import PendingStore
+from hqptuner.core.readings import Readings
 
 CONFIG = "/api/config"
 FILE_GENERATION = 17
 TITLE = "fixture-title"
 METADATA = ("profiles", "active_preset", "device_caps", "info", "release", "license", "app_version")
+FIXTURES = Path(__file__).parent.parent / "support" / "fixtures"
 SETTING_KEYS = {"engine", "file", "staged", "lane", "show", "restarts", "diverges", "bounds"}
+
+
+def take_real_form(readings: Readings, release: str, kind: str) -> set[str]:
+    html = (FIXTURES / f"{kind}-{'form-' if kind == 'config' else ''}{release}.html").read_text()
+    if kind == "config":
+        form = parse_config_form(html)
+        readings.take_file(generation=FILE_GENERATION, config_form=form)
+    else:
+        form = parse_matrix_form(html)
+        readings.take_file(generation=FILE_GENERATION, matrix_form=form)
+    return {field["name"] for field in form["fields"] if field["type"] == "number" and field["name"] is not None}
 
 
 @dataclass
@@ -116,3 +129,14 @@ async def test_config_metadata_is_served_as_readonly_fields(config_app: ConfigAp
 async def test_config_metadata_preserves_daemon_info(config_app: ConfigApp, product: str) -> None:
     config_app.manager.readings.info = {"product": product}
     assert (await config_app.field("info")).get("value") == {"product": product}
+
+
+# Break: drop a number setting of the daemon's real form because its limits are incomplete.
+@pytest.mark.parametrize("kind", ["config", "matrix"])
+@pytest.mark.parametrize("release", ["6.0.4", "6.2.1"])
+async def test_config_serves_every_number_input_of_the_real_forms_with_limits(
+    config_app: ConfigApp, release: str, kind: str
+) -> None:
+    inputs = take_real_form(config_app.manager.readings, release, kind)
+    fields = (await config_app.reading())["fields"]
+    assert {name for name in inputs if fields.get(name, {}).get("bounds") is not None} == inputs

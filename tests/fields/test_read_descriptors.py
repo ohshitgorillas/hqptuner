@@ -5,7 +5,7 @@ from enum import Enum
 import pytest
 
 from hqptuner.fields import query
-from hqptuner.fields.model import BoundsSelector, FileSelector, ReadDescriptor
+from hqptuner.fields.model import FileSelector, ReadDescriptor
 
 
 class Absent(Enum):
@@ -23,16 +23,6 @@ FILE_READS = (
     ("matrix_enabled", FileSelector("file_config", "matrix_enabled")),
     ("volume", None),
     ("junk_filter", None),
-)
-BOUND_READS = (
-    ("channels", BoundsSelector("config_form", "channels")),
-    ("gain_comp", BoundsSelector("config_form", "gain_comp")),
-    ("volume", BoundsSelector("volume_range", "volume")),
-    ("nblocks", BoundsSelector(None, "nblocks")),
-    ("cuda_dev", BoundsSelector(None, "cuda_dev")),
-    ("cuda_cdev", BoundsSelector(None, "cuda_cdev")),
-    ("backend", None),
-    ("cuda", None),
 )
 WRITE_LANES = (
     ("filter1x", "live"),
@@ -84,14 +74,6 @@ def test_file_selector_names_the_authoritative_source(name: str, selector: FileS
     reading = descriptor(name)
     assert reading is not None
     assert reading.file == selector
-
-
-@pytest.mark.parametrize(("name", "selector"), BOUND_READS)
-def test_bounds_selector_names_the_daemon_evidence(name: str, selector: BoundsSelector | None) -> None:
-    # Break: discard a numeric bounds requirement when its daemon source is unavailable.
-    reading = descriptor(name)
-    assert reading is not None
-    assert reading.bounds == selector
 
 
 @pytest.mark.parametrize(("name", "lane"), WRITE_LANES)

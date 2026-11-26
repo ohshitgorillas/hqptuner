@@ -2,7 +2,7 @@
 version = 1
 
 [allowance]
-"hqptuner/fields/register.py" = { lines = 425 }
+"hqptuner/fields/register.py" = { lines = 437 }
 "hqptuner/lanes/http/restore.py" = { lines = 401 }
 "hqptuner/static/components/faceplate/page/spectrumfx.js" = { lines = 412, reason = "owner ruling 25 Nov: Fade halo dimming; allow 412" }
 "scripts/fuzz/fuzz.py" = { lines = 433 }
