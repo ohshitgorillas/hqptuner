@@ -298,6 +298,13 @@
       "description": "some of the Spectrum options sit above the spectrum, in line with SOURCE, as on the spectrogram page",
       "status": "unplanned",
       "plans": []
+    },
+    {
+      "n": 14,
+      "name": "Settings show their values and choices",
+      "description": "every setting shows its current value and its full list of choices, and a pick stages a real change",
+      "status": "unplanned",
+      "plans": []
     }
   ],
   "requirements": [

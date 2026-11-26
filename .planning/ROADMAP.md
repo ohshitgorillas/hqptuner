@@ -19,6 +19,7 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 - [ ] **Phase 11: Station builder** - a station can be built from scratch through the Station builder's Overview and ten steps, and a station can be deleted there
 - [ ] **Phase 12: Filter list fits in Compact** - the filter list shows whole at the Compact display format
 - [ ] **Phase 13: Spectrum options above the spectrum** - some of the Spectrum options sit above the spectrum, in line with SOURCE, as on the spectrogram page
+- [ ] **Phase 14: Settings show their values and choices** - every setting shows its current value and its full list of choices, and a pick stages a real change
 
 ## Phase Details
 
@@ -203,4 +204,21 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 2. Each moved option does what it did where it was, and shows in one place only.
 3. The options not named stay where they are today.
 4. The line fits at Compact, Normal and Expanded without wrapping or clipping.
+
+### Phase 14: Settings show their values and choices
+
+**Goal:** Every setting shows its current value and its full list of choices, and picking one stages a real change.
+
+**Depends on:** Nothing
+
+**Bug:** Three faults in what the server sends the page, found in `.planning/debug/empty-option-lists.md`. The lists of choices for Rate conversion, Remodulator structure and PCM rate conversion are read from HQPlayer and never sent on, and the page looks for them in a place nothing fills. Number settings whose limits come from HQPlayer without a step, Channels and DAC bits among 22, are left out altogether (seen on the 6.0.4 form, not yet on the live one). Output mode is sent as HQPlayer's index while the control's choices are named `pcm`, `sdm` and `auto`.
+
+**Success Criteria:**
+
+1. Rate conversion, Remodulator structure and PCM rate conversion each list the choices HQPlayer offers, with the current one shown.
+2. Channels switches between Stereo, 5.1, 7.1 and Manual, and DAC bits shows its value and can be changed.
+3. Every setting HQPlayer gives limits for shows, the volume limits, startup volume, buffer time and channel offset among them; what a missing step means is settled with the owner before planning.
+4. Output mode shows the mode in force, and picking the mode already in force offers nothing to apply.
+5. No setting the page shows is missing from what the server sends; a setting the server cannot read is named, not silently dropped.
+6. The tests meet HQPlayer's real form, so a form without a step can no longer pass unnoticed.
 
