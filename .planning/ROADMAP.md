@@ -16,6 +16,8 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 - [x] **Phase 8: Visuals stay in sync after a track starts** - the gap between what you see and what you hear holds steady after a track starts and does not change with the sample rate
 - [x] **Phase 9: No trace on the other visualizer effects** - the trace shows on the spectrum only, not on Borealis or any other effect
 - [ ] **Phase 10: Text stays easy to read** - every piece of text the user reads has enough contrast and a face that reads at small sizes, checked at 13-inch iPad size
+- [ ] **Phase 11: Station builder** - a station can be built from scratch through the Station builder's Overview and ten steps, and a station can be deleted there
+- [ ] **Phase 12: Filter list fits in Compact** - the filter list shows whole at the Compact display format
 
 ## Phase Details
 
@@ -156,4 +158,35 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 2. No label, value, caption or body text is set in the condensed face; it stays on large display text only, with the cut-off size fixed before planning.
 3. Every tab is checked at 13-inch iPad size, in both orientations, and the owner confirms the result by eye.
 4. The v2 look stays: same accent, same surfaces, no new setting.
+
+### Phase 11: Station builder
+
+**Goal:** A user can build a station from scratch in the Station builder, change one, and delete one, as `docs/spec/faceplate.md` "Station builder" describes it.
+
+**Depends on:** Nothing
+
+**Requirements:** STAT-01, STAT-02
+
+**Success Criteria:**
+
+1. The header's Station builder opens the Overview, and the rail reaches each of the ten steps in any order, each showing its answer or `Skipped`.
+2. A station built from scratch and saved appears in the station picker and loads with the answers given.
+3. The NAA bring-up, IPv6 detection, USB listings, Connection check and 48k-family DSD check each run against the daemon only when it is idle, restore what they change and verify by readback.
+4. Delete removes a station and is never offered for the loaded station.
+5. Saving the loaded station, or new Hardware answers, says what the restart costs and then does it.
+6. Every line of copy is owner-approved; none ships marked DRAFT.
+
+### Phase 12: Filter list fits in Compact
+
+**Goal:** At the Compact display format the filter list shows whole, with nothing cut off and nothing to scroll.
+
+**Depends on:** Nothing
+
+**Report:** The owner sees the filter list not quite fitting at Compact (1133×744); by how much, and on which filter list, has not yet been measured.
+
+**Success Criteria:**
+
+1. At Compact, every filter picker's list shows all its entries inside the sheet, with no entry clipped and no scrolling.
+2. At Normal and Expanded the filter list is laid out as it is today.
+3. Every row of the list stays the same height and type size as today; the fit does not come from shrinking text.
 
