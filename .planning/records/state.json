@@ -3,9 +3,14 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 10,
-    "status": "context gathered",
-    "next": "/cad-plan 10",
-    "updated": "2026-11-26"
+    "status": "planned",
+    "next": "/cad-execute 10",
+    "updated": "2026-11-26",
+    "plan": {
+      "k": 1,
+      "j": 5,
+      "name": "Every number setting carries its limits"
+    }
   },
   "phases": [
     {
@@ -275,8 +280,29 @@
       "n": 10,
       "name": "Settings show their values and choices",
       "description": "every setting shows its current value and its full list of choices, and a pick stages a real change",
-      "status": "unplanned",
-      "plans": []
+      "status": "planned",
+      "plans": [
+        {
+          "file": "PLAN-1.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-2.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-3.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-4.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-5.md",
+          "finished": false
+        }
+      ]
     },
     {
       "n": 11,
