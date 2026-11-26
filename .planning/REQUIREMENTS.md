@@ -38,7 +38,6 @@ Committed scope. Each maps to exactly one roadmap phase.
 ### Features
 
 - **HOLD-01**: User can tell which staged changes Discard drops.
-- **HOLD-02**: User sees apodizing warnings only above a rate of events that fits listening sessions.
 
 ### Cutover
 
@@ -67,6 +66,7 @@ Deferred. Tracked, not in the current roadmap.
 
 ### Held
 
+- **HOLD-02**: User sees apodizing warnings only above a rate of events that fits listening sessions.
 - **HOLD-03**: User can use the Space/Emphasis toggle for hi-res content on the Perfect Ten and Lifelike presets.
 
 ## Out of Scope

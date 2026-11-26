@@ -329,20 +329,13 @@
     },
     {
       "n": 18,
-      "name": "Apodizing warnings at a fitting rate",
-      "description": "apodizing warnings show only above a rate of events that fits listening sessions",
-      "status": "unplanned",
-      "plans": []
-    },
-    {
-      "n": 19,
       "name": "Spectrum by channel",
       "description": "the spectrum switches between sum, left and right",
       "status": "unplanned",
       "plans": []
     },
     {
-      "n": 20,
+      "n": 19,
       "name": "v2 cutover",
       "description": "the v2 faceplate is the only entry, the v1 shell is deleted, the docs describe v2, and 2.0.0 is released",
       "status": "unplanned",

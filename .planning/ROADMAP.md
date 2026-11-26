@@ -2,7 +2,7 @@
 
 ## Overview
 
-Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred defects (BUG-01 to BUG-05), the triaged untested behaviors in `todo.txt` (TEST-01), entries for the new "aclean" filters (FILT-01), and no trace on the visualizer effects other than the spectrum (SPEC-02). Each requirement is its own phase, in the order the owner gave them; no phase depends on another. The milestone ends with the official release of v2 to beta; phases 10 to 20 are the work the owner added toward it, phase 10 first because it repairs settings that are broken today.
+Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred defects (BUG-01 to BUG-05), the triaged untested behaviors in `todo.txt` (TEST-01), entries for the new "aclean" filters (FILT-01), and no trace on the visualizer effects other than the spectrum (SPEC-02). Each requirement is its own phase, in the order the owner gave them; no phase depends on another. The milestone ends with the official release of v2 to beta; phases 10 to 19 are the work the owner added toward it, phase 10 first because it repairs settings that are broken today.
 
 ## Phases
 
@@ -23,9 +23,8 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 - [ ] **Phase 15: Matrix page reads as one** - the matrix page shows the EQ curve, offers an N-band EQ and has a reworked Matrix engine drawer, as one coherent page
 - [ ] **Phase 16: Open HQPTuner opens its own window** - Open HQPTuner from the taskbar opens the app in a dedicated window, not in the default browser
 - [ ] **Phase 17: Discard says what it drops** - the user can tell which staged changes Discard drops
-- [ ] **Phase 18: Apodizing warnings at a fitting rate** - apodizing warnings show only above a rate of events that fits listening sessions
-- [ ] **Phase 19: Spectrum by channel** - the spectrum switches between sum, left and right
-- [ ] **Phase 20: v2 cutover** - the v2 faceplate is the only entry, the v1 shell is deleted, the docs describe v2, and 2.0.0 is released
+- [ ] **Phase 18: Spectrum by channel** - the spectrum switches between sum, left and right
+- [ ] **Phase 19: v2 cutover** - the v2 faceplate is the only entry, the v1 shell is deleted, the docs describe v2, and 2.0.0 is released
 
 ## Phase Details
 
@@ -272,21 +271,7 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 2. What is named matches what Discard then drops, no more and no less.
 3. Discard still proceeds on the click; nothing is added that blocks it.
 
-### Phase 18: Apodizing warnings at a fitting rate
-
-**Goal:** Apodizing warnings show only when events come faster than a rate that fits a listening session.
-
-**Depends on:** Nothing
-
-**Requirements:** HOLD-02
-
-**Success Criteria:**
-
-1. Below the rate, no apodizing warning shows; above it, the warning shows.
-2. The rate is the owner's, fixed before planning.
-3. The Apodizing lamp and its counts stay as they are.
-
-### Phase 19: Spectrum by channel
+### Phase 18: Spectrum by channel
 
 **Goal:** The user can switch the spectrum between sum, left and right.
 
@@ -300,11 +285,11 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 2. Left and right each show that channel alone; sum shows what the spectrum shows today.
 3. The pick holds across tracks.
 
-### Phase 20: v2 cutover
+### Phase 19: v2 cutover
 
 **Goal:** The v2 faceplate is the only entry, nothing of the v1 shell remains, the docs describe v2, and 2.0.0 is released.
 
-**Depends on:** Phases 10 to 19
+**Depends on:** Phases 10 to 18
 
 **Requirements:** CUT-01
 
