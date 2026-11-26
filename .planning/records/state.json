@@ -336,6 +336,13 @@
     },
     {
       "n": 19,
+      "name": "Spectrogram scrolls smoothly at every scale",
+      "description": "The spectrogram scrolls as smoothly at the 1, 2 and 5 min scales as it does at 30 s.",
+      "status": "unplanned",
+      "plans": []
+    },
+    {
+      "n": 20,
       "name": "v2 cutover",
       "description": "the v2 faceplate is the only entry, the v1 shell is deleted, the docs describe v2, and 2.0.0 is released",
       "status": "unplanned",

@@ -24,7 +24,8 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 - [ ] **Phase 16: Open HQPTuner opens its own window** - Open HQPTuner from the taskbar opens the app in a window of its own that shows only HQPTuner and does not look like a browser
 - [ ] **Phase 17: Discard says what it drops** - the user can tell which staged changes Discard drops
 - [ ] **Phase 18: Spectrum by channel** - the spectrum switches between sum, left and right
-- [ ] **Phase 19: v2 cutover** - the v2 faceplate is the only entry, the v1 shell is deleted, the docs describe v2, and 2.0.0 is released
+- [ ] **Phase 19: Spectrogram scrolls smoothly at every scale** - The spectrogram scrolls as smoothly at the 1, 2 and 5 min scales as it does at 30 s.
+- [ ] **Phase 20: v2 cutover** - the v2 faceplate is the only entry, the v1 shell is deleted, the docs describe v2, and 2.0.0 is released
 
 ## Phase Details
 
@@ -287,11 +288,26 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 2. Left and right each show that channel alone; sum shows what the spectrum shows today.
 3. The pick holds across tracks.
 
-### Phase 19: v2 cutover
+### Phase 19: Spectrogram scrolls smoothly at every scale
+
+**Goal:** The spectrogram scrolls as smoothly at the 1, 2 and 5 min scales as it does at 30 s.
+
+**Depends on:** Nothing
+
+**Bug:** The spectrogram scrolls smoothly only at the 30 s scale. At 1, 2 and 5 min it skips and looks bad. The owner suspects aliasing; the cause is not yet found.
+
+**Success Criteria:**
+
+1. At the 1, 2 and 5 min scales the spectrogram scrolls without skips, as it does at 30 s.
+2. The picture at the 1, 2 and 5 min scales shows none of the artifacts the owner sees today, judged by the owner's eyes at the hand-back.
+3. The 30 s scale scrolls as it does today.
+4. The cause is found and named before the fix is planned.
+
+### Phase 20: v2 cutover
 
 **Goal:** The v2 faceplate is the only entry, nothing of the v1 shell remains, the docs describe v2, and 2.0.0 is released.
 
-**Depends on:** Phases 10 to 18
+**Depends on:** Phases 10 to 19
 
 **Requirements:** CUT-01
 
