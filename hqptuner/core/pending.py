@@ -118,7 +118,8 @@ class PendingStore:
     def stage(self, live: dict[str, dict[str, str]], http: dict[str, str], view: EngineView | None = None) -> None:
         """Merge entries into the buffer, a later value for the same key replacing the earlier one.
 
-        A new live bucket replaces the old bucket. An HTTP field removes only its matching live argument.
+        A new live bucket replaces the old bucket. An HTTP field removes only its matching live argument. A live bucket
+        whose every argument the Engine already holds is not kept, and takes the setter's earlier bucket with it.
         """
         rows, count = _pipeline_fields()
         if rows in http or (count in http and rows in self.http):
@@ -149,10 +150,19 @@ class PendingStore:
                 self.http.pop(row.name, None)
             if row.name in http:
                 self.live.get(key, {}).pop(arg, None)
-        self.live.update(live)
+        self.live.update(self._without_held(live, view))
         self.live = {key: args for key, args in self.live.items() if args}
         self.http.update(http)
         self._on_change()
+
+    def _without_held(self, live: dict[str, dict[str, str]], view: EngineView | None) -> dict[str, dict[str, str]]:
+        """Return ``live`` without the buckets whose every argument the Engine holds, and drop their earlier buckets."""
+        if view is None:
+            return live
+        held = {key for key, args in live.items() if not _dirty_live({key: args}, view)}
+        for key in held:
+            self.live.pop(key, None)
+        return {key: args for key, args in live.items() if key not in held}
 
     def drop(self, live: dict[str, list[str]], http: list[str]) -> None:
         """Remove named entries.

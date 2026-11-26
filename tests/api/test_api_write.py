@@ -4,6 +4,7 @@ endpoints under test never reach a real daemon; the connected apply path is
 validated live on Opal. The `http_client` fixture (conftest) wires the
 http lane to the faithful fake 8088 daemon for the applies that need one."""
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -135,6 +136,32 @@ def test_restaging_a_live_key_replaces_its_whole_bucket(api_client: TestClient) 
     api_client.post("/api/config/stage", json={"live": {"filter": {"value": "1", "value1x": "2"}}})
     api_client.post("/api/config/stage", json={"live": {"filter": {"value1x": "3"}}})
     assert api_client.get("/api/config/pending").json()["live"]["filter"] == {"value1x": "3"}
+
+
+#: The Engine's list index of PCM and of SDM, which the chain fake serves as its mode.
+PCM_INDEX = "1"
+SDM_INDEX = "2"
+
+
+def test_staging_the_mode_in_force_leaves_an_apply_with_nothing_to_apply(chain_api: Callable[..., TestClient]) -> None:
+    client = chain_api(mode=SDM_INDEX)
+    client.post("/api/config/stage", json={"live": {"mode": {"value": SDM_INDEX}}})
+    assert client.post("/api/config/apply").json()["code"] == "nothing_staged"
+
+
+def test_staging_the_other_mode_leaves_exactly_one_live_edit(chain_api: Callable[..., TestClient]) -> None:
+    client = chain_api(mode=SDM_INDEX)
+    client.post("/api/config/stage", json={"live": {"mode": {"value": PCM_INDEX}}})
+    assert client.get("/api/config/pending").json()["live"] == {"mode": {"value": PCM_INDEX}}
+
+
+def test_staging_the_other_mode_and_then_the_one_in_force_leaves_an_apply_with_nothing_to_apply(
+    chain_api: Callable[..., TestClient],
+) -> None:
+    client = chain_api(mode=SDM_INDEX)
+    client.post("/api/config/stage", json={"live": {"mode": {"value": PCM_INDEX}}})
+    client.post("/api/config/stage", json={"live": {"mode": {"value": SDM_INDEX}}})
+    assert client.post("/api/config/apply").json()["code"] == "nothing_staged"
 
 
 def _save_with_the_daemon_down(client: TestClient, daemon: dict[str, Any]) -> Response:
