@@ -23,7 +23,7 @@ FILE_GENERATION = 17
 TITLE = "fixture-title"
 METADATA = ("profiles", "active_preset", "device_caps", "info", "release", "license", "app_version")
 FIXTURES = Path(__file__).parent.parent / "support" / "fixtures"
-SETTING_KEYS = {"engine", "file", "staged", "lane", "show", "restarts", "diverges", "bounds"}
+SETTING_KEYS = {"engine", "file", "staged", "lane", "show", "restarts", "diverges", "bounds", "choices"}
 
 
 def take_real_form(readings: Readings, release: str, kind: str) -> set[str]:

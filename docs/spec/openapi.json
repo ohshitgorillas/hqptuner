@@ -1174,6 +1174,22 @@
         "title": "FavoritesBody",
         "type": "object"
       },
+      "FieldChoice": {
+        "description": "One choice of a setting as the daemon's form lists it.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": ["value", "label"],
+        "title": "FieldChoice",
+        "type": "object"
+      },
       "FieldReading": {
         "description": "The independent readings and registered policy of one field.",
         "properties": {
@@ -1186,6 +1202,13 @@
                 "type": "null"
               }
             ]
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/FieldChoice"
+            },
+            "title": "Choices",
+            "type": "array"
           },
           "diverges": {
             "title": "Diverges",
@@ -1237,7 +1260,7 @@
             "title": "Staged"
           }
         },
-        "required": ["engine", "file", "staged", "lane", "show", "restarts", "diverges", "bounds"],
+        "required": ["engine", "file", "staged", "lane", "show", "restarts", "diverges", "bounds", "choices"],
         "title": "FieldReading",
         "type": "object"
       },

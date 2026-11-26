@@ -3,7 +3,16 @@
 from dataclasses import dataclass
 from typing import Literal, TypedDict, overload
 
-from hqptuner.core.fieldvalues import Bounds, FileReading, bounds_of, current_engine_view, diverges, file_reading
+from hqptuner.core.fieldvalues import (
+    Bounds,
+    FieldChoice,
+    FileReading,
+    bounds_of,
+    choices_of,
+    current_engine_view,
+    diverges,
+    file_reading,
+)
 from hqptuner.core.pending import PendingSnapshot, clean_pending, pending_fields
 from hqptuner.core.readings import Readings, Source
 from hqptuner.engine.devicecaps import DeviceCaps
@@ -32,6 +41,7 @@ class FieldReading(TypedDict):
     restarts: bool
     diverges: bool
     bounds: Bounds | None
+    choices: list[FieldChoice]
 
 
 type MetadataValue = str | dict[str, str | list[PresetOption]] | DeviceCaps | None
@@ -89,6 +99,7 @@ def _field(readings: Readings, view: EngineView, row: Field, staged: str | None)
             row, None if comparable is None else comparable.value, None if file is None else file["value"]
         ),
         bounds=bounds,
+        choices=choices_of(readings, row),
     )
 
 

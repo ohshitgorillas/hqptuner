@@ -74,6 +74,24 @@ def file_reading(readings: Readings, row: Field) -> FileReading | None:
     return FileReading(value=value, generation=stamp.generation)
 
 
+class FieldChoice(TypedDict):
+    """One choice of a setting as the daemon's form lists it."""
+
+    value: str
+    label: str
+
+
+def choices_of(readings: Readings, row: Field) -> list[FieldChoice]:
+    """List the options of the config form's select of this name, in the form's order; empty without one."""
+    form = readings.config_form
+    if form is None:
+        return []
+    select = next((item for item in form["fields"] if item.get("name") == row.name and "options" in item), None)
+    if select is None:
+        return []
+    return [FieldChoice(value=option["value"], label=option["label"]) for option in select["options"]]
+
+
 class Bounds(TypedDict):
     """A complete numeric range reported by the daemon."""
 
