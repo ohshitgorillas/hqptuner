@@ -2,13 +2,12 @@
 
 import re
 from dataclasses import replace
-from pathlib import Path
 from typing import Literal
 
 import pytest
 from answered_reading import ENUMERATIONS, FIRST_ID, FIRST_INDEX, PCM_MODE, SECOND_ID, SECOND_INDEX
+from realforms import config_form, matrix_form, real_config_html
 
-from hqptuner.conf.formparse import parse_config_form, parse_matrix_form
 from hqptuner.core.fieldreadings import config_reading
 from hqptuner.core.fieldvalues import diverges, file_reading
 from hqptuner.core.pending import PendingSnapshot
@@ -20,7 +19,7 @@ GENERATION = 7
 FILE_GENERATION = 3
 NEXT_GENERATION = 11
 EMPTY_PENDING = PendingSnapshot(live={}, http={})
-CONFIG = (Path(__file__).parent.parent / "support" / "fixtures" / "config-form-6.2.1.html").read_text()
+CONFIG = real_config_html("6.2.1")
 
 
 def readings_of(index: str = SECOND_INDEX, file_value: str = FIRST_ID) -> Readings:
@@ -77,7 +76,7 @@ def test_archive_file_value_keeps_its_own_domain(value: str) -> None:
     readings = readings_of(file_value=value)
     readings.take_file(
         generation=GENERATION,
-        config_form=parse_config_form('<form method="post"><input name="filter" value="99"></form>'),
+        config_form=config_form('<form method="post"><input name="filter" value="99"></form>'),
     )
     result = config_reading(readings, EMPTY_PENDING, GENERATION)
     file = result["fields"]["filter"]["file"]
@@ -165,7 +164,7 @@ def test_numeric_setting_waits_for_complete_daemon_bounds() -> None:
     before = config_reading(readings, EMPTY_PENDING, GENERATION)
     readings.take_file(
         generation=GENERATION,
-        config_form=parse_config_form(CONFIG),
+        config_form=config_form(CONFIG),
     )
     after = config_reading(readings, EMPTY_PENDING, GENERATION)
     assert ("gain_comp" in before["fields"], "gain_comp" in after["fields"]) == (False, True)
@@ -176,7 +175,7 @@ def test_numeric_setting_waits_for_complete_daemon_bounds() -> None:
 def test_composed_numeric_bounds_follow_daemon_evidence(maximum: float) -> None:
     readings = readings_of()
     html = re.sub(r'(<input[^>]*name="gain_comp"[^>]*?) max="[^"]*"', rf'\1 max="{maximum}"', CONFIG, count=1)
-    readings.take_file(generation=GENERATION, config_form=parse_config_form(html))
+    readings.take_file(generation=GENERATION, config_form=config_form(html))
     result = config_reading(readings, EMPTY_PENDING, GENERATION)
     bounds = result["fields"]["gain_comp"]["bounds"]
     assert bounds is not None
@@ -189,7 +188,7 @@ def test_archive_backed_field_waits_for_its_own_source(value: str) -> None:
     readings = Readings()
     readings.take_file(
         generation=GENERATION,
-        config_form=parse_config_form('<form method="post"><input name="filter" value="99"></form>'),
+        config_form=config_form('<form method="post"><input name="filter" value="99"></form>'),
     )
     before = config_reading(readings, EMPTY_PENDING, GENERATION)
     readings.take_file(generation=GENERATION, file_config={"filter": value})
@@ -252,14 +251,14 @@ def test_file_selection_uses_the_descriptors_form_source(
     readings.take_file(
         generation=GENERATION,
         file_config={"gain_comp": "88"},
-        config_form=parse_config_form(conflicting),
-        matrix_form=parse_matrix_form(conflicting),
+        config_form=config_form(conflicting),
+        matrix_form=matrix_form(conflicting),
     )
     html = f'<form method="post"><input name="gain_comp" value="{value}"></form>'
     if source == "config_form":
-        readings.take_file(generation=FILE_GENERATION, config_form=parse_config_form(html))
+        readings.take_file(generation=FILE_GENERATION, config_form=config_form(html))
     else:
-        readings.take_file(generation=FILE_GENERATION, matrix_form=parse_matrix_form(html))
+        readings.take_file(generation=FILE_GENERATION, matrix_form=matrix_form(html))
     assert file_reading(readings, selected) == {"value": value, "generation": FILE_GENERATION}
 
 

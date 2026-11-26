@@ -1,10 +1,8 @@
 """A setting's reading carries the choices HQPlayer's own form lists for it."""
 
-from pathlib import Path
-
 import pytest
+from realforms import config_form, real_config_html
 
-from hqptuner.conf.formparse import parse_config_form
 from hqptuner.core.fieldreadings import config_reading
 from hqptuner.core.fieldvalues import FieldChoice
 from hqptuner.core.pending import PendingSnapshot
@@ -12,14 +10,13 @@ from hqptuner.core.readings import Readings
 
 GENERATION = 7
 EMPTY_PENDING = PendingSnapshot(live={}, http={})
-FIXTURES = Path(__file__).parent.parent / "support" / "fixtures"
 RELEASES = ("6.0.4", "6.2.1")
 SELECTS = ("backend", "sdm_conversion", "integrator", "pcm_conversion")
 
 
 def served(release: str) -> tuple[dict[str, list[FieldChoice]], dict[str, list[FieldChoice]]]:
     """Return each select's options as the form lists them, and each served reading's choices."""
-    form = parse_config_form((FIXTURES / f"config-form-{release}.html").read_text())
+    form = config_form(real_config_html(release))
     readings = Readings()
     readings.take_file(generation=GENERATION, config_form=form)
     fields = config_reading(readings, EMPTY_PENDING, GENERATION)["fields"]
@@ -48,7 +45,7 @@ def test_choices_hold_every_option_the_live_form_lists_and_none_without_a_select
     readings = Readings()
     readings.take_file(
         generation=GENERATION,
-        config_form=parse_config_form((FIXTURES / "config-form-6.2.1.html").read_text()),
+        config_form=config_form(real_config_html("6.2.1")),
     )
     fields = config_reading(readings, EMPTY_PENDING, GENERATION)["fields"]
     assert len(fields[name]["choices"]) == count

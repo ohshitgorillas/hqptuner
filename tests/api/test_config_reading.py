@@ -10,10 +10,10 @@ import check_control_catalog
 import httpx
 import pytest
 from fastapi import FastAPI
+from realforms import config_form, matrix_form, real_config_html, real_matrix_html
 from virtual_clock import VirtualClock
 
 from hqptuner.api.routes import config
-from hqptuner.conf.formparse import parse_config_form, parse_matrix_form
 from hqptuner.config import Config
 from hqptuner.core.lifecycle import Fact
 from hqptuner.core.manager import ConnectionManager
@@ -24,17 +24,15 @@ CONFIG = "/api/config"
 FILE_GENERATION = 17
 TITLE = "fixture-title"
 METADATA = ("profiles", "active_preset", "device_caps", "info", "release", "license", "app_version")
-FIXTURES = Path(__file__).parent.parent / "support" / "fixtures"
 SETTING_KEYS = {"engine", "file", "staged", "lane", "show", "restarts", "diverges", "bounds", "choices"}
 
 
 def take_real_form(readings: Readings, release: str, kind: str) -> set[str]:
-    html = (FIXTURES / f"{kind}-{'form-' if kind == 'config' else ''}{release}.html").read_text()
     if kind == "config":
-        form = parse_config_form(html)
+        form = config_form(real_config_html(release))
         readings.take_file(generation=FILE_GENERATION, config_form=form)
     else:
-        form = parse_matrix_form(html)
+        form = matrix_form(real_matrix_html(release))
         readings.take_file(generation=FILE_GENERATION, matrix_form=form)
     return {field["name"] for field in form["fields"] if field["type"] == "number" and field["name"] is not None}
 
@@ -112,7 +110,7 @@ async def test_config_numeric_control_waits_for_its_daemon_limits(config_app: Co
     before = await config_app.reading()
     config_app.manager.readings.take_file(
         generation=FILE_GENERATION,
-        config_form=parse_config_form(
+        config_form=config_form(
             '<form method="post"><input type="number" name="gain_comp" min="-9" max="3" step="0.25"></form>'
         ),
     )
@@ -177,7 +175,7 @@ def drawer_fields() -> frozenset[str]:
 
 
 def listed_backends(release: str) -> set[str]:
-    form = parse_config_form((FIXTURES / f"config-form-{release}.html").read_text())
+    form = config_form(real_config_html(release))
     backend = next(field for field in form["fields"] if field["name"] == "backend")
     return {option["value"] for option in backend["options"]}
 

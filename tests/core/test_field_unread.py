@@ -1,30 +1,28 @@
 """The config reading names each setting it leaves out of its fields, with the reason."""
 
 import re
-from pathlib import Path
 from typing import Any
 
 import pytest
+from realforms import config_form, real_config_html
 
-from hqptuner.conf.formparse import parse_config_form
 from hqptuner.core.fieldreadings import config_reading
 from hqptuner.core.pending import PendingSnapshot
 from hqptuner.core.readings import Readings
 
 GENERATION = 7
-FIXTURES = Path(__file__).parent.parent / "support" / "fixtures"
 RELEASES = ("6.0.4", "6.2.1")
 
 
 def form_html(release: str) -> str:
-    return (FIXTURES / f"config-form-{release}.html").read_text()
+    return real_config_html(release)
 
 
 def reading_over(html: str | None) -> dict[str, Any]:
     """Return the config reading over a form, or over no form at all."""
     readings = Readings()
     if html is not None:
-        readings.take_file(generation=GENERATION, config_form=parse_config_form(html))
+        readings.take_file(generation=GENERATION, config_form=config_form(html))
     return dict(config_reading(readings, PendingSnapshot(live={}, http={}), GENERATION))
 
 
