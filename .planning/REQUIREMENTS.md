@@ -24,10 +24,25 @@ Committed scope. Each maps to exactly one roadmap phase.
 ### Visualizer
 
 - **SPEC-02**: User sees the whole trace under the Trace spectrum style, its line and fill without the falling shadow under Fade, and no trace under the other styles (Bars, Ridges, Aurora, Flames), whatever the color suite.
+- **SPEC-01**: User can switch the spectrum between sum, left and right.
 
 ### Test debt
 
 - **TEST-01**: Owner can find each behavior on `todo.txt`'s triaged "untested behaviors" list covered by a test, or struck from the list.
+
+### Station builder
+
+- **STAT-01**: User can build a station from scratch through the Station builder's Overview and ten steps, backed by NAA bring-up, IPv6 detection, USB listing, Connection check and 48k-family DSD probes that each idle-gate, restore and verify by readback.
+- **STAT-02**: User can delete a preset from the Station builder.
+
+### Features
+
+- **HOLD-01**: User can tell which staged changes Discard drops.
+- **HOLD-02**: User sees apodizing warnings only above a rate of events that fits listening sessions.
+
+### Cutover
+
+- **CUT-01**: User gets the v2 faceplate as the only entry, with the v1 components, CSS, LIVE and METER modes and their tests deleted, `README.md` and `CONTRIBUTING.md` rewritten where they describe the v1 shell, and release 2.0.0.
 
 ## Shipped
 
@@ -46,25 +61,13 @@ Delivered and verified. Kept as rows for shipped-scope trace; git history holds 
 
 Deferred. Tracked, not in the current roadmap.
 
-### Station builder
-
-- **STAT-01**: User can build a station from scratch through the Station builder's Overview and ten steps, backed by NAA bring-up, IPv6 detection, USB listing, Connection check and 48k-family DSD probes that each idle-gate, restore and verify by readback.
-- **STAT-02**: User can delete a preset from the Station builder.
-
 ### Features
 
 - **HF-01**: User gets HF filter recommendations only; the HF auto-pilot no longer engages a filter.
-- **SPEC-01**: User can switch the spectrum between sum, left and right.
 
 ### Held
 
-- **HOLD-01**: User can tell which staged changes Discard drops.
-- **HOLD-02**: User sees apodizing warnings only above a rate of events that fits listening sessions.
 - **HOLD-03**: User can use the Space/Emphasis toggle for hi-res content on the Perfect Ten and Lifelike presets.
-
-### Cutover
-
-- **CUT-01**: User gets the v2 faceplate as the only entry, with the v1 components, CSS, LIVE and METER modes and their tests deleted, `README.md` and `CONTRIBUTING.md` rewritten where they describe the v1 shell, and release 2.0.0.
 
 ## Out of Scope
 

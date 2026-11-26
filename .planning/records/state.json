@@ -319,6 +319,34 @@
       "description": "Open HQPTuner from the taskbar opens the app in a dedicated window, not in the default browser",
       "status": "unplanned",
       "plans": []
+    },
+    {
+      "n": 17,
+      "name": "Discard says what it drops",
+      "description": "the user can tell which staged changes Discard drops",
+      "status": "unplanned",
+      "plans": []
+    },
+    {
+      "n": 18,
+      "name": "Apodizing warnings at a fitting rate",
+      "description": "apodizing warnings show only above a rate of events that fits listening sessions",
+      "status": "unplanned",
+      "plans": []
+    },
+    {
+      "n": 19,
+      "name": "Spectrum by channel",
+      "description": "the spectrum switches between sum, left and right",
+      "status": "unplanned",
+      "plans": []
+    },
+    {
+      "n": 20,
+      "name": "v2 cutover",
+      "description": "the v2 faceplate is the only entry, the v1 shell is deleted, the docs describe v2, and 2.0.0 is released",
+      "status": "unplanned",
+      "plans": []
     }
   ],
   "requirements": [
