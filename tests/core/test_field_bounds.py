@@ -17,19 +17,24 @@ GENERATION = 7
 NEXT_GENERATION = 8
 Constraint = Literal["min", "max", "step"]
 LIMITS = ("min", "max", "step")
-FORM_LIMITS = '<input type="number" name="gain_comp" min="-13.5" max="7.25" step="0.125">'
-OTHER_LIMITS = '<input type="number" name="channels" min="3" max="19" step="2">'
 RANGE = {"min": "-61.5", "max": "4.25", "step": "0.25"}
 FIXTURES = Path(__file__).parent.parent / "support" / "fixtures"
 RELEASES = ("6.0.4", "6.2.1")
 STEEPNESS = {"min": 0.1, "max": 10, "step": 0.1}
+CONFIG = (FIXTURES / "config-form-6.2.1.html").read_text()
+MATRIX = (FIXTURES / "matrix-6.2.1.html").read_text()
+GAIN_COMP = {"min": -12, "max": 0, "step": 0.1}
+UNCARRIED = '<input type="number" name="{}" min="3" max="19" step="4">'
 
 
-def take_form(readings: Readings, html: str, generation: int = GENERATION) -> None:
-    readings.take_file(
-        generation=generation,
-        config_form=parse_config_form(f'<form method="post">{html}</form>'),
-    )
+def take_form(readings: Readings, html: str = CONFIG, generation: int = GENERATION) -> None:
+    readings.take_file(generation=generation, config_form=parse_config_form(html))
+
+
+def vary(attribute: Constraint, value: float | None, name: str = "gain_comp", html: str = CONFIG) -> str:
+    """Return the real form with one limit of one input changed; None leaves the limit unread."""
+    found = rf'(<input[^>]*name="{name}"[^>]*?) {attribute}="[^"]*"'
+    return re.sub(found, rf'\1 data-{attribute}=""' if value is None else rf'\1 {attribute}="{value}"', html, count=1)
 
 
 def take_real_forms(readings: Readings, release: str, config_html: str | None = None) -> None:
@@ -48,17 +53,17 @@ def record_bounds(heard: list[Bounds | None], readings: Readings, row: Field) ->
 @pytest.mark.parametrize(
     ("name", "constraint", "expected"),
     [
-        ("gain_comp", "min", -13.5),
-        ("gain_comp", "max", 7.25),
-        ("gain_comp", "step", 0.125),
-        ("channels", "min", 3),
-        ("channels", "max", 19),
-        ("channels", "step", 2),
+        ("gain_comp", "min", -12),
+        ("gain_comp", "max", 0),
+        ("gain_comp", "step", 0.1),
+        ("channels", "min", 2),
+        ("channels", "max", 32),
+        ("channels", "step", 1),
     ],
 )
 def test_form_bounds_use_the_selected_daemon_field(name: str, constraint: Constraint, expected: float) -> None:
     readings = Readings()
-    take_form(readings, OTHER_LIMITS + FORM_LIMITS)
+    take_form(readings)
     row = query.field(name)
     assert row is not None
     bounds = bounds_of(readings, row)
@@ -70,8 +75,8 @@ def test_form_bounds_use_the_selected_daemon_field(name: str, constraint: Constr
 @pytest.mark.parametrize("maximum", [9.5, 21.75])
 def test_form_reread_replaces_the_reported_limit(maximum: float) -> None:
     readings = Readings()
-    take_form(readings, FORM_LIMITS)
-    take_form(readings, FORM_LIMITS.replace('max="7.25"', f'max="{maximum}"'))
+    take_form(readings)
+    take_form(readings, vary("max", maximum))
     row = query.field("gain_comp")
     assert row is not None
     bounds = bounds_of(readings, row)
@@ -94,7 +99,7 @@ def test_form_reread_replaces_the_reported_limit(maximum: float) -> None:
 def test_volume_bounds_use_the_reported_range(wire: dict[str, str], constraint: Constraint, expected: float) -> None:
     readings = Readings()
     readings.take_engine(GENERATION, volume_range=wire)
-    take_form(readings, FORM_LIMITS.replace("gain_comp", "volume"))
+    take_form(readings, CONFIG.replace('name="gain_comp"', 'name="volume"'))
     row = query.field("volume")
     assert row is not None
     bounds = bounds_of(readings, row)
@@ -104,14 +109,14 @@ def test_volume_bounds_use_the_reported_range(wire: dict[str, str], constraint: 
 
 # Break: fill a missing daemon constraint with a default or retained limit.
 @pytest.mark.parametrize("missing", LIMITS)
-def test_incomplete_form_evidence_withholds_previously_available_bounds(missing: str) -> None:
+def test_incomplete_form_evidence_withholds_previously_available_bounds(missing: Constraint) -> None:
     readings = Readings()
-    take_form(readings, FORM_LIMITS)
+    take_form(readings)
     row = query.field("gain_comp")
     assert row is not None
     before = bounds_of(readings, row)
-    take_form(readings, FORM_LIMITS.replace(f'{missing}="', f'data-{missing}="'))
-    assert (before, bounds_of(readings, row)) == ({"min": -13.5, "max": 7.25, "step": 0.125}, None)
+    take_form(readings, vary(missing, None))
+    assert (before, bounds_of(readings, row)) == (GAIN_COMP, None)
 
 
 # Break: infer a volume step or retain an earlier missing range component.
@@ -149,51 +154,52 @@ def test_new_engine_generation_withholds_unrenewed_volume_bounds() -> None:
 
 
 # Break: invent limits for a numeric row whose descriptor has no daemon source.
-@pytest.mark.parametrize("name", ["nblocks", "cuda_dev", "backend"])
-def test_unrelated_form_constraints_cannot_supply_an_unbounded_descriptor(name: str) -> None:
+# The real form never carries nblocks or cuda_dev, so their input is hand-written and added to it.
+@pytest.mark.parametrize(
+    ("name", "extra"),
+    [("nblocks", UNCARRIED.format("nblocks")), ("cuda_dev", UNCARRIED.format("cuda_dev")), ("backend", "")],
+)
+def test_unrelated_form_constraints_cannot_supply_an_unbounded_descriptor(name: str, extra: str) -> None:
     readings = Readings()
-    take_form(readings, FORM_LIMITS + FORM_LIMITS.replace("gain_comp", name))
+    take_form(readings, CONFIG.replace("</form>", f"{extra}</form>", 1))
     bounded = query.field("gain_comp")
     row = query.field(name)
     assert bounded is not None
     assert row is not None
-    assert (bounds_of(readings, bounded), bounds_of(readings, row)) == (
-        {"min": -13.5, "max": 7.25, "step": 0.125},
-        None,
-    )
+    assert (bounds_of(readings, bounded), bounds_of(readings, row)) == (GAIN_COMP, None)
 
 
 # Break: expose retained form limits after their source is invalidated.
 def test_file_invalidation_withholds_last_known_form_bounds() -> None:
     readings = Readings()
-    take_form(readings, FORM_LIMITS)
+    take_form(readings)
     row = query.field("gain_comp")
     assert row is not None
     before = bounds_of(readings, row)
     readings.break_file("config_form")
-    assert (before, bounds_of(readings, row)) == ({"min": -13.5, "max": 7.25, "step": 0.125}, None)
+    assert (before, bounds_of(readings, row)) == (GAIN_COMP, None)
 
 
 # Break: consider a prior Engine generation's form limits current without rereading.
 def test_new_engine_generation_withholds_unrenewed_form_bounds() -> None:
     readings = Readings()
     readings.take_engine(GENERATION, state={"state": "0"})
-    take_form(readings, FORM_LIMITS)
+    take_form(readings)
     row = query.field("gain_comp")
     assert row is not None
     before = bounds_of(readings, row)
     readings.take_engine(NEXT_GENERATION, state={"state": "0"})
-    assert (before, bounds_of(readings, row)) == ({"min": -13.5, "max": 7.25, "step": 0.125}, None)
+    assert (before, bounds_of(readings, row)) == (GAIN_COMP, None)
 
 
 # Break: keep limits permanently unavailable after retiring a File source.
 @pytest.mark.parametrize("maximum", [9.5, 21.75])
 def test_fresh_form_evidence_restores_bounds_after_invalidation(maximum: float) -> None:
     readings = Readings()
-    take_form(readings, FORM_LIMITS)
+    take_form(readings)
     readings.break_file("config_form")
     readings.take_engine(NEXT_GENERATION, state={"state": "0"})
-    take_form(readings, FORM_LIMITS.replace('max="7.25"', f'max="{maximum}"'), NEXT_GENERATION)
+    take_form(readings, vary("max", maximum), NEXT_GENERATION)
     row = query.field("gain_comp")
     assert row is not None
     bounds = bounds_of(readings, row)
@@ -208,7 +214,7 @@ def test_numeric_bounds_wait_for_their_first_complete_report(name: str) -> None:
     row = query.field(name)
     assert row is not None
     before = bounds_of(readings, row)
-    take_form(readings, FORM_LIMITS)
+    take_form(readings)
     readings.take_engine(GENERATION, volume_range=RANGE)
     assert before != bounds_of(readings, row)
 
@@ -217,11 +223,8 @@ def test_numeric_bounds_wait_for_their_first_complete_report(name: str) -> None:
 @pytest.mark.parametrize("maximum", [11.5, 17.25])
 def test_matrix_bounds_ignore_conflicting_config_form_limits(maximum: float) -> None:
     readings = Readings()
-    take_form(readings, FORM_LIMITS.replace("gain_comp", "post_bauer_level"))
-    html = (
-        '<form method="post"><input type="number" name="post_bauer_level" '
-        f'min="1.5" max="{maximum}" step="0.25" value="4"></form>'
-    )
+    take_form(readings, CONFIG.replace('name="gain_comp"', 'name="post_bauer_level"'))
+    html = vary("max", maximum, "post_bauer_level", MATRIX)
     readings.take_file(generation=GENERATION, matrix_form=parse_matrix_form(html))
     row = query.field("post_bauer_level")
     assert row is not None
@@ -238,16 +241,16 @@ def test_bounds_subscribers_observe_file_evidence_invalidation(maximum: float) -
     assert row is not None
     heard: list[Bounds | None] = []
     readings.on_change = partial(record_bounds, heard, readings, row)
-    take_form(readings, FORM_LIMITS.replace('max="7.25"', f'max="{maximum}"'))
+    take_form(readings, vary("max", maximum))
     readings.break_file("config_form")
-    assert tuple(heard) == ({"min": -13.5, "max": maximum, "step": 0.125}, None)
+    assert tuple(heard) == ({**GAIN_COMP, "max": maximum}, None)
 
 
 # Break: suppress notification when an unchanged payload restores retired bounds evidence.
 @pytest.mark.parametrize("maximum", [9.5, 21.75])
 def test_bounds_subscribers_observe_unchanged_evidence_becoming_current(maximum: float) -> None:
     readings = Readings()
-    html = FORM_LIMITS.replace('max="7.25"', f'max="{maximum}"')
+    html = vary("max", maximum)
     take_form(readings, html)
     readings.break_file("config_form")
     row = query.field("gain_comp")
@@ -255,14 +258,14 @@ def test_bounds_subscribers_observe_unchanged_evidence_becoming_current(maximum:
     heard: list[Bounds | None] = []
     readings.on_change = partial(record_bounds, heard, readings, row)
     take_form(readings, html)
-    assert tuple(heard) == ({"min": -13.5, "max": maximum, "step": 0.125},)
+    assert tuple(heard) == ({**GAIN_COMP, "max": maximum},)
 
 
 # Break: forget the newer generation when Engine ends and revive obsolete File limits.
 @pytest.mark.parametrize("maximum", [9.5, 21.75])
 def test_ending_newer_engine_view_does_not_revive_old_file_bounds(maximum: float) -> None:
     readings = Readings()
-    html = FORM_LIMITS.replace('max="7.25"', f'max="{maximum}"')
+    html = vary("max", maximum)
     readings.take_engine(GENERATION, state={"state": "0"})
     take_form(readings, html)
     row = query.field("gain_comp")
@@ -276,7 +279,7 @@ def test_ending_newer_engine_view_does_not_revive_old_file_bounds(maximum: float
     assert (during_newer_view, after_engine_ends, after_fresh_file) == (
         None,
         None,
-        {"min": -13.5, "max": maximum, "step": 0.125},
+        {**GAIN_COMP, "max": maximum},
     )
 
 

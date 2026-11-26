@@ -1,6 +1,8 @@
 """Composed settings preserve each store's domain, evidence and field policy."""
 
+import re
 from dataclasses import replace
+from pathlib import Path
 from typing import Literal
 
 import pytest
@@ -18,7 +20,7 @@ GENERATION = 7
 FILE_GENERATION = 3
 NEXT_GENERATION = 11
 EMPTY_PENDING = PendingSnapshot(live={}, http={})
-FORM_LIMITS = '<input type="number" name="gain_comp" min="-13.5" max="7.25" step="0.125">'
+CONFIG = (Path(__file__).parent.parent / "support" / "fixtures" / "config-form-6.2.1.html").read_text()
 
 
 def readings_of(index: str = SECOND_INDEX, file_value: str = FIRST_ID) -> Readings:
@@ -163,18 +165,18 @@ def test_numeric_setting_waits_for_complete_daemon_bounds() -> None:
     before = config_reading(readings, EMPTY_PENDING, GENERATION)
     readings.take_file(
         generation=GENERATION,
-        config_form=parse_config_form(f'<form method="post">{FORM_LIMITS}</form>'),
+        config_form=parse_config_form(CONFIG),
     )
     after = config_reading(readings, EMPTY_PENDING, GENERATION)
     assert ("gain_comp" in before["fields"], "gain_comp" in after["fields"]) == (False, True)
 
 
 # Break: replace daemon limits with static values while composing the response.
-@pytest.mark.parametrize("maximum", [7.25, 19.5])
+@pytest.mark.parametrize("maximum", [0, 19.5])
 def test_composed_numeric_bounds_follow_daemon_evidence(maximum: float) -> None:
     readings = readings_of()
-    html = FORM_LIMITS.replace('max="7.25"', f'max="{maximum}"')
-    readings.take_file(generation=GENERATION, config_form=parse_config_form(f'<form method="post">{html}</form>'))
+    html = re.sub(r'(<input[^>]*name="gain_comp"[^>]*?) max="[^"]*"', rf'\1 max="{maximum}"', CONFIG, count=1)
+    readings.take_file(generation=GENERATION, config_form=parse_config_form(html))
     result = config_reading(readings, EMPTY_PENDING, GENERATION)
     bounds = result["fields"]["gain_comp"]["bounds"]
     assert bounds is not None
