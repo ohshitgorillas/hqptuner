@@ -9,7 +9,8 @@ This document owns the contract HQPTuner's REST API keeps with its clients.
 ```js
 {
   generation,
-  fields: { [key]: FieldReading }
+  fields: { [key]: FieldReading },
+  unread: [{ name, reason }]
 }
 ```
 
@@ -24,7 +25,8 @@ Each setting's `FieldReading` has these members:
   show: "engine" | "file",
   restarts: boolean,
   diverges: boolean,
-  bounds: { min, max, step } | null
+  bounds: { min, max, step } | null,
+  choices: [{ value, label }]
 }
 ```
 
@@ -34,7 +36,11 @@ Each setting's `FieldReading` has these members:
 
 `lane` names the field's write lane and `show` names the store used for display. `restarts` describes the field's own restart classification, independently of other edits in a staged batch. A restart mark never appears merely because another staged field needs a restart. `diverges` reports whether the Engine and File disagree, compared by the server in one domain; an Engine list index is never compared directly with a File enum ID. It is false when either store is unread, off chain or otherwise incomparable. Clients keep no lane table, compare no Engine indices with File enum IDs and derive no per-field restart or divergence policy.
 
-`bounds` comes from the daemon's form or `VolumeRange`. Numeric fields always have `min`, `max` and `step`; only nonnumeric fields have null bounds. Numeric controls wait until the daemon has reported their limits. Last-known limits and invented limits are not substitutes for that evidence.
+`bounds` comes from the daemon's form or `VolumeRange`. A limit the form gives always wins. Where the form gives none, the register states a step for the whole-number settings (1) and the decibel settings (0.1), and a min and max with the form's step for the two loudness steepness settings. A numeric setting with neither is not served; it is named in `unread`. Numeric controls wait until the daemon has reported their limits. Last-known limits and invented limits are not substitutes for that evidence.
+
+`choices` is the list of options the daemon's `/config` form gives for the setting's select, each as the form's own `value` and its `label`, in the form's order. Values stay in the form's domain and are never translated to an Engine index. A setting whose form carries no select has an empty list. The list follows the same retained form evidence as `file`, so it does not empty while a refresh is under way. The `/matrix` form's lists are served by `/api/matrix`, not here.
+
+`unread` names, apart from `fields`, each registered setting the response leaves out of `fields`, with a `reason`. A served field always means read. The reasons are `source_not_current` (the setting's limits source has not been read, or is not from the current generation), `limits_incomplete` (the source was read but gives no complete limits) and `no_source` (no daemon source for its limits is known; block count and the CUDA devices, which are read on `/api/engine`). A backend's settings are named only while the config form's `backend` select lists that backend, and are never named before any config form is read. A backend that select does not list has its settings neither served nor named.
 
 After a restart the backend re-reads File sources in the background. The page keeps showing the last known values until the fresh reading arrives, then replaces them; controls never show "unread" during this refresh. An older acquisition stamp still identifies the older acquisition, but does not by itself clear the displayed value. An accepted File write re-reads the affected sources. The refresh requirement is not satisfied by retaining old values without re-reading them.
 
