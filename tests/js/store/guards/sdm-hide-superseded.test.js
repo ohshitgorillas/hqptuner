@@ -68,7 +68,6 @@ import { optionsFor } from "../../../../hqptuner/static/store/ui/options.js";
 import { resetNarrowing } from "../../../../hqptuner/static/store/narrow/state.js";
 import { favoriteFilters, favoritesError, nFavOnly } from "../../../../hqptuner/static/store/narrow/favorites.js";
 import {
-  config,
   matrixConfig,
   metadata,
   enums,
@@ -82,7 +81,7 @@ import { discardAll } from "../../../../hqptuner/static/store/actions.js";
 import { liveModel } from "../../../../hqptuner/static/store/live/model.js";
 import { staticWire } from "../../support/wire/wire.js";
 import { resetFilterFacets } from "../../support/filterfacets.js";
-import { seedReadings } from "../../support/readings.js";
+import { fieldReading, seedReadings } from "../../support/readings.js";
 import { META } from "../../support/shaperfit-fixtures.js";
 
 // --- the fixture --------------------------------------------------------------
@@ -150,9 +149,11 @@ async function resetConfigPage({ sdmNx = KEPT, sdm1x = KEPT, pcmNx = KEPT, pcm1x
     oversampling1x: wire(sdm1x),
     oversampling: wire(sdmNx),
   };
-  const fields = Object.keys(values).map((name) => ({ name, options }));
-  config.value = { fields };
-  await seedReadings(values);
+  await seedReadings(
+    Object.fromEntries(
+      Object.entries(values).map(([name, value]) => [name, fieldReading(value, { choices: options })]),
+    ),
+  );
   favoriteFilters.value = new Set();
   favoritesError.value = "";
   nFavOnly.value = false;
@@ -342,14 +343,16 @@ async function resetLivePage({ chain, mode, nx = KEPT }) {
   metadata.value = META({});
   volume.value = "-10.0";
   volumeRange.value = { enabled: "1", min: "-60", max: "0" };
-  config.value = {
-    fields: Object.keys(form).map((name) => ({
-      name,
-      options: LISTS[name].map((i) => ({ value: i.value, label: i.name })),
-    })),
-  };
   matrixConfig.value = { fields: [], file_profiles: {} };
-  await seedReadings({ mode: chain, ...form });
+  await seedReadings({
+    mode: chain,
+    ...Object.fromEntries(
+      Object.entries(form).map(([name, value]) => [
+        name,
+        fieldReading(value, { choices: LISTS[name].map((i) => ({ value: i.value, label: i.name })) }),
+      ]),
+    ),
+  });
   favoriteFilters.value = new Set();
   favoritesError.value = "";
   nFavOnly.value = false;

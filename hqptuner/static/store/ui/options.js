@@ -1,11 +1,13 @@
 // Dropdown option builders. Filter/shaper/DSD selects take their options from
-// the daemon's own form (/config or /matrix) — the sole authority for the
-// per-field option set. Live-lane menus (mode/backend/rate) are fixed lists in
+// the daemon's own form — a /config field's ride on its served reading, a
+// /matrix field's come from /matrix — the sole authority for the per-field
+// option set. Live-lane menus (mode/backend/rate) are fixed lists in
 // schema.js; the mode segment is the http `mode` field, not the volatile live
 // enumeration, so no option here is built from an enumeration.
 
 import { metadata, enums } from "../signals.js";
-import { configByName, matrixByName, effective } from "../resolve.js";
+import { matrixByName, effective } from "../resolve.js";
+import { readings } from "../core/readings.js";
 import { hz } from "../../lib/units.js";
 
 // Gray shaper (dither/modulator) options the selected output rate can't reach.
@@ -128,19 +130,18 @@ export function dropSupersededTwoStage(options, keep) {
 /** @type {Record<string, string>} */
 const SDM_FILTER_FIELDS = { oversampling1x: "sdm_filter_1x", oversampling: "sdm_filter_nx" };
 
-// kind: 'config' (a /config form field) | 'matrix' (a /matrix form field).
+// kind: 'config' | 'backends' (a setting's served choices, from the daemon's /config form) | 'matrix' (a /matrix form field).
 /**
- * One daemon form field's own options, as menu options — empty when the form has no
- * such field.
+ * One setting's own choices, as menu options: the served reading's, in its order, or the /matrix form's field's — empty when
+ * none is served.
  * @param {string} kind
  * @param {string} field
  * @returns {OptionItem[]}
  */
 export function optionsFor(kind, field) {
-  /** @type {Record<string, import("../resolve.js").FormField>} */
-  const map = kind === "matrix" ? matrixByName.value : configByName.value;
-  const f = map[field];
-  const built = ((f && f.options) || []).map((o) => ({
+  /** @type {{ value: string, label: string }[] | undefined} */
+  const listed = kind === "matrix" ? matrixByName.value[field]?.options : servedChoices(field);
+  const built = (listed ?? []).map((o) => ({
     value: o.value,
     label: o.label,
     disabled: false,
@@ -148,4 +149,14 @@ export function optionsFor(kind, field) {
   }));
   const key = kind === "config" ? SDM_FILTER_FIELDS[field] : "";
   return key ? dropSupersededTwoStage(built, String(effective(key))) : built;
+}
+
+/**
+ * The choices the served reading of a setting carries.
+ * @param {string} field the name the reading is served under
+ * @returns {{ value: string, label: string }[] | undefined}
+ */
+function servedChoices(field) {
+  const reading = readings.value?.fields[field];
+  return reading && "choices" in reading ? reading.choices : undefined;
 }

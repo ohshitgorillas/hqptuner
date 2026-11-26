@@ -14,10 +14,12 @@
 import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
+import { readings } from "../../../../hqptuner/static/store/core/readings.js";
+import { seedReadings } from "../../support/readings.js";
 import { flushNarrowing } from "../../../../hqptuner/static/store/narrow/persist.js";
 import { narrowedOptions } from "../../../../hqptuner/static/store/faceplate/lists/options.js";
 import { setFacet } from "../../../../hqptuner/static/store/faceplate/lists/facets.js";
-import { config, enums, metadata } from "../../../../hqptuner/static/store/signals.js";
+import { enums, metadata } from "../../../../hqptuner/static/store/signals.js";
 import { favoritesWire } from "../../support/wire/favoriteswire.js";
 import { loadLists, resetLists } from "../../support/listsfixture.js";
 import { serveTieredModulators } from "../../support/shaperfit-fixtures.js";
@@ -41,13 +43,15 @@ const DITHER_16X = "LNS15";
 const MARKER_4X = "≥4x";
 
 /** Add a dither whose plain leaf carries a rate marker above the fixture's own NS9 to the dormant PCM chain's form. */
-function serveHigherDither() {
-  config.value = {
-    ...config.value,
-    fields: config.value.fields.map((/** @type {{ name: string, options: { value: string, label: string }[] }} */ f) =>
-      f.name === "dither" ? { ...f, options: [...f.options, { value: "6", label: DITHER_16X }] } : f,
-    ),
-  };
+async function serveHigherDither() {
+  const served =
+    /** @type {Record<string, import("../../../../hqptuner/static/model/store/reading.js").FieldReading>} */ (
+      readings.value?.fields
+    );
+  await seedReadings({
+    ...served,
+    dither: { ...served.dither, choices: [...served.dither.choices, { value: "6", label: DITHER_16X }] },
+  });
   const meta = metadata.value;
   const dithers = meta.plain_names.dithers;
   metadata.value = {
@@ -119,20 +123,20 @@ test("test_the_highest_of_several_picked_modulator_rate_caps_decides", () => {
   assert.deepEqual(kept("sdm_modulator"), [MOD_256, MOD_512].sort());
 });
 
-test("test_a_dither_rate_cap_keeps_the_marked_dithers_at_or_below_it_and_drops_those_above", () => {
-  serveHigherDither();
+test("test_a_dither_rate_cap_keeps_the_marked_dithers_at_or_below_it_and_drops_those_above", async () => {
+  await serveHigherDither();
   setFacet("ditherRate", [MARKER_4X]);
   assert.deepEqual(keptMarkedDithers(), [DITHER_4X]);
 });
 
-test("test_a_dither_with_no_rate_marker_survives_a_rate_cap", () => {
-  serveHigherDither();
+test("test_a_dither_with_no_rate_marker_survives_a_rate_cap", async () => {
+  await serveHigherDither();
   setFacet("ditherRate", [MARKER_4X]);
   assert.equal(kept("pcm_dither").includes(DITHER_UNMARKED), true);
 });
 
-test("test_the_highest_of_several_picked_dither_rate_caps_decides", () => {
-  serveHigherDither();
+test("test_the_highest_of_several_picked_dither_rate_caps_decides", async () => {
+  await serveHigherDither();
   setFacet("ditherRate", [MARKER_2X, MARKER_4X]);
   assert.deepEqual(keptMarkedDithers(), [DITHER_4X]);
 });

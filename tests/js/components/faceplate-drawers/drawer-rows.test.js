@@ -17,7 +17,7 @@ import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { render } from "preact-render-to-string";
 
-import { config, generation } from "../../../../hqptuner/static/store/signals.js";
+import { generation } from "../../../../hqptuner/static/store/signals.js";
 import { edit } from "../../../../hqptuner/static/store/actions.js";
 import { configRoute, drawerTree, fire } from "../../support/rendered/drawer-render.js";
 import { resetDrawerStore } from "../../support/rendered/drawer-stage.js";
@@ -29,31 +29,17 @@ import { elements, attr, classes, text } from "../../support/markup.js";
 /** @typedef {import("../../../../hqptuner/static/store/faceplate/drawer.js").DrawerSchema} DrawerSchema */
 /** @typedef {import("../../../../hqptuner/static/store/faceplate/drawer.js").RowSpec} RowSpec */
 
-/** The /config form fields' metadata: type and options. */
-const FIELDS = [
-  { name: "volume_max", type: "number" },
-  { name: "fixed_volume_enabled", type: "checkbox" },
-  { name: "quick_pause", type: "checkbox" },
-  { name: "gain_comp", type: "number" },
-  { name: "matrix_pipelines", type: "text" },
-  {
-    name: "idle_time",
-    type: "select",
-    options: [
-      { value: "30", label: "30" },
-      { value: "60", label: "60" },
-    ],
-  },
-  {
-    name: "fft_size",
-    type: "select",
-    options: [
-      { value: "16384", label: "16384" },
-      { value: "32768", label: "32768" },
-    ],
-  },
-  { name: "mode", type: "select" },
-];
+/** The choices the form lists for each select field here, as the served readings carry them. */
+const CHOICES = {
+  idle_time: [
+    { value: "30", label: "30" },
+    { value: "60", label: "60" },
+  ],
+  fft_size: [
+    { value: "16384", label: "16384" },
+    { value: "32768", label: "32768" },
+  ],
+};
 
 /** The values the File holds for the form fields above, by field name. */
 const VALUES = {
@@ -92,6 +78,7 @@ function served(w) {
       lane: "restore",
       restarts: true,
       bounds,
+      choices: CHOICES[/** @type {keyof typeof CHOICES} */ (name)] ?? [],
       staged: held(name, value),
     });
   }
@@ -124,7 +111,6 @@ let wire;
 
 beforeEach(async () => {
   wire = stagingWire({ routes: configRoute(served) });
-  config.value = { fields: FIELDS };
   await seedReadings(served(wire));
   await resetDrawerStore();
 });

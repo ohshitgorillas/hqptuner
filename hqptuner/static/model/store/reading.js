@@ -2,6 +2,7 @@
  * @typedef {{ value: unknown, name?: string, generation: number } | null} EngineReading
  * @typedef {{ value: unknown, generation: number } | null} FileReading
  * @typedef {{ min: number, max: number, step: number } | null} Bounds
+ * @typedef {{ value: string, label: string }} Choice
  * @typedef {object} FieldReading
  * @property {EngineReading} engine
  * @property {FileReading} file
@@ -11,6 +12,7 @@
  * @property {boolean} restarts
  * @property {boolean} diverges
  * @property {Bounds} bounds
+ * @property {Choice[]} choices   the daemon form's own options for the setting, in the form's order; empty for a setting without a select
  * @typedef {{ drag?: unknown, staged?: unknown }} LocalValues
  * @typedef {object} FieldView
  * @property {unknown} value

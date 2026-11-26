@@ -40,6 +40,7 @@ function reading(over = {}) {
     restarts: false,
     diverges: true,
     bounds: { min: -31, max: 31, step: 0.5 },
+    choices: [],
     ...over,
   };
 }

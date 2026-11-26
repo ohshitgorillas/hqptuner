@@ -19,7 +19,6 @@ import { html } from "../../../../hqptuner/static/lib/dom.js";
 import { Drawer } from "../../../../hqptuner/static/components/faceplate/drawer/Drawer.js";
 import { RESAMPLING_DRAWER } from "../../../../hqptuner/static/components/faceplate/drawers/modes.js";
 import {
-  config,
   engineState,
   engineStatus,
   enums,
@@ -64,18 +63,13 @@ const tip = (key) => ({ label: `${key} fixture label`, tooltip: `Whole ${key} fi
  * @param {string} pcm1x
  */
 async function load(pcm1x) {
-  const filters = filterFields({ pcm1x, pcmnx: SINGLE_STAGE, sdm1x: SINGLE_STAGE, sdmnx: SINGLE_STAGE }, FILTERS);
-  config.value = {
-    fields: [...filters.fields, { name: "sdm_conversion", type: "select", options: [{ value: "0", label: "0" }] }],
-  };
-  await seedReadings(
-    Object.fromEntries(
-      Object.entries({ ...filters.values, sdm_conversion: "0" }).map(([name, value]) => [
-        name,
-        fieldReading(value, { show: "file" }),
-      ]),
-    ),
-  );
+  const filters = filterFields({ pcm1x, pcmnx: SINGLE_STAGE, sdm1x: SINGLE_STAGE, sdmnx: SINGLE_STAGE }, FILTERS, {
+    show: "file",
+  });
+  await seedReadings({
+    ...filters.values,
+    sdm_conversion: fieldReading("0", { show: "file", choices: [{ value: "0", label: "0" }] }),
+  });
 }
 
 beforeEach(async () => {

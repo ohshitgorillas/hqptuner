@@ -17,13 +17,13 @@ import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { readings } from "../../../../hqptuner/static/store/core/readings.js";
-import { config, metadata } from "../../../../hqptuner/static/store/signals.js";
+import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { flushNarrowing } from "../../../../hqptuner/static/store/narrow/persist.js";
 import { toggleFavorite } from "../../../../hqptuner/static/store/narrow/favorites.js";
 import { isListFavorite, listOptions } from "../../../../hqptuner/static/store/faceplate/lists/options.js";
 import { favoritesWire } from "../../support/wire/favoriteswire.js";
 import { loadLists, resetLists } from "../../support/listsfixture.js";
-import { seedReadings } from "../../support/readings.js";
+import { fieldReading, seedReadings } from "../../support/readings.js";
 
 const OPEN = new URL("../../../../hqptuner/static/store/faceplate/lists/open.js", import.meta.url).href;
 const open = await import(`${OPEN}`);
@@ -61,28 +61,19 @@ const INTEGRATOR_OPTIONS = [
 ];
 
 /**
- * One /config form select field.
+ * One /config form select field's served reading showing its first option and carrying all of them as its choices.
  *
- * @param {string} name
  * @param {[string, string][]} options value, engine name
  */
-const selectField = (name, options) => ({
-  name,
-  type: "select",
-  options: options.map(([value, label]) => ({ value, label })),
-});
+const selectReading = (options) =>
+  fieldReading(options[0][0], { choices: options.map(([value, label]) => ({ value, label })) });
 
 /** Add the daemon's noise filter and integrator fields, and the noise filter's plain-names section, to the wire. */
 async function loadDsd() {
-  const form = /** @type {{ fields: unknown[] }} */ (config.value);
-  config.value = {
-    ...form,
-    fields: [...form.fields, selectField("noise_filter", NOISE_OPTIONS), selectField("integrator", INTEGRATOR_OPTIONS)],
-  };
   await seedReadings({
     ...readings.value?.fields,
-    noise_filter: NOISE_OPTIONS[0][0],
-    integrator: INTEGRATOR_OPTIONS[0][0],
+    noise_filter: selectReading(NOISE_OPTIONS),
+    integrator: selectReading(INTEGRATOR_OPTIONS),
   });
   const meta = /** @type {{ plain_names: Record<string, unknown> }} */ (metadata.value);
   const entries = Object.fromEntries(

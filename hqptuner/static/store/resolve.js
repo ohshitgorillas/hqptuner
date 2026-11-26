@@ -1,6 +1,6 @@
 import { computed } from "@preact/signals";
 import { field, readings } from "./core/readings.js";
-import { config, matrixConfig } from "./signals.js";
+import { matrixConfig } from "./signals.js";
 import { formFieldName } from "./schema.js";
 
 export { formFieldName };
@@ -53,12 +53,13 @@ export function canonPipelines(rows) {
 }
 
 /**
- * The constraint map supplied by the entry's form.
+ * The constraint map supplied by the entry's own form: the /matrix form for a matrix entry, nothing for any other,
+ * whose limits and choices ride on its served reading.
  * @param {SchemaField} entry
  * @returns {Record<string, FormField>}
  */
 export function httpFieldMap(entry) {
-  return entry.endpoint === "matrix" ? matrixByName.value : configByName.value;
+  return entry.endpoint === "matrix" ? matrixByName.value : {};
 }
 
 export const stagedCount = computed(() => Object.keys(readings.value?.fields ?? {}).filter(isDirty).length);
@@ -78,5 +79,4 @@ export const activePreset = computed(() => {
 /** @param {FormField[] | undefined} fields @returns {Record<string, FormField>} */
 const byName = (fields) => Object.fromEntries((fields ?? []).map((item) => [item.name, item]));
 
-export const configByName = computed(() => byName(config.value?.fields));
 export const matrixByName = computed(() => byName(matrixConfig.value?.fields));

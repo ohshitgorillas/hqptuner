@@ -12,7 +12,6 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  config,
   engineState,
   engineStatus,
   enums,
@@ -26,7 +25,7 @@ import {
 import { loadSpeakers } from "../../../../hqptuner/static/store/matrix/speakers.js";
 import { hiddenStages } from "../../../../hqptuner/static/store/ui/prefs.js";
 import { railNow } from "../../../../hqptuner/static/store/faceplate/chain.js";
-import { seedReadings } from "../../support/readings.js";
+import { fieldReading, seedReadings } from "../../support/readings.js";
 import { ok, stagingWire } from "../../support/wire/wire.js";
 
 /**
@@ -62,9 +61,6 @@ async function wire({ junk = "1", filterNx = "2", shaper = "1" } = {}) {
     shapers: ["TPDF", "NS9", "LNS15"].map(item),
   };
   engineStatus.value = { status: { state: "2", active_rate: "352800" }, metadata: { samplerate: "96000", bits: "24" } };
-  config.value = {
-    fields: [{ name: "direct_sdm" }, select("noise_filter", ["standard", "low", "high"])],
-  };
   matrixConfig.value = {
     fields: [
       { name: "enabled" },
@@ -75,7 +71,7 @@ async function wire({ junk = "1", filterNx = "2", shaper = "1" } = {}) {
   };
   await seedReadings({
     direct_sdm: true,
-    noise_filter: "v1",
+    noise_filter: fieldReading("v1", { choices: select("noise_filter", ["standard", "low", "high"]).options }),
     matrix_enabled: true,
     post_bauer_enabled: true,
     post_correction_enabled: true,

@@ -22,8 +22,8 @@ import assert from "node:assert/strict";
 import { html } from "../../../../hqptuner/static/lib/dom.js";
 import { OptionList } from "../../../../hqptuner/static/components/faceplate/lists/OptionList.js";
 import { openList } from "../../../../hqptuner/static/store/faceplate/view.js";
-import { config, enums } from "../../../../hqptuner/static/store/signals.js";
-import { seedReadings } from "../../support/readings.js";
+import { enums } from "../../../../hqptuner/static/store/signals.js";
+import { fieldReading, seedReadings } from "../../support/readings.js";
 import { hydrateFavorites } from "../../../../hqptuner/static/store/narrow/favorites.js";
 import { setDacType } from "../../../../hqptuner/static/store/ui/prefs.js";
 import { setFacet } from "../../../../hqptuner/static/store/faceplate/lists/facets.js";
@@ -71,23 +71,16 @@ const closeButtons = () =>
     .map((e) => attr(e, "data-testid"))
     .filter((id) => id === CLOSE_TESTID);
 
-/** Put a `pcm_conversion` field with two options on the /config form, so its list has rows. */
+/** Serve a `pcm_conversion` reading carrying two choices, so its list has rows. */
 async function serveConversion() {
-  config.value = {
-    ...config.value,
-    fields: [
-      ...config.value.fields,
-      {
-        name: "pcm_conversion",
-        type: "select",
-        options: [
-          { value: "0", label: "traditional" },
-          { value: "9", label: "sinc-M" },
-        ],
-      },
-    ],
-  };
-  await seedReadings({ pcm_conversion: "0" });
+  await seedReadings({
+    pcm_conversion: fieldReading("0", {
+      choices: [
+        { value: "0", label: "traditional" },
+        { value: "9", label: "sinc-M" },
+      ],
+    }),
+  });
 }
 
 /**

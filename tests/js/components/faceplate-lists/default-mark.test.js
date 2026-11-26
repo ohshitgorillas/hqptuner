@@ -21,12 +21,12 @@ import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { readings } from "../../../../hqptuner/static/store/core/readings.js";
-import { config, metadata } from "../../../../hqptuner/static/store/signals.js";
+import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { hydrateFavorites, nFavOnly } from "../../../../hqptuner/static/store/narrow/favorites.js";
 import { favoritesWire } from "../../support/wire/favoriteswire.js";
 import { attr } from "../../support/markup.js";
 import { loadLists } from "../../support/listsfixture.js";
-import { seedReadings } from "../../support/readings.js";
+import { fieldReading, seedReadings } from "../../support/readings.js";
 import { listMarkup as markup, openKey as open, freshLists, settleLists } from "../../support/rendered/pagefixtures.js";
 
 /** @typedef {import("../../support/markup.js").MarkupElement} MarkupElement */
@@ -50,16 +50,12 @@ const DEFAULTS = {
 };
 
 /**
- * One /config form select field: value, engine name.
+ * One /config form select field's served reading showing its first option and carrying all of them as its choices.
  *
- * @param {string} name
- * @param {[string, string][]} options
+ * @param {[string, string][]} options value, engine name
  */
-const selectField = (name, options) => ({
-  name,
-  type: "select",
-  options: options.map(([value, label]) => ({ value, label })),
-});
+const selectReading = (options) =>
+  fieldReading(options[0][0], { choices: options.map(([value, label]) => ({ value, label })) });
 
 /**
  * The daemon's four DSD processing fields' options, three each.
@@ -89,9 +85,6 @@ const DSD_OPTIONS = {
   ],
 };
 
-/** The four DSD processing fields. */
-const DSD_FIELDS = Object.entries(DSD_OPTIONS).map(([name, options]) => selectField(name, options));
-
 /** The PCM Nx form field gains sinc-M, so the Nx default is one of its options too. */
 const SINC_ON_PCM_NX = { value: "9", label: "sinc-M" };
 
@@ -114,17 +107,14 @@ const dspEntries = (defaults) =>
  * @param {Record<string, string>} defaults
  */
 async function serve(defaults) {
-  const form = /** @type {{ fields: { name: string, options?: unknown[] }[] }} */ (config.value);
-  config.value = {
-    ...form,
-    fields: [
-      ...form.fields.map((f) => (f.name === "filter" ? { ...f, options: [...(f.options ?? []), SINC_ON_PCM_NX] } : f)),
-      ...DSD_FIELDS,
-    ],
-  };
+  const served =
+    /** @type {Record<string, import("../../../../hqptuner/static/model/store/reading.js").FieldReading>} */ (
+      readings.value?.fields
+    );
   await seedReadings({
-    ...readings.value?.fields,
-    ...Object.fromEntries(Object.entries(DSD_OPTIONS).map(([name, options]) => [name, options[0][0]])),
+    ...served,
+    filter: { ...served.filter, choices: [...served.filter.choices, SINC_ON_PCM_NX] },
+    ...Object.fromEntries(Object.entries(DSD_OPTIONS).map(([name, options]) => [name, selectReading(options)])),
   });
   metadata.value = { .../** @type {object} */ (metadata.value), settings: { dsp: dspEntries(defaults) } };
 }

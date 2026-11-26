@@ -19,7 +19,7 @@ import { render } from "preact-render-to-string";
 
 import { html } from "../../../../hqptuner/static/lib/dom.js";
 import { Drawer } from "../../../../hqptuner/static/components/faceplate/drawer/Drawer.js";
-import { config, metadata } from "../../../../hqptuner/static/store/signals.js";
+import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { readings } from "../../../../hqptuner/static/store/core/readings.js";
 import { edit } from "../../../../hqptuner/static/store/actions.js";
 import { askWarn, question } from "../../../../hqptuner/static/store/ask.js";
@@ -37,35 +37,24 @@ import { fieldReading, seedReadings } from "../../support/readings.js";
 
 const STATION = "Living room";
 
-/** The /config form's metadata for the drawer's rows: types and options, no values. */
-const FIELDS = [
-  { name: "volume_max", type: "number" },
-  { name: "fixed_volume_enabled", type: "checkbox" },
-  { name: "quick_pause", type: "checkbox" },
-  {
-    name: "idle_time",
-    type: "select",
-    options: [
-      { value: "30", label: "30" },
-      { value: "60", label: "60" },
-    ],
-  },
-  { name: "mode", type: "select" },
-];
-
 /**
  * A /config form field's served reading, read from the File on the restore lane, restarting the engine.
  *
  * @param {unknown} value
+ * @param {{ value: string, label: string }[]} [choices] the options the form lists for the field
  */
-const formReading = (value) => fieldReading(value, { show: "file", lane: "restore", restarts: true });
+const formReading = (value, choices = []) =>
+  fieldReading(value, { show: "file", lane: "restore", restarts: true, choices });
 
 /** Each row's running value, by catalog key; the output mode is a live setting. */
 const RUNNING = {
   volume_max: formReading(-3),
   fixed_volume_enabled: formReading(false),
   quick_pause: formReading(true),
-  idle_time: formReading("30"),
+  idle_time: formReading("30", [
+    { value: "30", label: "30" },
+    { value: "60", label: "60" },
+  ]),
   output_mode: fieldReading("pcm", { show: "file", lane: "live" }),
 };
 
@@ -87,7 +76,6 @@ function routes(path, opts) {
  * @param {string} active
  */
 const loadConfig = async (active) => {
-  config.value = { fields: FIELDS };
   await seedReadings({ ...RUNNING, ...readings.value?.fields, active_preset: { value: active, readonly: true } });
 };
 

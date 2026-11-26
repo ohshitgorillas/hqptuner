@@ -25,7 +25,7 @@
 //     support/chainenums.js puts on both the enum side and the form side, with
 //     the enum ID differing from the list index throughout.
 
-import { config, enums, engineState, engineStatus, metadata } from "../../../hqptuner/static/store/signals.js";
+import { enums, engineState, engineStatus, metadata } from "../../../hqptuner/static/store/signals.js";
 import { discardAll } from "../../../hqptuner/static/store/actions.js";
 import { staticWire } from "./wire/wire.js";
 import { fieldReading, seedReadings } from "./readings.js";
@@ -165,18 +165,6 @@ export async function reset(scenario = {}) {
   metadata.value = META(floors);
   /** @type {Record<string, string>} */
   const running = { ...FORM, ...picked };
-  config.value = {
-    fields: [
-      ...Object.keys(running).map((name) => {
-        const { options } = formField(name, running[name], LISTS[name]);
-        return { name, options };
-      }),
-      // The two rate LIMITS, as the daemon's own form carries them: the PCM
-      // family's is `defaults_samplerate`, the SDM family's `defaults_bitrate`.
-      { name: "defaults_samplerate" },
-      { name: "defaults_bitrate" },
-    ],
-  };
   await discardAll();
   await seedReadings({
     mode: fieldReading(FILE_MODE[mode], {
@@ -216,11 +204,12 @@ const CHAIN_FIELDS = {
 function chainReading(name, id, loadedChain, state) {
   const { attr, chain } = CHAIN_FIELDS[name];
   const file = fieldReading(id, { show: "file" }).file;
-  if (chain !== loadedChain) return fieldReading(id, { show: "file", lane: "live" });
+  const { options: choices } = formField(name, id, LISTS[name]);
+  if (chain !== loadedChain) return fieldReading(id, { show: "file", lane: "live", choices });
   const index = String(state[attr]);
   const list = LISTS[name];
   const item = list.find((i) => i.index === index);
-  return fieldReading(index, { name: item ? item.name : index, lane: "live", file });
+  return fieldReading(index, { name: item ? item.name : index, lane: "live", file, choices });
 }
 
 /**

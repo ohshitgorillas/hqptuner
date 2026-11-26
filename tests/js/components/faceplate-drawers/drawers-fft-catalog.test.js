@@ -3,7 +3,7 @@
 // FFT-family, so the decision comes from the catalog entry and not from the drawer that places the row.
 //
 // Renders `Drawer` through preact-render-to-string over a two-tab drawer, `pcm` and `sdm`, each holding one bare
-// `fft_size` row; the store is driven at the wire by the staging fake, the daemon's /config form into `config`. Rows are
+// `fft_size` row; the store is driven at the wire by the staging fake, the daemon's /config form as the served readings' choices. Rows are
 // found by catalog key (`data-k`), tabs by id (`data-tab`); every string asserted is a wire value.
 //
 // Run: node --import ./tests/js/support/vendor-resolve.js --test tests/js/components/faceplate-drawers/drawers-fft-catalog.test.js
@@ -14,12 +14,12 @@ import { render } from "preact-render-to-string";
 
 import { html } from "../../../../hqptuner/static/lib/dom.js";
 import { Drawer } from "../../../../hqptuner/static/components/faceplate/drawer/Drawer.js";
-import { config, engineState, enums, metadata, pendingPreset } from "../../../../hqptuner/static/store/signals.js";
+import { engineState, enums, metadata, pendingPreset } from "../../../../hqptuner/static/store/signals.js";
 import { discardAll, edit } from "../../../../hqptuner/static/store/actions.js";
 import { cancel } from "../../../../hqptuner/static/store/ask.js";
 import { openPopover, openStage } from "../../../../hqptuner/static/store/faceplate/view.js";
 import { filterFields } from "../../support/rendered/filter-fields.js";
-import { seedReadings } from "../../support/readings.js";
+import { fieldReading, seedReadings } from "../../support/readings.js";
 import { stagingWire } from "../../support/wire/wire.js";
 import { elements, attr, classes } from "../../support/markup.js";
 
@@ -60,10 +60,7 @@ const BARE = {
  */
 async function load({ pcm1x = PLAIN, pcmnx = PLAIN, sdm1x = PLAIN, sdmnx = PLAIN } = {}) {
   const filters = filterFields({ pcm1x, pcmnx, sdm1x, sdmnx }, FILTERS);
-  config.value = {
-    fields: [...filters.fields, { name: "fft_size", type: "select", options: FFT_LENGTHS }],
-  };
-  await seedReadings({ ...filters.values, fft_size: "16384" });
+  await seedReadings({ ...filters.values, fft_size: fieldReading("16384", { choices: FFT_LENGTHS }) });
 }
 
 beforeEach(async () => {

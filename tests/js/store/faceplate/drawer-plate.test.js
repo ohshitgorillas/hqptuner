@@ -20,7 +20,7 @@ import { readings } from "../../../../hqptuner/static/store/core/readings.js";
 import { discardAll, edit } from "../../../../hqptuner/static/store/actions.js";
 import { rowOptions } from "../../../../hqptuner/static/store/faceplate/drawer.js";
 import { loadLists, resetLists } from "../../support/listsfixture.js";
-import { seedReadings } from "../../support/readings.js";
+import { fieldReading, seedReadings } from "../../support/readings.js";
 import { quiesce, stagingWire } from "../../support/wire/wire.js";
 import { useStorage } from "../../support/storage.js";
 
@@ -66,7 +66,14 @@ const idOf = (name) => String(rowOptions(KEY).find((/** @type {{ label: string }
  * @param {string} name
  */
 async function runningOn(name) {
-  await seedReadings({ ...readings.value?.fields, [FORM_FIELD]: idOf(name) });
+  const served =
+    /** @type {Record<string, import("../../../../hqptuner/static/model/store/reading.js").FieldReading>} */ (
+      readings.value?.fields
+    );
+  await seedReadings({
+    ...served,
+    [FORM_FIELD]: fieldReading(idOf(name), { choices: served[FORM_FIELD].choices }),
+  });
 }
 
 // --- the plate -----------------------------------------------------------------------------------------------------

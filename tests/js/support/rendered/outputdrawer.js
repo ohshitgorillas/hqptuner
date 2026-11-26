@@ -10,14 +10,7 @@ import { html } from "../../../../hqptuner/static/lib/dom.js";
 import { Drawer } from "../../../../hqptuner/static/components/faceplate/drawer/Drawer.js";
 import { RateDial } from "../../../../hqptuner/static/components/faceplate/drawers/output/RateDial.js";
 import { OUTPUT_BLOCKS, OUTPUT_DRAWER } from "../../../../hqptuner/static/components/faceplate/drawers/output.js";
-import {
-  config,
-  engineState,
-  engineStatus,
-  enums,
-  generation,
-  metadata,
-} from "../../../../hqptuner/static/store/signals.js";
+import { engineState, engineStatus, enums, generation, metadata } from "../../../../hqptuner/static/store/signals.js";
 import { discardAll } from "../../../../hqptuner/static/store/actions.js";
 import { openPopover, openStage } from "../../../../hqptuner/static/store/faceplate/view.js";
 import { pickChannelLayout } from "../../../../hqptuner/static/store/faceplate/drawers/output.js";
@@ -62,31 +55,21 @@ const DEVICE_OPTIONS = {
   alsa_device: [{ value: ALSA, label: "HDA NVidia: HDMI 0" }],
 };
 
-/** The type of each form field here. */
-const FIELD_TYPE = {
-  mode: "select",
-  backend: "select",
-  defaults_samplerate: "select",
-  defaults_bitrate: "select",
-  net_device: "select",
-  alsa_device: "select",
-  net_dop: "checkbox",
-  alsa_dop: "checkbox",
-  net_anydsd: "checkbox",
-  alsa_anydsd: "checkbox",
-  net_ipv6: "checkbox",
-  channels: "number",
-  net_bits: "number",
-  alsa_bits: "number",
-  alsa_offset: "number",
-  net_period: "number",
-  alsa_period: "number",
-};
+/**
+ * A reading carrying `choices`: the served reading itself with them set, else a reading of the plain value.
+ *
+ * @param {unknown} entry
+ * @param {{ value: string, label: string }[]} choices
+ */
+function withChoices(entry, choices) {
+  const served = typeof entry === "object" && entry !== null && "show" in entry && "lane" in entry;
+  return served ? { ...entry, choices } : fieldReading(entry, { choices });
+}
 
 /**
- * Load the form and the readings the daemon serves over it: one /config field for each reading that is a form field,
- * of the type its name carries here and the options the form lists for it, `options` over the device fields' own; a
- * reading that is no form field, a read-only one, is served with them.
+ * Load the readings the daemon serves, each carrying the choices the form lists for its field: the device fields' own,
+ * `options` over them; a reading that is a plain value is served as a reading of that value, an already served one keeps
+ * its members.
  *
  * @param {Record<string, unknown>} readings
  * @param {Record<string, { value: string, label: string }[]>} [options]
@@ -94,16 +77,14 @@ const FIELD_TYPE = {
 export async function seedForm(readings, options = {}) {
   /** @type {Record<string, { value: string, label: string }[]>} */
   const listed = { ...DEVICE_OPTIONS, ...options };
-  config.value = {
-    fields: Object.keys(readings)
-      .filter((name) => name in FIELD_TYPE)
-      .map((name) => ({
+  await seedReadings(
+    Object.fromEntries(
+      Object.entries(readings).map(([name, entry]) => [
         name,
-        type: FIELD_TYPE[/** @type {keyof typeof FIELD_TYPE} */ (name)],
-        ...(name in listed ? { options: listed[name] } : {}),
-      })),
-  };
-  await seedReadings(readings);
+        name in listed ? withChoices(entry, listed[name]) : entry,
+      ]),
+    ),
+  );
 }
 
 /**

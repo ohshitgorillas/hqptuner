@@ -50,7 +50,7 @@ export const running = (over = {}) => ({
 });
 
 /**
- * One served field reading (`model/store/reading.js` FieldReading) showing `value`: `engine` carries it unless `over.show` is "file", then `file` does; `lane` "form", `restarts` and `diverges` false, `staged` null, `bounds` null unless `over` sets them; stamped with `over.generation`, else the current `generation` of `store/signals.js`.
+ * One served field reading (`model/store/reading.js` FieldReading) showing `value`: `engine` carries it unless `over.show` is "file", then `file` does; `lane` "form", `restarts` and `diverges` false, `staged` null, `bounds` null and `choices` empty unless `over` sets them; stamped with `over.generation`, else the current `generation` of `store/signals.js`.
  *
  * @param {unknown} value
  * @param {Partial<FieldReading> & { generation?: number, name?: string }} [over]
@@ -68,6 +68,7 @@ export function fieldReading(value, over = {}) {
     restarts: false,
     diverges: false,
     bounds: null,
+    choices: [],
     ...rest,
   });
 }

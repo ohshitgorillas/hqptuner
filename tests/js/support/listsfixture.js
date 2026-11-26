@@ -2,21 +2,15 @@
 // tests/js/components/faceplate-lists/*.test.js), and the reset every case runs.
 //
 // One engine with the SDM chain loaded: its <GetFilters/> and <GetShapers/> enumerations into `enums`, its State
-// indices into `engineState`. The PCM chain is dormant, so its lists come off the daemon's /config form in `config`.
+// indices into `engineState`. The PCM chain is dormant, so its lists come off the daemon's /config form, which rides on the
+// served readings as each field's choices.
 // The overlays /api/metadata serves go into `metadata`: one filter's manual prose, two modulators' rate floor and
 // generation, and the plain-names breakdown each list joins by engine name. Every name, family, variant, leaf and
 // sentence here is the fixture's own, so a suite may assert any of them back.
 //
 // Not a *.test.js file on purpose: the runner glob would execute it.
 
-import {
-  config,
-  engineState,
-  engineStatus,
-  enums,
-  generation,
-  metadata,
-} from "../../../hqptuner/static/store/signals.js";
+import { engineState, engineStatus, enums, generation, metadata } from "../../../hqptuner/static/store/signals.js";
 import { resetNarrowing } from "../../../hqptuner/static/store/narrow/state.js";
 import { favoriteFilters, favoriteModulators, nFavOnly } from "../../../hqptuner/static/store/narrow/favorites.js";
 import { collapsedGroups, setDacChip, setDacType, setPlainNames } from "../../../hqptuner/static/store/ui/prefs.js";
@@ -76,20 +70,17 @@ const FORM = /** @type {["pcm" | "sdm", string, string, EnumItem[]][]} */ ([
 ]);
 
 /**
- * One /config form field's metadata: the list it quotes, as options.
+ * The choices a /config form field serves: the list it quotes, as value and label.
  *
- * @param {string} name
  * @param {EnumItem[]} items
  */
-const formField = (name, items) => ({
-  name,
-  options: items.map((i) => ({ value: i.value, label: i.name })),
-});
+const choicesOf = (items) => items.map((i) => ({ value: i.value, label: i.name }));
 
 /**
- * One /config form field's served reading, a FieldReading. On the loaded chain the Engine shows it: `engine.value` is
- * the list index of the item carrying the enum ID, under that item's name, and `file.value` keeps the enum ID. Off the
- * loaded chain the field has no Engine value: `engine` is null and the File shows the enum ID.
+ * One /config form field's served reading, a FieldReading carrying the list it quotes as its choices. On the loaded
+ * chain the Engine shows it: `engine.value` is the list index of the item carrying the enum ID, under that item's name,
+ * and `file.value` keeps the enum ID. Off the loaded chain the field has no Engine value: `engine` is null and the File
+ * shows the enum ID.
  *
  * @param {"pcm" | "sdm"} loaded
  * @param {"pcm" | "sdm"} chain
@@ -97,9 +88,10 @@ const formField = (name, items) => ({
  * @param {EnumItem[]} items
  */
 function formReading(loaded, chain, value, items) {
-  if (chain !== loaded) return fieldReading(value, { show: "file" });
+  const choices = choicesOf(items);
+  if (chain !== loaded) return fieldReading(value, { show: "file", choices });
   const item = items.find((i) => i.value === value);
-  return fieldReading(item?.index, { name: item?.name, file: { value, generation: generation.value } });
+  return fieldReading(item?.index, { name: item?.name, file: { value, generation: generation.value }, choices });
 }
 
 /** The rate cap the 128 chip names, and how many modulators it keeps once `capAt128` has run. */
@@ -177,7 +169,6 @@ export async function loadLists({ chain = "sdm", plain = false, readings = {}, p
     ...(sdm ? { filters: SDM_FILTERS, shapers: SDM_SHAPERS } : { filters: PCM_FILTERS, shapers: PCM_SHAPERS }),
     ...(pin ? { rates: [{ index: "9", rate: String(pin) }] } : {}),
   };
-  config.value = { fields: FORM.map(([, name, , items]) => formField(name, items)) };
   await seedReadings({
     ...Object.fromEntries(FORM.map(([on, name, value, items]) => [name, formReading(chain, on, value, items)])),
     ...readings,

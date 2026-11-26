@@ -3,9 +3,9 @@
 // idle engine, its form, its readings and its loaded station onto the signals the store reads. The builder, rail and
 // rows component suites and the snapshot and plain-names store suites share it; each keeps the records it asserts on.
 
-import { config, engineState, engineStatus, enums, matrixConfig } from "../../../../hqptuner/static/store/signals.js";
+import { engineState, engineStatus, enums, matrixConfig } from "../../../../hqptuner/static/store/signals.js";
 import { formField } from "../chainenums.js";
-import { seedReadings } from "../readings.js";
+import { fieldReading, seedReadings } from "../readings.js";
 
 /** @typedef {{ index: string, value: string, name: string }} EnumItem */
 
@@ -131,13 +131,10 @@ export async function wireEngine({
   };
   engineStatus.value = {};
   enums.value = lists;
-  config.value = {
-    fields: [{ name: "mode", options: [] }, ...form.map(({ name, options }) => ({ name, options }))],
-  };
   if (profile !== undefined) matrixConfig.value = { fields: [] };
   await seedReadings({
     mode,
-    ...Object.fromEntries(form.map(({ name, value }) => [name, value])),
+    ...Object.fromEntries(form.map(({ name, value, options }) => [name, fieldReading(value, { choices: options })])),
     active_preset: { value: active, readonly: true },
     profiles: { value: { options: [{ value: "" }, { value: "Speakers" }, { value: "Headphones" }] }, readonly: true },
     ...(profile === undefined ? {} : { matrix_profile: profile }),

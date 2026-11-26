@@ -5,7 +5,7 @@
 //
 // Renders `Drawer` through preact-render-to-string; a click is fired through the vnode seam
 // (tests/js/support/vnodeseam.js) and the store is driven at the wire by the staging fake: /api/state into
-// `engineState`, the daemon's /config form into `config`. Rows are found by catalog key (`data-k`), fields by id
+// `engineState`, the daemon's /config form as the served readings' choices. Rows are found by catalog key (`data-k`), fields by id
 // (`data-field`), tabs by id (`data-tab`), options by value (`data-v`); every string asserted is a wire value or a
 // number the fixture put on the wire.
 //
@@ -20,7 +20,6 @@ import {
   SHAPING_DRAWER,
 } from "../../../../hqptuner/static/components/faceplate/drawers/modes.js";
 import {
-  config,
   engineState,
   engineStatus,
   enums,
@@ -60,19 +59,10 @@ const restartReading = (value) => fieldReading(value, { show: "file", restarts: 
  */
 async function load({ pcm1x = "1", pcmnx = "1", sdm1x = "1", sdmnx = "1", bits = 0 } = {}) {
   const filters = filterFields({ pcm1x, pcmnx, sdm1x, sdmnx }, FILTERS);
-  config.value = {
-    fields: [
-      ...filters.fields,
-      { name: "dsd_6db", type: "checkbox" },
-      { name: "sdm_conversion", type: "select", options: [{ value: "0", label: "0" }] },
-      { name: "backend", type: "select" },
-      { name: "alsa_bits", type: "number" },
-    ],
-  };
   await seedReadings({
     ...filters.values,
     dsd_6db: restartReading(false),
-    sdm_conversion: restartReading("0"),
+    sdm_conversion: fieldReading("0", { show: "file", restarts: true, choices: [{ value: "0", label: "0" }] }),
     backend: "alsa",
     alsa_bits: bits,
   });

@@ -58,6 +58,7 @@ const reading = (over = {}, stamp = GEN) => ({
   restarts: false,
   diverges: true,
   bounds: { min: 0, max: 63, step: 1 },
+  choices: [],
   ...over,
 });
 

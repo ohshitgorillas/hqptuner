@@ -23,7 +23,6 @@ import {
   UPNP_READOUTS,
 } from "../../../../hqptuner/static/components/faceplate/settings/engine-rows.js";
 import {
-  config,
   engineState,
   engineStatus,
   enums,
@@ -54,25 +53,19 @@ const SHORT_OPTIONS = [
   { value: "1", label: "Short" },
 ];
 
-/** The config form: field names, types and the options the wire carries; the values are readings. */
-const FORM = {
-  fields: [
-    { name: "idle_time", type: "select", options: IDLE_OPTIONS },
-    { name: "quick_pause", type: "checkbox" },
-    { name: "short_buffer", type: "select", options: SHORT_OPTIONS },
-    { name: "upnp_freewheel", type: "checkbox" },
-  ],
-};
-
 /**
- * Serve the config form with idle time and UPnP freewheel at the values given.
+ * Serve idle time and short buffer with the choices the form lists, and idle time and UPnP freewheel at the values given.
  *
  * @param {string} idle
  * @param {boolean} freewheel
  */
 async function load(idle, freewheel) {
-  config.value = FORM;
-  await seedReadings({ idle_time: idle, quick_pause: false, short_buffer: "0", upnp_freewheel: freewheel });
+  await seedReadings({
+    idle_time: fieldReading(idle, { choices: IDLE_OPTIONS }),
+    quick_pause: false,
+    short_buffer: fieldReading("0", { choices: SHORT_OPTIONS }),
+    upnp_freewheel: freewheel,
+  });
 }
 
 beforeEach(async () => {
@@ -101,9 +94,9 @@ const tapPinned = (value) => tapFieldOption(BEHAVIOR_DRAWER, "pinallow", value);
 /** Serve the idle time as a reading that restarts the engine, the lane that dots a title. */
 const loadRestartingIdle = () =>
   seedReadings({
-    idle_time: fieldReading("0", { restarts: true }),
+    idle_time: fieldReading("0", { restarts: true, choices: IDLE_OPTIONS }),
     quick_pause: false,
-    short_buffer: "0",
+    short_buffer: fieldReading("0", { choices: SHORT_OPTIONS }),
     upnp_freewheel: false,
   });
 

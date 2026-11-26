@@ -13,7 +13,7 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
-import { config, enums, metadata } from "../../../../hqptuner/static/store/signals.js";
+import { enums, metadata } from "../../../../hqptuner/static/store/signals.js";
 import { edit } from "../../../../hqptuner/static/store/actions.js";
 import { openStage } from "../../../../hqptuner/static/store/faceplate/view.js";
 import {
@@ -30,17 +30,10 @@ import { fieldReading, seedReadings } from "../../support/readings.js";
 /** @typedef {import("../../../../hqptuner/static/store/faceplate/drawer.js").DrawerSchema} DrawerSchema */
 /** @typedef {import("../../../../hqptuner/static/store/faceplate/drawer.js").BodyItem} BodyItem */
 
-const FIELDS = [
-  { name: "volume_max", type: "number" },
-  { name: "mode", type: "select" },
-  {
-    name: "idle_time",
-    type: "select",
-    options: [
-      { value: "30", label: "30" },
-      { value: "60", label: "60" },
-    ],
-  },
+/** The choices the form lists for idle time. */
+const IDLE_CHOICES = [
+  { value: "30", label: "30" },
+  { value: "60", label: "60" },
 ];
 
 /** The staged set's apply POSTs the wire has seen. @type {string[]} */
@@ -48,11 +41,10 @@ let applies = [];
 
 beforeEach(async () => {
   applies = recordApplies();
-  config.value = { fields: FIELDS };
   await seedReadings({
     volume_max: fieldReading(-3, { show: "file", restarts: true }),
     mode: "pcm",
-    idle_time: "30",
+    idle_time: fieldReading("30", { choices: IDLE_CHOICES }),
   });
   await resetDrawerStore();
 });
