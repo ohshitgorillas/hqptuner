@@ -13,7 +13,7 @@ import { describe } from "../../../store/prose.js";
 import { effective, isDirty } from "../../../store/resolve.js";
 import { groupShown, restartLane } from "../../../store/faceplate/drawer.js";
 import { channelLayout, pickChannelLayout } from "../../../store/faceplate/drawers/output.js";
-import { DISCOVERY, MODES } from "../../../store/schema/options.js";
+import { DISCOVERY, MODE_CONTROL, MODE_INDEX } from "../../../store/schema/options.js";
 import { RATE_LABEL } from "../../../store/ui/wirelabels.js";
 import { keyControl, labelHead, segButtons } from "../drawer/controls.js";
 import { RateDial } from "./output/RateDial.js";
@@ -52,7 +52,7 @@ const DSD_LABEL = "DSD support";
 const BITS_HINT = "0 = default";
 
 /** The output modes the drawer offers: no Auto. */
-const MODE_OPTIONS = MODES.filter((o) => o.value !== "auto");
+const MODE_OPTIONS = MODE_CONTROL.filter((o) => o.value !== MODE_INDEX.auto);
 
 /** Discovery with its default, IPv6 on, leftmost. */
 const DISCOVERY_OPTIONS = [...DISCOVERY].reverse();

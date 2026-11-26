@@ -1,5 +1,5 @@
 import { isPcm, isSdm } from "./gray.js";
-import { DISCOVERY, DSD_RATE_FAMILIES, DSD_RATES, DSD_TRANSPORT, MODES, PCM_RATES } from "./options.js";
+import { DISCOVERY, DSD_RATE_FAMILIES, DSD_RATES, DSD_TRANSPORT, MODE_CONTROL, PCM_RATES } from "./options.js";
 
 /**
  * @param {string} prefix the backend's wire value, which its form fields carry
@@ -78,7 +78,7 @@ export const output = {
     group: "output",
     widget: "segment",
     field: "mode",
-    options: MODES,
+    options: MODE_CONTROL,
     deviceGray: "mode",
     hoverNote: true,
   },

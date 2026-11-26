@@ -133,7 +133,7 @@ test("test_the_mode_row_offers_pcm_and_sdm_only", () => {
   const values = elements(row?.html ?? "")
     .filter((e) => e.name === "button")
     .map((e) => attr(e, "data-v"));
-  assert.deepEqual(values, ["pcm", "sdm"]);
+  assert.deepEqual(values, ["1", "2"]);
 });
 
 /** Whether the channel number is disabled, or null when the row carries no number box. */

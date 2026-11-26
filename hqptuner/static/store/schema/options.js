@@ -123,3 +123,14 @@ export const MODES = [
   { value: "sdm", label: "SDM (DSD)" },
   { value: "auto", label: "Auto" },
 ];
+
+// The Engine's list index of each output mode: the domain the server serves the mode reading in, and so the one every
+// comparison of the Output mode control reads. `MODES` above keeps the snapshot record's own `pcm`, `sdm` and `auto`.
+/** @type {Record<"auto" | "pcm" | "sdm", string>} */
+export const MODE_INDEX = { auto: "0", pcm: "1", sdm: "2" };
+
+/** The Output mode control's options: `MODES` valued by the Engine's list index. */
+export const MODE_CONTROL = MODES.map((m) => ({
+  ...m,
+  value: MODE_INDEX[/** @type {keyof typeof MODE_INDEX} */ (m.value)],
+}));
