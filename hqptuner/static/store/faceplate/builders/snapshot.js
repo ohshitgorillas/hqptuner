@@ -6,7 +6,7 @@ import { NEW, keyOf, homeOf } from "../../../model/builders/builder.js";
 import { isChain, valOf } from "../../../model/builders/snapshot.js";
 import { familyOf } from "../../../model/family.js";
 import { schema } from "../../schema.js";
-import { MODES } from "../../schema/options.js";
+import { MODES, modeOfIndex } from "../../schema/options.js";
 import { runningValue } from "../../resolve.js";
 import { liveBook } from "../../live/presets.js";
 import { chainControls } from "../../live/chains.js";
@@ -166,7 +166,7 @@ const chainVals = (ch, loaded) =>
 export function liveNow() {
   const loaded = loadedChain() || null;
   return {
-    mode: String(runningValue("output_mode") ?? ""),
+    mode: modeOfIndex(runningValue("output_mode")),
     run: runningChain(),
     pcm: chainVals("pcm", loaded),
     sdm: chainVals("sdm", loaded),

@@ -78,6 +78,7 @@ export const output = {
     group: "output",
     widget: "segment",
     field: "mode",
+    liveKey: "mode",
     options: MODE_CONTROL,
     deviceGray: "mode",
     hoverNote: true,

@@ -116,7 +116,7 @@ export async function wireEngine({
   state = {},
   lists = LISTS.pcm,
   form = pcmForm(),
-  mode = "pcm",
+  mode = "1",
   active = "Headphones",
   profile,
 } = {}) {

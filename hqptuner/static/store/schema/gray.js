@@ -2,14 +2,15 @@
 // Each returns a reason string, '' when the control is enabled.
 
 import { truthy } from "../../lib/coerce.js";
+import { MODE_INDEX } from "./options.js";
 
-// Mode is the http `mode` field (auto/pcm/sdm) — stable values, always all three.
-// (The live GetModes enum is device-dependent: it drops SDM when the active
-// device can't do DSD, so it's the wrong source for a persistent config choice.)
+// Mode is read in the Engine's list index (auto 0, PCM 1, SDM 2), the domain the server serves it in and the one a pick
+// stages (store/schema/options.js MODE_INDEX).
 // grayWhen contract: return a reason STRING (rendered as a visible caption on
 // the grayed field unless quietGray, and as the hover title), '' when enabled —
 // a bare boolean leaks "true" into the title attribute.
-const inMode = (/** @type {GrayCtx} */ ctx, /** @type {string} */ m) => String(ctx.effective("output_mode")) === m;
+const inMode = (/** @type {GrayCtx} */ ctx, /** @type {"pcm" | "sdm"} */ m) =>
+  String(ctx.effective("output_mode")) === MODE_INDEX[m];
 /** Grays a PCM-only control while the staged output mode is SDM. */
 export const isSdm = (/** @type {GrayCtx} */ ctx) => (inMode(ctx, "sdm") ? "Only relevant to PCM output mode." : "");
 /** Grays an SDM-only control while the staged output mode is PCM. */

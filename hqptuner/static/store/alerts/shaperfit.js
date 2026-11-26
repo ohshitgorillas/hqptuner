@@ -24,7 +24,7 @@ import { effective } from "../resolve.js";
 import { field } from "../core/readings.js";
 import { optionsFor } from "../ui/options.js";
 import { schema } from "../schema.js";
-import { DSD_RATES, PCM_RATES, TIER } from "../schema/options.js";
+import { DSD_RATES, PCM_RATES, TIER, modeOfIndex } from "../schema/options.js";
 import { loadedChain } from "../live/rates.js";
 
 /**
@@ -164,7 +164,7 @@ function conflict(family) {
  * @returns {string[]}
  */
 function familiesToJudge() {
-  const mode = String(effective("output_mode") ?? "");
+  const mode = modeOfIndex(effective("output_mode"));
   if (mode === "pcm" || mode === "sdm") return [mode];
   const chain = loadedChain();
   return chain ? [chain] : ["sdm", "pcm"];

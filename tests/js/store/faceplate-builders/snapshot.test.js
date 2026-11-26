@@ -97,7 +97,7 @@ const book = () => ({
  * @property {string} [fnx]       the Nx filter's list index
  * @property {string} [shaper]    the shaper's list index
  * @property {string} [adaptive]  Adaptive volume's State flag
- * @property {string} [mode]      the /config form's Output mode
+ * @property {string} [mode]      the served Output mode, as the Engine's list index
  * @property {string} [active]    the loaded station
  * @property {string} [profile]   the matrix profile the engine has loaded
  */
@@ -114,7 +114,7 @@ async function wire({
   fnx = "2",
   shaper = "0",
   adaptive = "1",
-  mode = "pcm",
+  mode = "1",
   active = "Headphones",
   profile = "",
 } = {}) {
@@ -191,7 +191,7 @@ test("test_live_mode_reads_the_config_forms_pcm", () => {
 });
 
 test("test_live_mode_reads_the_config_forms_auto", async () => {
-  await wire({ mode: "auto" });
+  await wire({ mode: "0" });
   assert.equal(liveNow()?.mode, "auto");
 });
 

@@ -22,6 +22,7 @@ import { filterFacets } from "./facets.js";
 import { favoriteFilters, favoriteModulators, nFavOnly } from "./favorites.js";
 import { effective } from "../resolve.js";
 import { fieldOf } from "../ui/backends.js";
+import { MODE_INDEX } from "../schema/options.js";
 
 // pcm_filter_1x / pcm_filter_nx → "pcm"; sdm_* → "sdm". Selects which side of a
 // mode-split ratio (mqa/mp3) to test; null for non-chain callers.
@@ -183,7 +184,7 @@ export const dsd44kOnly = computed(() => {
   return !!field && dsd441Only(field);
 });
 
-export const rateAutoHide = computed(() => effective("output_mode") === "sdm" && dsd44kOnly.value);
+export const rateAutoHide = computed(() => String(effective("output_mode")) === MODE_INDEX.sdm && dsd44kOnly.value);
 
 /** Effective rate-limited hide — the user's override, or the auto default. */
 export const effHideLimited = computed(

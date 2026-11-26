@@ -136,6 +136,6 @@ test("test_an_sdm_limit_while_pcm_output_plays_grays_nothing", async () => {
 });
 
 test("test_output_mode_on_auto_while_an_sdm_chain_runs_grays_as_sdm_does", async () => {
-  await serve({ readings: { defaults_bitrate: DSD256, mode: "[source]" } });
+  await serve({ readings: { defaults_bitrate: DSD256, mode: "0" } });
   assert.equal(grayed(MOD_512), true);
 });

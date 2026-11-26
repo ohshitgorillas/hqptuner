@@ -57,6 +57,9 @@ import { narrowingError, hydrateNarrowing, flushNarrowing } from "../../../../hq
 import { enums, config } from "../../../../hqptuner/static/store/signals.js";
 import { fieldReading, seedReadings } from "../../support/readings.js";
 
+/** The Engine's list index of each output mode, the way the server serves it. */
+const MODE_INDEX = { auto: "0", pcm: "1", sdm: "2" };
+
 const STAGE = "nx";
 const PCM_FIELD = "pcm_filter_nx";
 const SDM_FIELD = "sdm_filter_nx";
@@ -119,7 +122,7 @@ const DSD_RATES = ["2822400", "5644800"];
  * @returns {Promise<NarrowOption[]>}
  */
 async function reset(filters, overlay = {}, extras = [], engine = {}) {
-  const mode = engine.mode || "pcm";
+  const mode = MODE_INDEX[/** @type {keyof typeof MODE_INDEX} */ (engine.mode || "pcm")];
   const backend = engine.backend || "network";
   const alsaAnydsd = engine.alsa_anydsd ?? "1";
   const netAnydsd = engine.net_anydsd ?? "1";
@@ -136,7 +139,7 @@ async function reset(filters, overlay = {}, extras = [], engine = {}) {
     Object.fromEntries(
       Object.entries({ mode, backend, alsa_anydsd: alsaAnydsd, net_anydsd: netAnydsd }).map(([name, v]) => [
         name,
-        fieldReading(v, { show: "file" }),
+        fieldReading(v, name === "mode" ? {} : { show: "file" }),
       ]),
     ),
   );

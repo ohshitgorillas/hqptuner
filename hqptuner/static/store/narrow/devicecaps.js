@@ -15,7 +15,7 @@ import { metadataValue } from "../core/readings.js";
 import { effective } from "../resolve.js";
 import { edit } from "../actions.js";
 import { schema } from "../schema.js";
-import { TWIN_44K, DSD_RATES } from "../schema/options.js";
+import { TWIN_44K, DSD_RATES, MODE_INDEX } from "../schema/options.js";
 import { fieldOf } from "../ui/backends.js";
 import { truthy } from "../../lib/coerce.js";
 
@@ -193,8 +193,8 @@ function correctRate(caps, family) {
 // the case the user meets by unticking DoP, where the mode that was reachable a
 // moment ago no longer is.
 function correctMode() {
-  if (String(effective("output_mode")) !== "sdm" || !sdmReason()) return;
-  correct("output_mode", "pcm");
+  if (String(effective("output_mode")) !== MODE_INDEX.sdm || !sdmReason()) return;
+  correct("output_mode", MODE_INDEX.pcm);
 }
 
 effect(() => {

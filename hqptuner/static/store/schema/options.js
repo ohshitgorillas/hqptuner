@@ -129,6 +129,14 @@ export const MODES = [
 /** @type {Record<"auto" | "pcm" | "sdm", string>} */
 export const MODE_INDEX = { auto: "0", pcm: "1", sdm: "2" };
 
+/**
+ * The snapshot record's mode of an Engine list index: "pcm", "sdm" or "auto", "" for an index no mode holds.
+ *
+ * @param {unknown} index
+ * @returns {string}
+ */
+export const modeOfIndex = (index) => Object.entries(MODE_INDEX).find(([, i]) => i === String(index))?.[0] ?? "";
+
 /** The Output mode control's options: `MODES` valued by the Engine's list index. */
 export const MODE_CONTROL = MODES.map((m) => ({
   ...m,

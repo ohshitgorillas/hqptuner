@@ -98,13 +98,13 @@ async function stageEdit(key, value) {
 
 test("test_staged_sdm_mode_reports_the_sdm_conflict_while_the_engine_runs_pcm", async () => {
   await scene({ chain: "pcm", mode: "1", ...SDM_CONFLICTS });
-  await stageEdit("output_mode", "sdm");
+  await stageEdit("output_mode", "2");
   assert.deepEqual(sevs(), ["crit"]);
 });
 
 test("test_the_row_a_staged_sdm_mode_raises_names_the_modulator", async () => {
   await scene({ chain: "pcm", mode: "1", ...SDM_CONFLICTS });
-  await stageEdit("output_mode", "sdm");
+  await stageEdit("output_mode", "2");
   assert.equal(naming(MODULATOR), 1);
 });
 
@@ -112,25 +112,25 @@ test("test_staged_sdm_mode_silences_the_pcm_conflict_the_running_engine_would_sh
   // The engine is on PCM below the ditherer's floor, but the staged mode says
   // the PCM chain is not the one that will run.
   await scene({ chain: "pcm", mode: "1", ...PCM_CONFLICTS });
-  await stageEdit("output_mode", "sdm");
+  await stageEdit("output_mode", "2");
   assert.deepEqual(alerts(), []);
 });
 
 test("test_staged_pcm_mode_reports_the_pcm_conflict_while_the_engine_runs_sdm", async () => {
   await scene({ chain: "sdm", mode: "2", ...PCM_CONFLICTS });
-  await stageEdit("output_mode", "pcm");
+  await stageEdit("output_mode", "1");
   assert.deepEqual(sevs(), ["warn"]);
 });
 
 test("test_the_row_a_staged_pcm_mode_raises_names_the_ditherer", async () => {
   await scene({ chain: "sdm", mode: "2", ...PCM_CONFLICTS });
-  await stageEdit("output_mode", "pcm");
+  await stageEdit("output_mode", "1");
   assert.equal(naming(DITHER), 1);
 });
 
 test("test_staged_pcm_mode_silences_the_sdm_conflict_the_running_engine_would_show", async () => {
   await scene({ chain: "sdm", mode: "2", ...SDM_CONFLICTS });
-  await stageEdit("output_mode", "pcm");
+  await stageEdit("output_mode", "1");
   assert.deepEqual(alerts(), []);
 });
 
@@ -138,13 +138,13 @@ test("test_staged_pcm_mode_silences_the_sdm_conflict_the_running_engine_would_sh
 
 test("test_staged_auto_mode_reports_the_loaded_chains_conflict", async () => {
   await scene({ chain: "sdm", mode: "1", ...BOTH_CONFLICT });
-  await stageEdit("output_mode", "auto");
+  await stageEdit("output_mode", "0");
   assert.deepEqual(sevs(), ["crit"]);
 });
 
 test("test_staged_auto_mode_silences_the_dormant_familys_conflict", async () => {
   await scene({ chain: "sdm", mode: "1", ...PCM_CONFLICTS });
-  await stageEdit("output_mode", "auto");
+  await stageEdit("output_mode", "0");
   assert.deepEqual(alerts(), []);
 });
 
@@ -153,13 +153,13 @@ test("test_staged_auto_mode_over_a_loaded_pcm_chain_reports_the_pcm_conflict_alo
   // decides, and here the loaded chain is PCM. Both families conflict, and only
   // the PCM row may appear.
   await scene({ chain: "pcm", mode: "2", ...BOTH_CONFLICT });
-  await stageEdit("output_mode", "auto");
+  await stageEdit("output_mode", "0");
   assert.deepEqual(sevs(), ["warn"]);
 });
 
 test("test_staged_auto_mode_with_no_chain_loaded_reports_both_families", async () => {
   await scene({ chain: null, mode: "1", ...BOTH_CONFLICT });
-  await stageEdit("output_mode", "auto");
+  await stageEdit("output_mode", "0");
   assert.deepEqual(sevs(), ["crit", "warn"]);
 });
 

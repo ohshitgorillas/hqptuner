@@ -167,10 +167,10 @@ export async function reset(scenario = {}) {
   const running = { ...FORM, ...picked };
   await discardAll();
   await seedReadings({
-    mode: fieldReading(FILE_MODE[mode], {
-      show: "file",
-      lane: "restore",
-      engine: fieldReading(mode, { name: MODE_NAME[mode] }).engine,
+    mode: fieldReading(mode, {
+      name: MODE_NAME[mode],
+      lane: "live",
+      file: fieldReading(FILE_MODE[mode], { show: "file" }).file,
     }),
     ...Object.fromEntries(
       Object.entries(running).map(([name, id]) => [name, chainReading(name, id, chain, engineState.value)]),
