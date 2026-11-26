@@ -52,12 +52,11 @@ staged" of a freshly loaded page without racing the answer — the leak surfaces
 assertion failing. Anything else server-side a new test learns to mutate belongs
 in that fixture too.
 
-`real_form` — function-scoped, yields nothing
----------------------------------------------
-Name it in a test's arguments to have the HTTP fake serve HQPlayer's own 6.2.1 `/config` form, read from
-`tests/support/fixtures/config-form-6.2.1.html`, instead of its small hand-made one. The form's `backend`,
-`channels` and `alsa_bits` follow `stack.http_state`; the rest is as HQPlayer served it. The default form returns
-after the test.
+`real_form` — module-scoped, yields nothing
+--------------------------------------------
+Name it in a test's arguments (or `usefixtures`) to have the HTTP fake serve HQPlayer's own 6.2.1 `/config` form,
+read from `tests/support/fixtures/config-form-6.2.1.html`, instead of its small hand-made one. The form's `backend` and
+`channels` follow `stack.http_state`; the rest is as HQPlayer served it. The default form returns after the module.
 
 `browser` — module-scoped, yields `playwright.sync_api.Browser`
 ----------------------------------------------------------------
@@ -296,12 +295,12 @@ def _serve_real_form(stack: stack_support.Stack, *, on: bool) -> bool:
         return bool(state.condition.wait_for(lambda: state["_config_reads"] >= arrived, timeout=FORM_SWITCH_TIMEOUT))
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def real_form(stack: stack_support.Stack) -> Iterator[None]:
-    """Have the HTTP fake serve HQPlayer's own 6.2.1 `/config` form for this test, the small default after it.
+    """Have the HTTP fake serve HQPlayer's own 6.2.1 `/config` form for this module, the small default after it.
 
-    Both switches wait for the app to have read the form asked for, so the test starts on the real form and the next
-    test never starts on it.
+    Both switches wait for the app to have read the form asked for, so the module starts on the real form and the next
+    module never starts on it.
     """
     try:
         if not _serve_real_form(stack, on=True):

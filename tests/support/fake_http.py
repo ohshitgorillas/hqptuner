@@ -117,7 +117,7 @@ def _backup_zip(st: dict[str, Any]) -> bytes:
 #: The committed form's selects and number inputs whose current choice follows the state key of the same name, when
 #: the state holds one: the rest of the form is served as HQPlayer wrote it.
 _REAL_FORM_SELECTS = ("backend",)
-_REAL_FORM_NUMBERS = ("channels", "alsa_bits")
+_REAL_FORM_NUMBERS = ("channels",)
 
 
 def _real_form_render(st: dict[str, Any]) -> str:
