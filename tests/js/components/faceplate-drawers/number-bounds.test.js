@@ -9,13 +9,15 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
-import { configRoute, drawerMarkup } from "../../support/rendered/drawer-render.js";
+import { committed } from "../../../../hqptuner/static/model/store/bounds.js";
+import { configRoute, drawerMarkup, drawerTree, fire } from "../../support/rendered/drawer-render.js";
 import { resetDrawerStore } from "../../support/rendered/drawer-stage.js";
 import { fieldReading, seedReadings } from "../../support/readings.js";
 import { stagingWire } from "../../support/wire/wire.js";
 import { attr, classes, elements } from "../../support/markup.js";
 
 /** @typedef {import("../../../../hqptuner/static/store/faceplate/drawer.js").DrawerSchema} DrawerSchema */
+/** @typedef {import("../../support/wire/wire.js").StagingWire} StagingWire */
 
 /** The DAC bits field, and the limits its served reading carries. */
 const BITS = "net_bits";
@@ -32,8 +34,11 @@ const BITS_DRAWER = {
   tabs: [{ id: "only", label: "only", body: [{ row: { key: BITS } }] }],
 };
 
+/** @type {StagingWire} */
+let wire;
+
 beforeEach(async () => {
-  stagingWire({ routes: configRoute(served) });
+  wire = stagingWire({ routes: configRoute(served) });
   await seedReadings(served());
   await resetDrawerStore();
 });
@@ -50,3 +55,26 @@ for (const limit of /** @type {const} */ (["min", "max", "step"])) {
     assert.equal(drawn ? attr(drawn, limit) : undefined, String(LIMITS[limit]));
   });
 }
+
+for (const { name, typed, want } of [
+  { name: "a_number_inside_the_bounds_commits_as_typed", typed: "12", want: "12" },
+  { name: "a_number_above_the_bounds_commits_as_the_top_bound", typed: "64", want: "32" },
+  { name: "a_number_below_the_bounds_commits_as_the_bottom_bound", typed: "-5", want: "0" },
+  { name: "a_blank_box_commits_nothing", typed: "", want: null },
+  { name: "a_non_numeric_box_commits_nothing", typed: "abc", want: null },
+]) {
+  test(`test_${name}`, () => {
+    assert.equal(committed(typed, LIMITS), want);
+  });
+}
+
+test("test_a_number_with_no_served_bounds_commits_as_typed", () => {
+  assert.equal(committed("64", null), "64");
+});
+
+test("test_typing_64_in_dac_bits_stages_one_change_of_the_top_bound", async () => {
+  await fire(drawerTree(BITS_DRAWER), (p, type) => type === "input" && p.type === "number", "onChange", {
+    currentTarget: { value: "64" },
+  });
+  assert.deepEqual(wire.stages, [{ live: {}, http: { [BITS]: "32" } }]);
+});

@@ -7,6 +7,7 @@
 import { html, TypedInput } from "../../../lib/dom.js";
 import { setControl } from "../../../store/actions.js";
 import { field } from "../../../store/core/readings.js";
+import { committed } from "../../../model/store/bounds.js";
 import { drawerPick, drawerPlate, rowLines, rowOptions, rowValue } from "../../../store/faceplate/drawer.js";
 import { openOptionList } from "../../../store/faceplate/view.js";
 import { NameFace } from "../NameFace.js";
@@ -197,7 +198,8 @@ function select(c) {
 
 /**
  * A number box holding the effective value, its unit and the row's hint after it; its min, max and step are the
- * limits the field's served reading carries, none while it carries none.
+ * limits the field's served reading carries, none while it carries none. A number typed outside them commits as the
+ * nearest bound.
  *
  * @param {KeyCtl} c
  */
@@ -214,7 +216,10 @@ function number({ key, entry, label, off, hint }) {
         max=${limits?.max}
         step=${limits?.step}
         disabled=${off}
-        onChange=${(/** @type {ChangeEv} */ e) => setControl(key, e.currentTarget.value)}
+        onChange=${(/** @type {ChangeEv} */ e) => {
+          const value = committed(e.currentTarget.value, limits);
+          return value === null ? undefined : setControl(key, value);
+        }}
       />
       ${entry.unit ? html`<span class="u">${entry.unit}</span>` : null}
       ${hint ? html`<span class="h">${hint}</span>` : null}
