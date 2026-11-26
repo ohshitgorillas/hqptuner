@@ -2,7 +2,7 @@
 
 import math
 from decimal import Decimal as DecimalValue
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 from hqptuner.conf.httpforms import FormField
 from hqptuner.core.readings import Readings, Source
@@ -142,12 +142,50 @@ def _evidence(readings: Readings, selector: BoundsSelector) -> FormField:
     return next((item for item in form["fields"] if item.get("name") == selector.key), FormField())
 
 
+def _source_of(selector: BoundsSelector) -> Source:
+    return Source.ENGINE if selector.source == "volume_range" else Source.FILE
+
+
 def bounds_of(readings: Readings, row: Field) -> Bounds | None:
     """Read complete limits from the row's current, acquired bounds source."""
     selector = row.read.bounds if row.read is not None else None
     if selector is None or selector.source is None:
         return None
-    source = Source.ENGINE if selector.source == "volume_range" else Source.FILE
-    if not _current(readings, source, selector.source):
+    if not _current(readings, _source_of(selector), selector.source):
         return None
     return _bounds(_evidence(readings, selector), selector)
+
+
+type UnreadReason = Literal["source_not_current", "limits_incomplete", "no_source"]
+
+
+def unread_reason(readings: Readings, row: Field) -> UnreadReason | None:
+    """Say why a row that needs limits has none; None for a row that needs none or has them."""
+    selector = row.read.bounds if row.read is not None else None
+    if selector is None:
+        return None
+    if selector.source is None:
+        return "no_source"
+    if not _current(readings, _source_of(selector), selector.source):
+        return "source_not_current"
+    return None if _bounds(_evidence(readings, selector), selector) is not None else "limits_incomplete"
+
+
+type BackendStanding = Literal["listed", "absent", "unknown"]
+_BACKEND_PREFIX = {"alsa_": "alsa", "net_": "network", "asio_": "asio", "wasapi_": "wasapi"}
+
+
+def backend_standing(readings: Readings, row: Field) -> BackendStanding:
+    """Say whether the config form's backend select lists the backend a row belongs to.
+
+    A row of no backend is listed. Before any config form is read no backend counts as listed, and that is unknown.
+    """
+    backend = next((name for prefix, name in _BACKEND_PREFIX.items() if row.name.startswith(prefix)), None)
+    if backend is None:
+        return "listed"
+    form = readings.config_form
+    if form is None:
+        return "unknown"
+    select = next((item for item in form["fields"] if item.get("name") == "backend"), None)
+    options = [] if select is None else select.get("options", [])
+    return "listed" if any(option["value"] == backend for option in options) else "absent"

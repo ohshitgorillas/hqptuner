@@ -477,9 +477,16 @@
           "generation": {
             "title": "Generation",
             "type": "integer"
+          },
+          "unread": {
+            "items": {
+              "$ref": "#/components/schemas/Unread"
+            },
+            "title": "Unread",
+            "type": "array"
           }
         },
-        "required": ["generation", "fields"],
+        "required": ["generation", "fields", "unread"],
         "title": "Reading",
         "type": "object"
       },
@@ -3173,6 +3180,25 @@
         "required": ["want", "available"],
         "title": "UnfixableDevice",
         "type": "object"
+      },
+      "Unread": {
+        "description": "A readable setting left out of the fields, with the reason it has no reading.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/UnreadReason"
+          }
+        },
+        "required": ["name", "reason"],
+        "title": "Unread",
+        "type": "object"
+      },
+      "UnreadReason": {
+        "enum": ["source_not_current", "limits_incomplete", "no_source"],
+        "type": "string"
       },
       "ValidationError": {
         "properties": {

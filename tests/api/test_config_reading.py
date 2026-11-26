@@ -2,9 +2,11 @@
 
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any
 
+import check_control_catalog
 import httpx
 import pytest
 from fastapi import FastAPI
@@ -71,7 +73,7 @@ async def config_app(tmp_path: Path) -> AsyncIterator[ConfigApp]:
 
 # Break: require HTTP management or keep the legacy Snapshot envelope.
 async def test_config_returns_the_direct_reading_with_unread_stores(config_app: ConfigApp) -> None:
-    assert set(await config_app.reading()) == {"generation", "fields"}
+    assert set(await config_app.reading()) == {"generation", "fields", "unread"}
 
 
 # Break: use a File acquisition stamp as the response generation.
@@ -140,3 +142,55 @@ async def test_config_serves_every_number_input_of_the_real_forms_with_limits(
     inputs = take_real_form(config_app.manager.readings, release, kind)
     fields = (await config_app.reading())["fields"]
     assert {name for name in inputs if fields.get(name, {}).get("bounds") is not None} == inputs
+
+
+#: The drawers whose settings the page reads from other lanes than ``/api/config``.
+OTHER_LANES = ("hardware", "speakers")
+BACKEND_OF_PREFIX = {"alsa": "alsa", "net": "network", "asio": "asio", "wasapi": "wasapi"}
+
+
+def _drawer_keys(node: object, found: set[str]) -> set[str]:
+    if isinstance(node, dict):
+        for name, value in node.items():
+            if name == "key" and isinstance(value, str):
+                found.add(value)
+            elif name == "keys" and isinstance(value, list):
+                found.update(item for item in value if isinstance(item, str))
+            else:
+                _drawer_keys(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            _drawer_keys(value, found)
+    return found
+
+
+@cache
+def drawer_fields() -> frozenset[str]:
+    """Every setting a drawer row of the page reads from ``/api/config``, by its catalog field."""
+    schema, _local, modules = check_control_catalog.load_tables()
+    keys: set[str] = set()
+    for exports in modules.values():
+        for drawer in check_control_catalog.drawers(exports):
+            if drawer.get("id") not in OTHER_LANES:
+                _drawer_keys(drawer, keys)
+    return frozenset(entry.get("field") or key for key in keys if (entry := schema.get(key)) is not None)
+
+
+def listed_backends(release: str) -> set[str]:
+    form = parse_config_form((FIXTURES / f"config-form-{release}.html").read_text())
+    backend = next(field for field in form["fields"] if field["name"] == "backend")
+    return {option["value"] for option in backend["options"]}
+
+
+# Break: drop a setting the page shows without serving it or naming it.
+@pytest.mark.parametrize("release", ["6.0.4", "6.2.1"])
+async def test_config_serves_or_names_every_setting_the_drawers_show(config_app: ConfigApp, release: str) -> None:
+    take_real_form(config_app.manager.readings, release, "config")
+    take_real_form(config_app.manager.readings, release, "matrix")
+    reading = await config_app.reading()
+    accounted = set(reading["fields"]) | {item["name"] for item in reading["unread"]}
+    backends = listed_backends(release)
+    shown = {
+        name for name in drawer_fields() if BACKEND_OF_PREFIX.get(name.split("_")[0], next(iter(backends))) in backends
+    }
+    assert shown <= accounted

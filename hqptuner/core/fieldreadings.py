@@ -7,11 +7,14 @@ from hqptuner.core.fieldvalues import (
     Bounds,
     FieldChoice,
     FileReading,
+    UnreadReason,
+    backend_standing,
     bounds_of,
     choices_of,
     current_engine_view,
     diverges,
     file_reading,
+    unread_reason,
 )
 from hqptuner.core.pending import PendingSnapshot, clean_pending, pending_fields
 from hqptuner.core.readings import Readings, Source
@@ -63,11 +66,19 @@ class MetadataReading(TypedDict):
     readonly: Literal[True]
 
 
+class Unread(TypedDict):
+    """A readable setting left out of the fields, with the reason it has no reading."""
+
+    name: str
+    reason: UnreadReason
+
+
 class Reading[T](TypedDict):
     """Registered settings at one lifecycle generation."""
 
     generation: int
     fields: dict[str, T]
+    unread: list[Unread]
 
 
 type ConfigReading = Reading[FieldReading | MetadataReading]
@@ -134,14 +145,21 @@ def config_reading(
     view = current_engine_view(readings)
     staged = pending_fields(clean_pending(pending, readings), view)
     fields: dict[str, FieldReading] = {}
+    unread: list[Unread] = []
     for row in query.readable():
+        standing = backend_standing(readings, row)
+        if standing == "absent":
+            continue
         field = _field(readings, view, row, staged.get(row.name))
+        reason = unread_reason(readings, row)
         if field is not None:
             fields[row.name] = field
+        elif reason is not None and standing == "listed":
+            unread.append(Unread(name=row.name, reason=reason))
     if metadata is None:
-        return Reading(generation=generation, fields=fields)
+        return Reading(generation=generation, fields=fields, unread=unread)
     combined: dict[str, FieldReading | MetadataReading] = dict(fields)
     for row in query.metadata():
         if row.metadata is not None:
             combined[row.name] = _metadata(metadata, row.metadata)
-    return Reading(generation=generation, fields=combined)
+    return Reading(generation=generation, fields=combined, unread=unread)
