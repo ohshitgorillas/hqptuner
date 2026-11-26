@@ -3,8 +3,8 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 10,
-    "status": "ready to plan",
-    "next": "/cad-context 10",
+    "status": "context gathered",
+    "next": "/cad-plan 10",
     "updated": "2026-11-26"
   },
   "phases": [
