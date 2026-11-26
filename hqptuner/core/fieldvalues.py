@@ -31,6 +31,16 @@ def current_engine_view(readings: Readings) -> EngineView:
     )
 
 
+def off_chain(view: EngineView, row: Field) -> bool:
+    """Whether the Engine has a chain loaded and the row belongs to the other one.
+
+    An Engine whose chain is not known yet, or whose reading is not current, leaves every row on the chain.
+    """
+    live = row.live
+    loaded = view.loaded_chain()
+    return live is not None and live.chain is not None and loaded is not None and live.chain != loaded
+
+
 def diverges(row: Field, engine_value: str | None, file_value: str | None) -> bool:
     """Compare the two source values in their shared File domain."""
     if engine_value is None or file_value is None:

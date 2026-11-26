@@ -15,6 +15,7 @@ from hqptuner.core.readings import Readings
 from hqptuner.fields import query
 from hqptuner.fields.model import FileSelector
 
+SDM_MODE = "0"
 GENERATION = 7
 FILE_GENERATION = 3
 NEXT_GENERATION = 11
@@ -22,11 +23,11 @@ EMPTY_PENDING = PendingSnapshot(live={}, http={})
 CONFIG = real_config_html("6.2.1")
 
 
-def readings_of(index: str = SECOND_INDEX, file_value: str = FIRST_ID) -> Readings:
+def readings_of(index: str = SECOND_INDEX, file_value: str = FIRST_ID, mode: str = PCM_MODE) -> Readings:
     readings = Readings()
     readings.take_engine(
         GENERATION,
-        state={"mode": PCM_MODE, "filterNx": index, "filter1x": FIRST_INDEX},
+        state={"mode": mode, "filterNx": index, "filter1x": FIRST_INDEX},
         enums=ENUMERATIONS,
     )
     readings.take_file(
@@ -288,3 +289,46 @@ def test_unread_engine_evidence_cannot_clear_a_staged_edit(value: str) -> None:
     result = config_reading(readings, pending, NEXT_GENERATION)
     field = result["fields"]["adaptive_volume"]
     assert (field["engine"], field["staged"]) == (None, value)
+
+
+# Break: show the Engine store for a setting whose chain is not the one the Engine has loaded.
+@pytest.mark.parametrize(
+    ("mode", "name", "expected"),
+    [
+        (PCM_MODE, "filter", "engine"),
+        (PCM_MODE, "oversampling", "file"),
+        (SDM_MODE, "filter", "file"),
+        (SDM_MODE, "oversampling", "engine"),
+    ],
+)
+def test_a_setting_off_the_loaded_chain_shows_its_file_value(mode: str, name: str, expected: str) -> None:
+    result = config_reading(readings_of(mode=mode), EMPTY_PENDING, GENERATION)
+    assert result["fields"][name]["show"] == expected
+
+
+# Break: call every null Engine reading off chain, so a setting whose Engine has not been read leaves the Engine store.
+@pytest.mark.parametrize("name", ["filter", "oversampling"])
+@pytest.mark.parametrize("engine", ["never_read", "broken"])
+def test_a_setting_whose_engine_is_not_read_keeps_showing_the_engine(name: str, engine: str) -> None:
+    readings = readings_of() if engine == "broken" else Readings()
+    if engine == "broken":
+        readings.break_engine()
+    else:
+        readings.take_file(generation=FILE_GENERATION, file_config={"filter": FIRST_ID, "oversampling": FIRST_ID})
+    result = config_reading(readings, EMPTY_PENDING, GENERATION)
+    assert result["fields"][name]["show"] == "engine"
+
+
+# Break: stage an off-chain pick through the live lane, whose setter has no index on the chain that is not loaded.
+@pytest.mark.parametrize(("name", "expected"), [("filter", ("live", False)), ("oversampling", ("restore", True))])
+def test_a_setting_off_the_loaded_chain_writes_through_the_restore_lane(name: str, expected: tuple[str, bool]) -> None:
+    served = config_reading(readings_of(), EMPTY_PENDING, GENERATION)["fields"][name]
+    assert (served["lane"], served["restarts"]) == expected
+
+
+# Break: hide an off-chain edit because the Engine holds no value for it, or keep one the File already holds.
+@pytest.mark.parametrize(("value", "expected"), [(SECOND_ID, SECOND_ID), (FIRST_ID, None)])
+def test_an_off_chain_pick_is_staged_in_the_file_domain(value: str, expected: str | None) -> None:
+    pending = PendingSnapshot(live={}, http={"oversampling": value})
+    result = config_reading(readings_of(), pending, GENERATION)
+    assert result["fields"]["oversampling"]["staged"] == expected

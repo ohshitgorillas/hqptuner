@@ -1,6 +1,6 @@
 """Typed settings readings composed from the separate source stores."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, TypedDict, overload
 
 from hqptuner.core.fieldvalues import (
@@ -14,6 +14,7 @@ from hqptuner.core.fieldvalues import (
     current_engine_view,
     diverges,
     file_reading,
+    off_chain,
     unread_reason,
 )
 from hqptuner.core.pending import PendingSnapshot, clean_pending, pending_fields
@@ -97,6 +98,10 @@ def _field(readings: Readings, view: EngineView, row: Field, staged: str | None)
     bounds = bounds_of(readings, row)
     if descriptor is None or (descriptor.bounds is not None and bounds is None):
         return None
+    if off_chain(view, row):
+        # Off the loaded chain the Engine holds no value and no setter reaches the row: the File value is shown and a
+        # pick is written by the restore lane.
+        descriptor = replace(descriptor, lane="restore", show="file", restarts=True)
     file = file_reading(readings, row)
     comparable = view.read(row.name)
     return FieldReading(
