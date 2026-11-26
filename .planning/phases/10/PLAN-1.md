@@ -11,6 +11,7 @@ files:
   - tests/core/test_field_bounds.py
   - tests/core/test_field_readings.py
   - tests/api/test_config_reading.py
+  - tests/fields/test_read_descriptors.py
   - .filepawl.toml
 ---
 

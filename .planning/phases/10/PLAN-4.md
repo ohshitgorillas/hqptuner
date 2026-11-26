@@ -42,6 +42,7 @@ files:
   - hqptuner/api/routes/pending.py
   - tests/core/test_core_staging_buffer.py
   - tests/api/test_api_write.py
+  - tests/js/support/rendered/builderwire.js
   - .filepawl.toml
 ---
 

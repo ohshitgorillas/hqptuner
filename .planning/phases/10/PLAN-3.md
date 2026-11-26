@@ -46,6 +46,14 @@ files:
   - hqptuner/static/store/faceplate/drawer/control.js
   - hqptuner/static/model/store/bounds.js
   - tests/js/components/faceplate-drawers/number-bounds.test.js
+  - tests/js/model/store/reading.test.js
+  - tests/js/store/core/readings.test.js
+  - tests/core/test_field_bounds.py
+  - tests/core/test_field_choices.py
+  - tests/core/test_field_unread.py
+  - tests/core/test_field_readings.py
+  - tests/api/test_config_reading.py
+  - tests/support/realforms.py
   - .filepawl.toml
 ---
 

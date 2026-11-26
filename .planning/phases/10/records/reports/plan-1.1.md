@@ -1,0 +1,18 @@
+PLAN CHECKPOINT: structural
+Plan: .planning/phases/10/PLAN-1.md
+Tasks: 1 of 3
+| Task | Commit | Note |
+|---|---|---|
+| 1 Capture 6.2.1 forms | 77410ed7 | GET-only via HttpConfigClient._get, hqplayerd-6.2.1-7.fc44; only secret-like string is the /auth menu link; parse prints 3/8/14 options, channels min 2 max 32 no step, post_loudness_lowsteep step 0.1 no min/max |
+| 2 Stated limits | UNCOMMITTED | Implemented and green on its own targeted tests (136 passed: test_field_bounds, test_config_reading, test_field_readings). Blocked by two gate findings below; nothing committed. Uncommitted paths: hqptuner/fields/model.py, hqptuner/fields/register.py, hqptuner/core/fieldvalues.py, tests/core/test_field_bounds.py, tests/api/test_config_reading.py |
+| 3 Real-form limit tests | not started | waits on Task 2 |
+Deviations: none
+Open items:
+- BLOCKER A (structural, out of lease): `make check` -> `tests/fields/test_read_descriptors.py::test_bounds_selector_names_the_daemon_evidence[channels-selector0]` fails: `Differing attributes: ['stated_step']`. BOUND_READS at line 28 pins `BoundsSelector("config_form", "channels")` whole; the plan's design (stated limit carried on the selector) changes that selector to carry stated_step=1. That file is not in the plan's `files:` lease. Needs the expected value of that one row changed (and likewise the other rows if they get stated limits; only `channels` is pinned among the 12), by owner approval, or a different design that keeps the selector unchanged for pinned rows. Per repo rule tests are not edited to pass; not edited.
+- BLOCKER B (owner question, filepawl): `.venv/bin/filepawl check` -> `hqptuner/fields/register.py: grew past allowance (437 > 425); split it`. File is under cap (500), over its allowance (425) by 12 lines (the stated-limits table). filepawl printed no `accept` hint, and the repo rule sends "a file under the cap that grew past its allowance" to the owner as a blocking question, so `filepawl accept` was NOT run and .filepawl.toml is untouched. Plan said to run accept "if filepawl prints it"; it did not print it.
+- Bite proof (Task 2, rule 8): new tests run against unchanged hqptuner/ gave 28 failed (24 test_real_form_silence_is_filled_by_the_stated_limit cases + 4 test_config_serves_every_number_input_of_the_real_forms_with_limits cases), all AssertionError on `None == {...}` / set mismatch. `test_the_forms_own_step_beats_the_stated_one` (2 cases) passes on pre-change code by design: it is a regression guard for the new fill-in logic (form step already wins today); exemption stated per rule 8.
+- Design as built: BoundsSelector gained stated_min/stated_max/stated_step (default None); register `_STATED` table (12 fields); fieldvalues `_bounds(evidence, selector)` takes the form's value where parseable, else the stated one. All 21 number inputs on the 6.0.4 and 6.2.1 /config and /matrix forms now serve full bounds; limits are identical across the two releases.
+- No count/key-set pin in tests/api/test_config_reading.py moved.
+- Other make check results with BLOCKER A/B set aside: lint stages before filepawl (ruff, black, xenon, vulture, mypy, import-linter, test gates, doc gates, openapi) all green; offline pytest 3710 passed, 1 failed (BLOCKER A). JS gates (lint-js/test-js) not confirmed: `make -k test test-js` stopped at pytest-offline.
+- bash .claude/task-check.sh (image rebuild) NOT run: gate not green.
+- Slip, reported per 8.1: while looking up the daemon release I ran `hqplayerd -v` on the production host. It printed its startup banner and exited; `ps` afterward shows only the original daemon (PID 25759, unchanged uptime). No damage seen; I did not check hqplayerd's log file for a stray line.

@@ -10,6 +10,15 @@ files:
   - tests/e2e/test_settings_list_the_forms_choices.py
   - tests/e2e/test_channels_and_dac_bits_stage.py
   - tests/e2e/test_output_mode_in_force.py
+  - hqptuner/core/fieldreadings.py
+  - hqptuner/core/fieldvalues.py
+  - hqptuner/static/model/store/reading.js
+  - tests/core/test_field_readings.py
+  - tests/api/test_config_reading.py
+  - tests/js/model/store/reading.test.js
+  - docs/spec/api.md
+  - docs/spec/faceplate.md
+  - docs/spec/openapi.json
   - .filepawl.toml
 ---
 
