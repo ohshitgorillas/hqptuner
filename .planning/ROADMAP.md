@@ -2,7 +2,7 @@
 
 ## Overview
 
-Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred defects (BUG-01 to BUG-05), the triaged untested behaviors in `todo.txt` (TEST-01), entries for the new "aclean" filters (FILT-01), and no trace on the visualizer effects other than the spectrum (SPEC-02). Each requirement is its own phase, in the order the owner gave them; no phase depends on another. The milestone ends with the official release of v2 to beta; phases 10 to 15 are the work the owner added toward it, phase 10 first because it repairs settings that are broken today.
+Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred defects (BUG-01 to BUG-05), the triaged untested behaviors in `todo.txt` (TEST-01), entries for the new "aclean" filters (FILT-01), and no trace on the visualizer effects other than the spectrum (SPEC-02). Each requirement is its own phase, in the order the owner gave them; no phase depends on another. The milestone ends with the official release of v2 to beta; phases 10 to 16 are the work the owner added toward it, phase 10 first because it repairs settings that are broken today.
 
 ## Phases
 
@@ -16,11 +16,12 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 - [x] **Phase 8: Visuals stay in sync after a track starts** - the gap between what you see and what you hear holds steady after a track starts and does not change with the sample rate
 - [x] **Phase 9: No trace on the other visualizer effects** - the trace shows on the spectrum only, not on Borealis or any other effect
 - [ ] **Phase 10: Settings show their values and choices** - every setting shows its current value and its full list of choices, and a pick stages a real change
-- [ ] **Phase 11: Text stays easy to read** - every piece of text the user reads has enough contrast and a face that reads at small sizes, checked at 13-inch iPad size
+- [ ] **Phase 11: Spectrum options above the spectrum** - some of the Spectrum options sit above the spectrum, in line with SOURCE, as on the spectrogram page
 - [ ] **Phase 12: Station builder** - a station can be built from scratch through the Station builder's Overview and ten steps, and a station can be deleted there
 - [ ] **Phase 13: Filter list fits in Compact** - the filter list shows whole at the Compact display format
-- [ ] **Phase 14: Spectrum options above the spectrum** - some of the Spectrum options sit above the spectrum, in line with SOURCE, as on the spectrogram page
+- [ ] **Phase 14: Text stays easy to read** - every piece of text the user reads has enough contrast and a face that reads at small sizes, checked at 13-inch iPad size
 - [ ] **Phase 15: Matrix page reads as one** - the matrix page shows the EQ curve, offers an N-band EQ and has a reworked Matrix engine drawer, as one coherent page
+- [ ] **Phase 16: Open HQPTuner opens its own window** - Open HQPTuner from the taskbar opens the app in a dedicated window, not in the default browser
 
 ## Phase Details
 
@@ -164,20 +165,18 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 5. No setting the page shows is missing from what the server sends; a setting the server cannot read is named, not silently dropped.
 6. The tests meet HQPlayer's real form, so a form without a step can no longer pass unnoticed.
 
-### Phase 11: Text stays easy to read
+### Phase 11: Spectrum options above the spectrum
 
-**Goal:** Every piece of text the user reads in v2 is easy to read at a glance, on a 13-inch iPad as much as on a desktop, without giving up the v2 look.
+**Goal:** Some of the Spectrum options sit above the spectrum, in line with SOURCE, the way the spectrogram page carries its options.
 
 **Depends on:** Nothing
 
-**Feedback:** A user who saw the v2 screenshots found v1's font and colors easier to read and to focus on, and expects it to matter more with more information on a 13-inch iPad screen. Against v1, v2 adds a condensed face (Saira Extra Condensed) and two ink tiers dimmer than v1's dimmest text (`--ink-3`, `--ink-4`); where each is used has not yet been audited.
-
 **Success Criteria:**
 
-1. Every piece of text the user reads has a contrast of at least 4.5:1 against the surface it sits on. Lettering that is dim on purpose to show an unlit or unavailable state is listed, not silently exempt.
-2. No label, value, caption or body text is set in the condensed face; it stays on large display text only, with the cut-off size fixed before planning.
-3. Every tab is checked at 13-inch iPad size, in both orientations, and the owner confirms the result by eye.
-4. The v2 look stays: same accent, same surfaces, no new setting.
+1. The Spectrum options the owner names, fixed before planning, show above the spectrum on the same line as SOURCE.
+2. Each moved option does what it did where it was, and shows in one place only.
+3. The options not named stay where they are today.
+4. The line fits at Compact, Normal and Expanded without wrapping or clipping.
 
 ### Phase 12: Station builder
 
@@ -210,18 +209,20 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 2. At Normal and Expanded the filter list is laid out as it is today.
 3. Every row of the list stays the same height and type size as today; the fit does not come from shrinking text.
 
-### Phase 14: Spectrum options above the spectrum
+### Phase 14: Text stays easy to read
 
-**Goal:** Some of the Spectrum options sit above the spectrum, in line with SOURCE, the way the spectrogram page carries its options.
+**Goal:** Every piece of text the user reads in v2 is easy to read at a glance, on a 13-inch iPad as much as on a desktop, without giving up the v2 look.
 
 **Depends on:** Nothing
 
+**Feedback:** A user who saw the v2 screenshots found v1's font and colors easier to read and to focus on, and expects it to matter more with more information on a 13-inch iPad screen. Against v1, v2 adds a condensed face (Saira Extra Condensed) and two ink tiers dimmer than v1's dimmest text (`--ink-3`, `--ink-4`); where each is used has not yet been audited.
+
 **Success Criteria:**
 
-1. The Spectrum options the owner names, fixed before planning, show above the spectrum on the same line as SOURCE.
-2. Each moved option does what it did where it was, and shows in one place only.
-3. The options not named stay where they are today.
-4. The line fits at Compact, Normal and Expanded without wrapping or clipping.
+1. Every piece of text the user reads has a contrast of at least 4.5:1 against the surface it sits on. Lettering that is dim on purpose to show an unlit or unavailable state is listed, not silently exempt.
+2. No label, value, caption or body text is set in the condensed face; it stays on large display text only, with the cut-off size fixed before planning.
+3. Every tab is checked at 13-inch iPad size, in both orientations, and the owner confirms the result by eye.
+4. The v2 look stays: same accent, same surfaces, no new setting.
 
 ### Phase 15: Matrix page reads as one
 
@@ -238,3 +239,17 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 3. The Matrix engine drawer is reworked to a design the owner approves.
 4. Every further item on the owner's list, fixed before planning, is done.
 5. The owner confirms by eye that the page reads as one.
+
+### Phase 16: Open HQPTuner opens its own window
+
+**Goal:** "Open HQPTuner" from the taskbar opens the app in its own dedicated window rather than in the default browser.
+
+**Depends on:** Nothing
+
+**Requirements:** PKG-01
+
+**Success Criteria:**
+
+1. In each packaged build that offers "Open HQPTuner", clicking it opens the app in a window of its own.
+2. The app does not open as a tab of the default browser.
+3. Clicking "Open HQPTuner" again while that window is open brings it forward rather than opening a second one.

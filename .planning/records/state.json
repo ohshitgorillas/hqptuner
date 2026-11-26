@@ -280,8 +280,8 @@
     },
     {
       "n": 11,
-      "name": "Text stays easy to read",
-      "description": "every piece of text the user reads has enough contrast and a face that reads at small sizes, checked at 13-inch iPad size",
+      "name": "Spectrum options above the spectrum",
+      "description": "some of the Spectrum options sit above the spectrum, in line with SOURCE, as on the spectrogram page",
       "status": "unplanned",
       "plans": []
     },
@@ -301,8 +301,8 @@
     },
     {
       "n": 14,
-      "name": "Spectrum options above the spectrum",
-      "description": "some of the Spectrum options sit above the spectrum, in line with SOURCE, as on the spectrogram page",
+      "name": "Text stays easy to read",
+      "description": "every piece of text the user reads has enough contrast and a face that reads at small sizes, checked at 13-inch iPad size",
       "status": "unplanned",
       "plans": []
     },
@@ -310,6 +310,13 @@
       "n": 15,
       "name": "Matrix page reads as one",
       "description": "the matrix page shows the EQ curve, offers an N-band EQ and has a reworked Matrix engine drawer, as one coherent page",
+      "status": "unplanned",
+      "plans": []
+    },
+    {
+      "n": 16,
+      "name": "Open HQPTuner opens its own window",
+      "description": "Open HQPTuner from the taskbar opens the app in a dedicated window, not in the default browser",
       "status": "unplanned",
       "plans": []
     }
