@@ -15,7 +15,6 @@ Committed scope. Each maps to exactly one roadmap phase.
 - **BUG-03**: User sees the HF filter lamp lit only for content the filter acts on.
 - **BUG-04**: User can apply PCM filters while in SDM output mode without the engine resetting.
 - **BUG-05**: User sees the app dimmed while HQPlayer is unavailable or disconnected.
-- **BUG-06**: User who clicks "Open HQPTuner" in a packaged build gets the app in the browser.
 
 ### Filters
 
@@ -38,6 +37,7 @@ Committed scope. Each maps to exactly one roadmap phase.
 ### Features
 
 - **HOLD-01**: User can tell which staged changes Discard drops.
+- **PKG-01**: User who clicks "Open HQPTuner" in a packaged build gets the app in a window of its own that does not look like a browser and shows nothing but HQPTuner; the app can still be opened in any browser.
 
 ### Cutover
 

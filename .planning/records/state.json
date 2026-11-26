@@ -316,7 +316,7 @@
     {
       "n": 16,
       "name": "Open HQPTuner opens its own window",
-      "description": "Open HQPTuner from the taskbar opens the app in a dedicated window, not in the default browser",
+      "description": "Open HQPTuner from the taskbar opens the app in a window of its own that shows only HQPTuner and does not look like a browser",
       "status": "unplanned",
       "plans": []
     },

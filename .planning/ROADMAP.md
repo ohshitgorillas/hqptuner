@@ -21,7 +21,7 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 - [ ] **Phase 13: Filter list fits in Compact** - the filter list shows whole at the Compact display format
 - [ ] **Phase 14: Text stays easy to read** - every piece of text the user reads has enough contrast and a face that reads at small sizes, checked at 13-inch iPad size
 - [ ] **Phase 15: Matrix page reads as one** - the matrix page shows the EQ curve, offers an N-band EQ and has a reworked Matrix engine drawer, as one coherent page
-- [ ] **Phase 16: Open HQPTuner opens its own window** - Open HQPTuner from the taskbar opens the app in a dedicated window, not in the default browser
+- [ ] **Phase 16: Open HQPTuner opens its own window** - Open HQPTuner from the taskbar opens the app in a window of its own that shows only HQPTuner and does not look like a browser
 - [ ] **Phase 17: Discard says what it drops** - the user can tell which staged changes Discard drops
 - [ ] **Phase 18: Spectrum by channel** - the spectrum switches between sum, left and right
 - [ ] **Phase 19: v2 cutover** - the v2 faceplate is the only entry, the v1 shell is deleted, the docs describe v2, and 2.0.0 is released
@@ -245,7 +245,7 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 
 ### Phase 16: Open HQPTuner opens its own window
 
-**Goal:** "Open HQPTuner" from the taskbar opens the app in its own dedicated window rather than in the default browser.
+**Goal:** "Open HQPTuner" from the taskbar opens the app in a window of its own: it does not look like a browser and shows nothing but HQPTuner. Opening the app in Firefox or any other browser stays possible.
 
 **Depends on:** Nothing
 
@@ -253,9 +253,11 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 
 **Success Criteria:**
 
-1. In each packaged build that offers "Open HQPTuner", clicking it opens the app in a window of its own.
-2. The app does not open as a tab of the default browser.
-3. Clicking "Open HQPTuner" again while that window is open brings it forward rather than opening a second one.
+1. In each packaged build that offers "Open HQPTuner", clicking it opens the app in a window of its own, with no address bar, tabs or other browser controls.
+2. That window never shows anything but HQPTuner; nothing in it leads to another page.
+3. The app does not open as a window or tab of the default browser.
+4. The app still opens in any browser the user points at its address.
+5. Clicking "Open HQPTuner" again while that window is open brings it forward rather than opening a second one.
 
 ### Phase 17: Discard says what it drops
 
