@@ -335,11 +335,13 @@ _MATRIX_NUMBERS = frozenset(
 type _Stated = tuple[float | None, float | None, float | None]
 _WHOLE: _Stated = (None, None, 1)
 _DECIBEL: _Stated = (None, None, 0.1)
+_VOLUME: _Stated = (None, None, 0.5)
 _STEEPNESS: _Stated = (0.1, 10, None)
 _STATED: dict[str, _Stated] = {
     **dict.fromkeys(("channels", "alsa_offset", "alsa_bits", "alsa_period", "net_bits", "net_period"), _WHOLE),
     **dict.fromkeys(("fixed_volume", "volume_max", "volume_min", "defaults_volume"), _DECIBEL),
     **dict.fromkeys(("post_loudness_lowsteep", "post_loudness_highsteep"), _STEEPNESS),
+    "volume": _VOLUME,
 }
 
 
@@ -350,7 +352,7 @@ def _bounds(row: Field) -> BoundsSelector | None:
     if row.name in _MATRIX_NUMBERS:
         return BoundsSelector("matrix_form", row.name, *stated)
     if row.live is not None and row.live.setter == "Volume":
-        return BoundsSelector("volume_range", row.name)
+        return BoundsSelector("volume_range", row.name, *stated)
     return BoundsSelector(None, row.name) if isinstance(row.domain, (Integer, Decimal)) else None
 
 

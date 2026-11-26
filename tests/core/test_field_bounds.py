@@ -117,8 +117,24 @@ def test_incomplete_form_evidence_withholds_previously_available_bounds(missing:
     assert (before, bounds_of(readings, row)) == (GAIN_COMP, None)
 
 
-# Break: infer a volume step or retain an earlier missing range component.
-@pytest.mark.parametrize("missing", LIMITS)
+# Break: withhold volume, or step it by another amount, when VolumeRange reports no step.
+@pytest.mark.parametrize(
+    ("wire", "expected"),
+    [
+        ({"min": "-61.5", "max": "4.25"}, {"min": -61.5, "max": 4.25, "step": 0.5}),
+        ({"min": "-12", "max": "0"}, {"min": -12, "max": 0, "step": 0.5}),
+    ],
+)
+def test_a_volume_range_without_a_step_steps_by_half_a_decibel(wire: dict[str, str], expected: Bounds) -> None:
+    readings = Readings()
+    readings.take_engine(GENERATION, volume_range=wire)
+    row = query.field("volume")
+    assert row is not None
+    assert bounds_of(readings, row) == expected
+
+
+# Break: invent a volume min or max, or retain an earlier missing range component.
+@pytest.mark.parametrize("missing", ["min", "max"])
 def test_incomplete_volume_evidence_withholds_previously_available_bounds(missing: str) -> None:
     readings = Readings()
     readings.take_engine(GENERATION, volume_range=RANGE)
