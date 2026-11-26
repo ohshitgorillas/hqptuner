@@ -2,10 +2,10 @@
   "layout": 1,
   "cycleOpen": true,
   "cursor": {
-    "phase": 7,
-    "status": "phase complete",
-    "next": "/cad-milestone",
-    "updated": "2026-11-25"
+    "phase": 10,
+    "status": "ready to plan",
+    "next": "/cad-context 10",
+    "updated": "2026-11-26"
   },
   "phases": [
     {
@@ -270,6 +270,13 @@
           "finished": true
         }
       ]
+    },
+    {
+      "n": 10,
+      "name": "Text stays easy to read",
+      "description": "every piece of text the user reads has enough contrast and a face that reads at small sizes, checked at 13-inch iPad size",
+      "status": "unplanned",
+      "plans": []
     }
   ],
   "requirements": [

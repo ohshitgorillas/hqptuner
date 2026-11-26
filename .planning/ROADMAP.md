@@ -2,7 +2,7 @@
 
 ## Overview
 
-Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the six deferred defects (BUG-01 to BUG-06), the triaged untested behaviors in `todo.txt` (TEST-01), entries for the new "aclean" filters (FILT-01), and no trace on the visualizer effects other than the spectrum (SPEC-02). Each requirement is its own phase, in the order the owner gave them; no phase depends on another.
+Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred defects (BUG-01 to BUG-05), the triaged untested behaviors in `todo.txt` (TEST-01), entries for the new "aclean" filters (FILT-01), and no trace on the visualizer effects other than the spectrum (SPEC-02). Each requirement is its own phase, in the order the owner gave them; no phase depends on another.
 
 ## Phases
 
@@ -12,10 +12,10 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the six deferred def
 - [x] **Phase 4: Dimmed while HQPlayer is away** - the app is dimmed while HQPlayer is unavailable or disconnected
 - [x] **Phase 5: Untested behaviors covered** - every behavior on `todo.txt`'s triaged untested list is covered by a test or struck
 - [x] **Phase 6: aclean filter entries** - each new "aclean" filter has an entry in the shipped filter data
-- [x] **Phase 7: One time base** - every time and sample conversion has one home in a shared core structure, used everywhere, with no duplicated code
+- [x] **Phase 7: One time base** - a single time base, shared core structures everywhere, no duplicated code
 - [x] **Phase 8: Visuals stay in sync after a track starts** - the gap between what you see and what you hear holds steady after a track starts and does not change with the sample rate
 - [x] **Phase 9: No trace on the other visualizer effects** - the trace shows on the spectrum only, not on Borealis or any other effect
-- [ ] **Phase 10: Packaged builds open in the browser** - "Open HQPTuner" in a packaged build opens the app in the browser
+- [ ] **Phase 10: Text stays easy to read** - every piece of text the user reads has enough contrast and a face that reads at small sizes, checked at 13-inch iPad size
 
 ## Phase Details
 
@@ -142,15 +142,18 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the six deferred def
 1. Borealis and every other visualizer effect except the spectrum draw no trace.
 2. The spectrum still draws its trace.
 
-### Phase 10: Packaged builds open in the browser
+### Phase 10: Text stays easy to read
 
-**Goal:** Clicking "Open HQPTuner" in a packaged build opens the app in the user's browser, not in a window of its own.
+**Goal:** Every piece of text the user reads in v2 is easy to read at a glance, on a 13-inch iPad as much as on a desktop, without giving up the v2 look.
 
 **Depends on:** Nothing
 
-**Requirements:** BUG-06
+**Feedback:** A user who saw the v2 screenshots found v1's font and colors easier to read and to focus on, and expects it to matter more with more information on a 13-inch iPad screen. Against v1, v2 adds a condensed face (Saira Extra Condensed) and two ink tiers dimmer than v1's dimmest text (`--ink-3`, `--ink-4`); where each is used has not yet been audited.
 
 **Success Criteria:**
 
-1. In each packaged build that offers "Open HQPTuner", clicking it opens the app in the default browser.
-2. No packaged build opens the app in a window of its own.
+1. Every piece of text the user reads has a contrast of at least 4.5:1 against the surface it sits on. Lettering that is dim on purpose to show an unlit or unavailable state is listed, not silently exempt.
+2. No label, value, caption or body text is set in the condensed face; it stays on large display text only, with the cut-off size fixed before planning.
+3. Every tab is checked at 13-inch iPad size, in both orientations, and the owner confirms the result by eye.
+4. The v2 look stays: same accent, same surfaces, no new setting.
+
