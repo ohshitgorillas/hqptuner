@@ -326,6 +326,9 @@ def _http_get_response(st: dict[str, Any], path: str) -> tuple[int, bytes]:
     if path == "/about":
         return 200, _about_render(st).encode()
     if path == "/config":
+        # counted on arrival like `_log_reads`, so a case can wait out the app's reads of the form
+        with _STATE:
+            st["_config_reads"] = st.get("_config_reads", 0) + 1
         return 200, _http_render(st).encode()
     if path == "/matrix":
         return 200, _matrix_render(st).encode()
@@ -739,6 +742,8 @@ def state(**extra: object) -> dict[str, Any]:
         "_restore_attempts": 0,
         # Running count of GET /log arrivals, same bookkeeping shape.
         "_log_reads": 0,
+        # Running count of GET /config arrivals, the form the app polls.
+        "_config_reads": 0,
         # Refuse authentication on every page (401 challenge, then 403 to the
         # digest), and the running count of arrivals at the lane. The default
         # accepts the credentials.

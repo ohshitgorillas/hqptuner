@@ -119,8 +119,8 @@ __all__ = [
 #: The HQPlayer release whose captured `/config` form `real_form` has the HTTP fake serve.
 REAL_FORM_RELEASE = "6.2.1"
 
-#: A setting only the captured form lists: the small form the fake serves by default has no `integrator` select.
-REAL_FORM_MARK = "integrator"
+#: How many reads of `/config` the app makes behind a switch of the form before it has taken the new one in.
+FORM_READS_AFTER_SWITCH = 3
 
 #: Ceiling on the app reading a changed `/config` form on its next poll.
 FORM_SWITCH_TIMEOUT = 15.0
@@ -281,25 +281,19 @@ class _FormNotServedError(RuntimeError):
         super().__init__(f"the app never read the captured {REAL_FORM_RELEASE} form within {FORM_SWITCH_TIMEOUT}s")
 
 
-def _serves_real_form(base_url: str) -> bool:
-    """Whether `/api/config` serves choices for `REAL_FORM_MARK`, which only the captured form lists."""
-    config = _call(f"{base_url}/api/config", "GET")
-    fields = config.get("fields") if isinstance(config, dict) else None
-    reading = fields.get(REAL_FORM_MARK) if isinstance(fields, dict) else None
-    return isinstance(reading, dict) and bool(reading.get("choices"))
-
-
 def _serve_real_form(stack: stack_support.Stack, *, on: bool) -> bool:
-    """Have the HTTP fake serve the captured form, or the small default, and wait for the app to read it.
+    """Have the HTTP fake serve the captured form, or the small default, and wait out the app's reads of it.
 
-    The app's own polls write the fake's `_requests` through `NotifyingState`, which wakes the wait. Whether the app
-    was serving the form asked for when the wait ended; a timeout is quiet.
+    The first read after the switch can be one already under way, so the app has taken the new form in once the
+    third arrival lands behind the switch: arrivals are sequential and each is read whole before the next goes out.
+    The arrivals write the fake's `_config_reads` through `NotifyingState`, which wakes the wait. Whether the count
+    was reached when the wait ended; a timeout is quiet.
     """
-    stack.http_state["_real_form"] = REAL_FORM_RELEASE if on else None
-    with stack.http_state.condition:
-        return stack.http_state.condition.wait_for(
-            lambda: _serves_real_form(stack.base_url) is on, timeout=FORM_SWITCH_TIMEOUT
-        )
+    state = stack.http_state
+    arrived = state["_config_reads"] + FORM_READS_AFTER_SWITCH
+    state["_real_form"] = REAL_FORM_RELEASE if on else None
+    with state.condition:
+        return bool(state.condition.wait_for(lambda: state["_config_reads"] >= arrived, timeout=FORM_SWITCH_TIMEOUT))
 
 
 @pytest.fixture
