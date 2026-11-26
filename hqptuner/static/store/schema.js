@@ -72,15 +72,15 @@ const keyByServedName = Object.fromEntries(
 export const keyOf = (name) => (schema[name] ? name : (keyByServedName[name] ?? name));
 
 /**
- * Where the pending buffer holds an entry's edit: the live buffer under its liveKey and arg, else the http buffer under its served field name.
+ * Where the pending buffer holds an entry's edit: the live buffer under its liveKey and arg, else the http buffer under its served field name. An entry with no liveKey has no setter key to stage under, so a reading on the live lane still stages in the http buffer, which the server routes live.
  *
  * @param {SchemaField} entry
  * @param {string | null | undefined} lane the lane the entry's reading names, else the entry's own
  * @returns {{ live: true, name: string, arg: string } | { live: false, name: string }}
  */
 export function stagedSlot(entry, lane) {
-  if ((lane ?? (entry.liveKey ? "live" : "form")) === "live") {
-    return { live: true, name: entry.liveKey ?? "", arg: entry.arg ?? "value" };
+  if (entry.liveKey && (lane ?? "live") === "live") {
+    return { live: true, name: entry.liveKey, arg: entry.arg ?? "value" };
   }
   return { live: false, name: entry.field ?? "" };
 }
