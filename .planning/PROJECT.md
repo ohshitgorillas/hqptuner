@@ -28,7 +28,7 @@ Configuring HQPlayer Embedded is easier to learn and use than the stock UI, and 
 
 ### Active
 
-Milestone v2.0.0-dev.2, a work-in-progress cycle on `v2`; release 2.0.0 stays with the cutover (CUT-01). The previous cycle (v2.0.0, closed 2026-11-09, no release) landed the rebuild-integrate design and the meter playhead; its rows are under `REQUIREMENTS.md` `## Shipped` and its record in `.planning/ARCHIVE.md` and `.planning/_archive-v2.0.0/`.
+Milestone v2.0.0-dev.2, a work-in-progress cycle on `v2`; release 2.0.0 stays with the cutover (CUT-01). The milestone ends with the official release of v2 to beta. The previous cycle (v2.0.0, closed 2026-11-09, no release) landed the rebuild-integrate design and the meter playhead; its rows are under `REQUIREMENTS.md` `## Shipped` and its record in `.planning/ARCHIVE.md` and `.planning/_archive-v2.0.0/`.
 
 - [ ] The six deferred defects (BUG-01 to BUG-06) are fixed
 - [ ] Each triaged untested behavior in `todo.txt` is covered by a test or struck (TEST-01)

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred defects (BUG-01 to BUG-05), the triaged untested behaviors in `todo.txt` (TEST-01), entries for the new "aclean" filters (FILT-01), and no trace on the visualizer effects other than the spectrum (SPEC-02). Each requirement is its own phase, in the order the owner gave them; no phase depends on another.
+Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred defects (BUG-01 to BUG-05), the triaged untested behaviors in `todo.txt` (TEST-01), entries for the new "aclean" filters (FILT-01), and no trace on the visualizer effects other than the spectrum (SPEC-02). Each requirement is its own phase, in the order the owner gave them; no phase depends on another. The milestone ends with the official release of v2 to beta; phases 10 to 15 are the work the owner added toward it, phase 10 first because it repairs settings that are broken today.
 
 ## Phases
 
@@ -15,11 +15,12 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 - [x] **Phase 7: One time base** - a single time base, shared core structures everywhere, no duplicated code
 - [x] **Phase 8: Visuals stay in sync after a track starts** - the gap between what you see and what you hear holds steady after a track starts and does not change with the sample rate
 - [x] **Phase 9: No trace on the other visualizer effects** - the trace shows on the spectrum only, not on Borealis or any other effect
-- [ ] **Phase 10: Text stays easy to read** - every piece of text the user reads has enough contrast and a face that reads at small sizes, checked at 13-inch iPad size
-- [ ] **Phase 11: Station builder** - a station can be built from scratch through the Station builder's Overview and ten steps, and a station can be deleted there
-- [ ] **Phase 12: Filter list fits in Compact** - the filter list shows whole at the Compact display format
-- [ ] **Phase 13: Spectrum options above the spectrum** - some of the Spectrum options sit above the spectrum, in line with SOURCE, as on the spectrogram page
-- [ ] **Phase 14: Settings show their values and choices** - every setting shows its current value and its full list of choices, and a pick stages a real change
+- [ ] **Phase 10: Settings show their values and choices** - every setting shows its current value and its full list of choices, and a pick stages a real change
+- [ ] **Phase 11: Text stays easy to read** - every piece of text the user reads has enough contrast and a face that reads at small sizes, checked at 13-inch iPad size
+- [ ] **Phase 12: Station builder** - a station can be built from scratch through the Station builder's Overview and ten steps, and a station can be deleted there
+- [ ] **Phase 13: Filter list fits in Compact** - the filter list shows whole at the Compact display format
+- [ ] **Phase 14: Spectrum options above the spectrum** - some of the Spectrum options sit above the spectrum, in line with SOURCE, as on the spectrogram page
+- [ ] **Phase 15: Matrix page reads as one** - the matrix page shows the EQ curve, offers an N-band EQ and has a reworked Matrix engine drawer, as one coherent page
 
 ## Phase Details
 
@@ -146,66 +147,7 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 1. Borealis and every other visualizer effect except the spectrum draw no trace.
 2. The spectrum still draws its trace.
 
-### Phase 10: Text stays easy to read
-
-**Goal:** Every piece of text the user reads in v2 is easy to read at a glance, on a 13-inch iPad as much as on a desktop, without giving up the v2 look.
-
-**Depends on:** Nothing
-
-**Feedback:** A user who saw the v2 screenshots found v1's font and colors easier to read and to focus on, and expects it to matter more with more information on a 13-inch iPad screen. Against v1, v2 adds a condensed face (Saira Extra Condensed) and two ink tiers dimmer than v1's dimmest text (`--ink-3`, `--ink-4`); where each is used has not yet been audited.
-
-**Success Criteria:**
-
-1. Every piece of text the user reads has a contrast of at least 4.5:1 against the surface it sits on. Lettering that is dim on purpose to show an unlit or unavailable state is listed, not silently exempt.
-2. No label, value, caption or body text is set in the condensed face; it stays on large display text only, with the cut-off size fixed before planning.
-3. Every tab is checked at 13-inch iPad size, in both orientations, and the owner confirms the result by eye.
-4. The v2 look stays: same accent, same surfaces, no new setting.
-
-### Phase 11: Station builder
-
-**Goal:** A user can build a station from scratch in the Station builder, change one, and delete one, as `docs/spec/faceplate.md` "Station builder" describes it.
-
-**Depends on:** Nothing
-
-**Requirements:** STAT-01, STAT-02
-
-**Success Criteria:**
-
-1. The header's Station builder opens the Overview, and the rail reaches each of the ten steps in any order, each showing its answer or `Skipped`.
-2. A station built from scratch and saved appears in the station picker and loads with the answers given.
-3. The NAA bring-up, IPv6 detection, USB listings, Connection check and 48k-family DSD check each run against the daemon only when it is idle, restore what they change and verify by readback.
-4. Delete removes a station and is never offered for the loaded station.
-5. Saving the loaded station, or new Hardware answers, says what the restart costs and then does it.
-6. Every line of copy is owner-approved; none ships marked DRAFT.
-
-### Phase 12: Filter list fits in Compact
-
-**Goal:** At the Compact display format the filter list shows whole, with nothing cut off and nothing to scroll.
-
-**Depends on:** Nothing
-
-**Report:** The owner sees the filter list not quite fitting at Compact (1133×744); by how much, and on which filter list, has not yet been measured.
-
-**Success Criteria:**
-
-1. At Compact, every filter picker's list shows all its entries inside the sheet, with no entry clipped and no scrolling.
-2. At Normal and Expanded the filter list is laid out as it is today.
-3. Every row of the list stays the same height and type size as today; the fit does not come from shrinking text.
-
-### Phase 13: Spectrum options above the spectrum
-
-**Goal:** Some of the Spectrum options sit above the spectrum, in line with SOURCE, the way the spectrogram page carries its options.
-
-**Depends on:** Nothing
-
-**Success Criteria:**
-
-1. The Spectrum options the owner names, fixed before planning, show above the spectrum on the same line as SOURCE.
-2. Each moved option does what it did where it was, and shows in one place only.
-3. The options not named stay where they are today.
-4. The line fits at Compact, Normal and Expanded without wrapping or clipping.
-
-### Phase 14: Settings show their values and choices
+### Phase 10: Settings show their values and choices
 
 **Goal:** Every setting shows its current value and its full list of choices, and picking one stages a real change.
 
@@ -222,3 +164,77 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 5. No setting the page shows is missing from what the server sends; a setting the server cannot read is named, not silently dropped.
 6. The tests meet HQPlayer's real form, so a form without a step can no longer pass unnoticed.
 
+### Phase 11: Text stays easy to read
+
+**Goal:** Every piece of text the user reads in v2 is easy to read at a glance, on a 13-inch iPad as much as on a desktop, without giving up the v2 look.
+
+**Depends on:** Nothing
+
+**Feedback:** A user who saw the v2 screenshots found v1's font and colors easier to read and to focus on, and expects it to matter more with more information on a 13-inch iPad screen. Against v1, v2 adds a condensed face (Saira Extra Condensed) and two ink tiers dimmer than v1's dimmest text (`--ink-3`, `--ink-4`); where each is used has not yet been audited.
+
+**Success Criteria:**
+
+1. Every piece of text the user reads has a contrast of at least 4.5:1 against the surface it sits on. Lettering that is dim on purpose to show an unlit or unavailable state is listed, not silently exempt.
+2. No label, value, caption or body text is set in the condensed face; it stays on large display text only, with the cut-off size fixed before planning.
+3. Every tab is checked at 13-inch iPad size, in both orientations, and the owner confirms the result by eye.
+4. The v2 look stays: same accent, same surfaces, no new setting.
+
+### Phase 12: Station builder
+
+**Goal:** A user can build a station from scratch in the Station builder, change one, and delete one, as `docs/spec/faceplate.md` "Station builder" describes it.
+
+**Depends on:** Nothing
+
+**Requirements:** STAT-01, STAT-02
+
+**Success Criteria:**
+
+1. The header's Station builder opens the Overview, and the rail reaches each of the ten steps in any order, each showing its answer or `Skipped`.
+2. A station built from scratch and saved appears in the station picker and loads with the answers given.
+3. The NAA bring-up, IPv6 detection, USB listings, Connection check and 48k-family DSD check each run against the daemon only when it is idle, restore what they change and verify by readback.
+4. Delete removes a station and is never offered for the loaded station.
+5. Saving the loaded station, or new Hardware answers, says what the restart costs and then does it.
+6. Every line of copy is owner-approved; none ships marked DRAFT.
+
+### Phase 13: Filter list fits in Compact
+
+**Goal:** At the Compact display format the filter list shows whole, with nothing cut off and nothing to scroll.
+
+**Depends on:** Nothing
+
+**Report:** The owner sees the filter list not quite fitting at Compact (1133×744); by how much, and on which filter list, has not yet been measured.
+
+**Success Criteria:**
+
+1. At Compact, every filter picker's list shows all its entries inside the sheet, with no entry clipped and no scrolling.
+2. At Normal and Expanded the filter list is laid out as it is today.
+3. Every row of the list stays the same height and type size as today; the fit does not come from shrinking text.
+
+### Phase 14: Spectrum options above the spectrum
+
+**Goal:** Some of the Spectrum options sit above the spectrum, in line with SOURCE, the way the spectrogram page carries its options.
+
+**Depends on:** Nothing
+
+**Success Criteria:**
+
+1. The Spectrum options the owner names, fixed before planning, show above the spectrum on the same line as SOURCE.
+2. Each moved option does what it did where it was, and shows in one place only.
+3. The options not named stay where they are today.
+4. The line fits at Compact, Normal and Expanded without wrapping or clipping.
+
+### Phase 15: Matrix page reads as one
+
+**Goal:** The matrix page reads as one coherent page, fit for the v2 beta: what the matrix does to the sound is visible, an EQ can be built on the page, and the Matrix engine drawer earns its place.
+
+**Depends on:** Nothing
+
+**Report:** The owner finds the page lacking coherence and cohesion: the EQ curve is shown nowhere, there is no N-band EQ, and the Matrix engine drawer is bland. The list is the owner's examples, not the whole of it; the full list is fixed before planning, and the phase is split if it holds more than one result.
+
+**Success Criteria:**
+
+1. The EQ curve in force is shown on the matrix page.
+2. An N-band EQ can be built and changed on the matrix page, and its curve is the one shown.
+3. The Matrix engine drawer is reworked to a design the owner approves.
+4. Every further item on the owner's list, fixed before planning, is done.
+5. The owner confirms by eye that the page reads as one.

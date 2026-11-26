@@ -273,36 +273,43 @@
     },
     {
       "n": 10,
+      "name": "Settings show their values and choices",
+      "description": "every setting shows its current value and its full list of choices, and a pick stages a real change",
+      "status": "unplanned",
+      "plans": []
+    },
+    {
+      "n": 11,
       "name": "Text stays easy to read",
       "description": "every piece of text the user reads has enough contrast and a face that reads at small sizes, checked at 13-inch iPad size",
       "status": "unplanned",
       "plans": []
     },
     {
-      "n": 11,
+      "n": 12,
       "name": "Station builder",
       "description": "a station can be built from scratch through the Station builder's Overview and ten steps, and a station can be deleted there",
       "status": "unplanned",
       "plans": []
     },
     {
-      "n": 12,
+      "n": 13,
       "name": "Filter list fits in Compact",
       "description": "the filter list shows whole at the Compact display format",
       "status": "unplanned",
       "plans": []
     },
     {
-      "n": 13,
+      "n": 14,
       "name": "Spectrum options above the spectrum",
       "description": "some of the Spectrum options sit above the spectrum, in line with SOURCE, as on the spectrogram page",
       "status": "unplanned",
       "plans": []
     },
     {
-      "n": 14,
-      "name": "Settings show their values and choices",
-      "description": "every setting shows its current value and its full list of choices, and a pick stages a real change",
+      "n": 15,
+      "name": "Matrix page reads as one",
+      "description": "the matrix page shows the EQ curve, offers an N-band EQ and has a reworked Matrix engine drawer, as one coherent page",
       "status": "unplanned",
       "plans": []
     }
