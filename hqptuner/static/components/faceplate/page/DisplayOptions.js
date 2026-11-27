@@ -1,8 +1,9 @@
-// The Display popover on the Source header, and the button that opens it: how the page's meter draws, the spectrum's
-// style and colors, which meter shows, the level bars' floor and the VU reference, whether the spectrum shows its Range
-// buttons, the page's Range and the spectrum's frequency span, each a row of options writing its preference at once,
-// and the spectrum delay, a box taking the delay in seconds, written as the user leaves it. Parked to the left of its
-// button.
+// The Source header's options and the Display popover. The header line carries, after the hairline, an inline view
+// switch for the page's Range and the spectrum's frequency span, and for the Meters pick, the Levels floor and the VU
+// reference where the Source meter shows them, each writing its preference at once. The Display popover, parked to the
+// left of its button on the header's end, holds how the page's meter draws, the spectrum's style and colors, the same
+// options as rows with a line each, whether the spectrum shows its Range buttons, and the spectrum delay, a box taking
+// the delay in seconds, written as the user leaves it.
 
 import { html, TypedInput } from "../../../lib/dom.js";
 import { FREQ_SPANS } from "../../../model/gauges/meter/meter.js";
@@ -162,6 +163,38 @@ function MeterFields() {
     ${shown.pick && html`<${Field} label="Meters" man="Show level bars or VU meters beside the spectrum." opts=${METERS} value=${meters.value} set=${setMeters} />`}
     ${shown.levels && html`<${Floor} />`}
     ${shown.vu && html`<${VuReference} />`}
+  `;
+}
+
+/**
+ * One header switch: its engraved label, its unit where it has one, then the options, the one in force lit, another
+ * writing it. Written as the spectrogram head's switches are (components/faceplate/drawers/source/Controls.js), on
+ * one row and with no line saying what it does.
+ *
+ * @param {{ label: string, unit?: string, opts: Opt[], value: string, set: (v: string) => void, testid: string }} props
+ */
+function Switch({ label, unit, opts, value, set, testid }) {
+  return html`
+    <div class="mctl" data-testid=${testid}>
+      <span class="eng">${label}</span>
+      ${unit ? html`<span class="u">${unit}</span>` : null}
+      <${Seg} aria=${unit ? `${label}, ${unit}` : label} cls="view" value=${value} options=${opts} onChange=${set} />
+    </div>
+  `;
+}
+
+/**
+ * The Source header's switches, in order: Range, Frequency span, then the meter switches `sourceMeters()` shows, the
+ * Meters pick before the Levels floor and the VU reference.
+ */
+export function SourceSwitches() {
+  const shown = sourceMeters();
+  return html`
+    <${Switch} label="Range" unit="dB" opts=${RANGES} value=${pageRange.value} set=${setPageRange} testid="source-range" />
+    <${Switch} label="Frequency span" opts=${SPANS} value=${freqSpan.value} set=${setFreqSpan} testid="source-span" />
+    ${shown.pick && html`<${Switch} label="Meters" opts=${METERS} value=${meters.value} set=${setMeters} testid="source-meters" />`}
+    ${shown.levels && html`<${Switch} label="Levels floor" unit="dBFS" opts=${FLOORS} value=${meterFloor.value} set=${setMeterFloor} testid="source-floor" />`}
+    ${shown.vu && html`<${Switch} label="VU reference" unit="dBFS" opts=${VU_REFS} value=${vuReference.value} set=${setVuReference} testid="source-vu" />`}
   `;
 }
 
