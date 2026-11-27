@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from pathlib import Path
 from typing import Any
 
+import fake_http
 import pytest
 from apps import app_under_test, connection_stands, live_app, settled, wait_for_api
 from apps import closed_port as build_closed_port
@@ -71,6 +72,18 @@ def app_on_daemon(
     stack.callback(next, clients, None)
     wait_for_api(client, connection_stands)
     return client
+
+
+def http_app(stack: contextlib.ExitStack, root: Path, **overrides: object) -> tuple[TestClient, dict[str, Any]]:
+    """`app` on an 8088 daemon of its own, whose state carries ``overrides``, with the control lane at a closed port
+    and no audit log; the client and the daemon's live state. Both close with ``stack``, the app first."""
+    serving = fake_http.spawn(fake_http.state(**overrides))
+    daemon = next(serving)
+    stack.callback(next, serving, None)
+    clients = app(daemon, root, build_closed_port(), None)
+    client = next(clients)
+    stack.callback(next, clients, None)
+    return client, daemon
 
 
 #: A stamp left by an earlier write, far enough in the past that no write made during a test run can land on it.

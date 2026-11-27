@@ -11,17 +11,21 @@ and readback goes through an independent regex over the documented element
 shape (hqplayerd-readme.txt §1.12), never through the writer.
 """
 
+import contextlib
 import json
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from apps import app_manager
 from fake_config_xml import cfg_xml
 from fake_http import state
 from fastapi.testclient import TestClient
+from fixtures_clients import http_app
 from narrow import FixtureError
 from test_profile_post_process import running_profiles, without_profile
 from virtual_clock import VirtualClock
@@ -29,8 +33,9 @@ from virtual_clock import VirtualClock
 from hqptuner.config import Config
 from hqptuner.core.manager import ConnectionManager
 from hqptuner.lanes.http import restore
-from hqptuner.lanes.http.restore import RestoreOutcome
+from hqptuner.lanes.http.restore import RestoreConverged, RestoreOutcome, RestoreResult, RestoreUnconverged
 from hqptuner.presets.presetfields import restore_hooks
+from hqptuner.presets.presetops import after_restore
 from hqptuner.presets.store.presets import PresetNotFoundError, PresetStore
 
 if TYPE_CHECKING:
@@ -142,13 +147,21 @@ async def test_the_aftermath_reports_one_fanout_entry_per_targeted_preset(
     assert report.aftermath.fanout == fanout
 
 
-@pytest.mark.parametrize(("title", "landed"), [("Renamed", True), ("REJECT", False)], ids=["converged", "unconverged"])
-async def test_only_a_converged_restore_lands_the_profile_in_the_targeted_preset(
-    http_manager: ConnectionManager, title: str, *, landed: bool
+#: What the persistent lane answered: a restore that converged, and one the daemon never converged on (it refuses a
+#: `title` of REJECT on restore, which `tests/apply/test_http_apply.py` pins as UNCONVERGED).
+CONVERGED = RestoreConverged(attempts=1, active=None)
+UNCONVERGED = RestoreUnconverged({"title": {"want": "REJECT", "got": "Opal"}})
+
+
+@pytest.mark.parametrize(
+    ("persistent", "landed"),
+    [pytest.param(CONVERGED, True, id="converged"), pytest.param(UNCONVERGED, False, id="unconverged")],
+)
+def test_only_a_converged_restore_lands_the_profile_in_the_targeted_preset(
+    http_manager: ConnectionManager, persistent: RestoreResult, *, landed: bool
 ) -> None:
-    # the fake refuses a `title` of REJECT on restore, so that apply never converges
     http_manager.presetops.store.save("Office", preset_xml())
-    await http_manager.applyops.apply({}, {"title": title, **save("Crossfeed EQ", ROW0, presets=["Office"])})
+    after_restore(http_manager, persistent, save("Crossfeed EQ", ROW0, presets=["Office"]))
     assert ("Crossfeed EQ" in stored_profiles(http_manager.presetops.store.read("Office"))) is landed
 
 
@@ -220,32 +233,50 @@ def arrange_apply(client: TestClient, field: dict[str, str], code: str | None) -
 #: A save whose presets value is refused, beside one that is accepted and so
 #: proves the readback can see a write.
 PRESETS_OUTCOMES = [
-    pytest.param(bad_presets_save("Office"), "invalid_input", False, id="refused"),
-    pytest.param(save("Crossfeed EQ", ROW0, presets=["Office"]), None, True, id="accepted"),
+    pytest.param((bad_presets_save("Office"), "invalid_input"), False, id="refused"),
+    pytest.param((save("Crossfeed EQ", ROW0, presets=["Office"]), None), True, id="accepted"),
 ]
 
 
-async def profiles_in(http_manager: ConnectionManager, place: str) -> Mapping[str, object]:
-    """The profiles the stored preset ``Office`` carries, or the running config does."""
-    if place == "stored-preset":
-        return stored_profiles(http_manager.presetops.store.read("Office"))
-    return await running_profiles(http_manager)
+@dataclass(frozen=True)
+class SavedProfiles:
+    """The profiles the stored preset ``Office`` carries, and the running config does, once a staged save is applied."""
+
+    stored: Mapping[str, object]
+    running: Mapping[str, object]
+
+
+def drive_presets_save(root: Path, field: dict[str, str], code: str | None) -> SavedProfiles:
+    """The app on the fake 8088 daemon with the stored preset ``Office``, the save staged and applied through the REST
+    surface, and then both places read back."""
+    with contextlib.ExitStack() as stack:
+        client, _daemon = http_app(stack, root)
+        manager = app_manager(client)
+        manager.presetops.store.save("Office", preset_xml())
+        arrange_apply(client, field, code)
+        portal = client.portal
+        if portal is None:
+            raise FixtureError(reason="the app has no event loop to read the running config on")
+        return SavedProfiles(
+            stored_profiles(manager.presetops.store.read("Office")), portal.call(running_profiles, manager)
+        )
+
+
+@pytest.fixture(scope="module")
+def saved_profiles(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> SavedProfiles:
+    """The staged save of one outcome, applied once for the module: ``request.param`` is its field and the code the
+    apply answers with."""
+    field, code = request.param
+    return drive_presets_save(tmp_path_factory.mktemp("saved-profiles"), field, code)
 
 
 @pytest.mark.parametrize("place", ["stored-preset", "running-config"])
-@pytest.mark.parametrize(("field", "code", "landed"), PRESETS_OUTCOMES)
-async def test_only_an_accepted_presets_value_lands_the_profile_where_it_is_read_back(
-    http_manager: ConnectionManager,
-    http_client: TestClient,
-    place: str,
-    field: dict[str, str],
-    code: str | None,
-    *,
-    landed: bool,
+@pytest.mark.parametrize(("saved_profiles", "landed"), PRESETS_OUTCOMES, indirect=["saved_profiles"])
+def test_only_an_accepted_presets_value_lands_the_profile_where_it_is_read_back(
+    saved_profiles: SavedProfiles, place: str, *, landed: bool
 ) -> None:
-    http_manager.presetops.store.save("Office", preset_xml())
-    arrange_apply(http_client, field, code)
-    assert ("Crossfeed EQ" in await profiles_in(http_manager, place)) is landed
+    read = saved_profiles.stored if place == "stored-preset" else saved_profiles.running
+    assert ("Crossfeed EQ" in read) is landed
 
 
 # --- GET /api/matrix: the preset_profiles read model ---------------------------
