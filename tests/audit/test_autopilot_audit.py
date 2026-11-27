@@ -29,6 +29,7 @@ import fake_http
 import pytest
 from apps import connection_stands, two_lane_config, wait_for_api
 from audit_records import records
+from audit_scenes import preset_lane_manager
 from conftest import spawn_threaded_daemon
 from fake_config_xml import cfg_xml
 from fake_http import state
@@ -36,9 +37,6 @@ from fastapi.testclient import TestClient
 from virtual_clock import VirtualClock
 
 from hqptuner.api.factory import create_app
-from hqptuner.conf.httpconf import HttpConfigClient
-from hqptuner.config import Config
-from hqptuner.core.manager import ConnectionManager
 from hqptuner.presets import presetlane
 from hqptuner.presets.store.presets import PresetStore
 
@@ -175,29 +173,17 @@ def main_filter_written(standing: tuple[TestClient, Path]) -> Records:
 
 async def load_the_preset(root: Path, audit_log: Path) -> Records:
     """A manager on the fake 8088 daemon, auto-pilot on, then the stored config preset ``Office`` loaded into it."""
-    serving = fake_http.spawn(fake_http.state())
-    http_daemon = next(serving)
-    http = HttpConfigClient("127.0.0.1", http_daemon["_port"], "u", "p")
-    cfg = Config(
-        alarm_threshold=1.0,
-        backup_dir=root,
-        preset_dir=root / "presets",
+    async with preset_lane_manager(
+        root,
         live_preset_file=root / "live-presets.json",
         autopilot_file=root / "autopilot.json",
         advisor_enabled=True,
-        debug_log=audit_log,
-    )
-    manager = ConnectionManager(cfg, http, VirtualClock())
-    try:
+    ) as manager:
         seed_config_preset(root, "Office")
         presetlane.switch_autopilot(manager, "switch", enabled=True)
         mark = highest_seq(audit_log)
         await presetlane.load(manager, "Office")
         return [record for record in records(audit_log) if int(record["seq"]) > mark]
-    finally:
-        await manager.aclose()
-        await http.aclose()
-        next(serving, None)
 
 
 @pytest.fixture(scope="module")

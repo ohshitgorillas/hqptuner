@@ -15,7 +15,7 @@ drives each scene once and builds the rig once.
 """
 
 import contextlib
-from collections.abc import Callable, Hashable, Iterator
+from collections.abc import AsyncIterator, Callable, Hashable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Self
@@ -37,6 +37,11 @@ from fastapi.testclient import TestClient
 from fixtures_clients import app, app_on_daemon
 from fixtures_daemons import handshakes
 from narrow import FixtureError
+from virtual_clock import VirtualClock
+
+from hqptuner.conf.httpconf import HttpConfigClient
+from hqptuner.config import Config
+from hqptuner.core.manager import ConnectionManager
 
 
 @dataclass(frozen=True)
@@ -67,6 +72,30 @@ def audit_rig(root: Path, control_ports: Iterator[int] | None = None) -> Iterato
         else:
             client = app_on_daemon(stack, http, root, control_ports, audit_log)
         yield Rig(client, audit_log, root, http)
+
+
+@contextlib.asynccontextmanager
+async def preset_lane_manager(root: Path, **config: object) -> AsyncIterator[ConnectionManager]:
+    """A manager that is never run, holding an 8088 client on a fake daemon of its own, for a case that drives the
+    preset lane on it: backups and presets under ``root``, the audit log at ``root / "audit.jsonl"``, and ``config``
+    replacing Config fields. The manager, its client and the fake are closed on exit."""
+    serving = fake_http.spawn(fake_http.state())
+    http_daemon = next(serving)
+    http = HttpConfigClient("127.0.0.1", http_daemon["_port"], "u", "p")
+    defaults: dict[str, Any] = {
+        "alarm_threshold": 1.0,
+        "backup_dir": root,
+        "preset_dir": root / "presets",
+        "debug_log": root / "audit.jsonl",
+    }
+    cfg = Config(**{**defaults, **config})
+    manager = ConnectionManager(cfg, http, VirtualClock())
+    try:
+        yield manager
+    finally:
+        await manager.aclose()
+        await http.aclose()
+        next(serving, None)
 
 
 @dataclass(frozen=True)
