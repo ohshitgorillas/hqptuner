@@ -11,6 +11,7 @@ import zipfile
 from typing import Any
 
 import fake_http
+import httpx
 import pytest
 from fake_config_xml import cfg_xml
 
@@ -139,3 +140,32 @@ async def test_an_answer_that_is_not_a_config_field_is_refused_and_nothing_is_st
     with pytest.raises(GroundingError):
         await stationsave.save_station(mgr, NEW, source=source, answers={"no_such_field": "1"})
     assert mgr.presetops.store.names() == [SAVED, OTHER]
+
+
+async def test_saving_the_loaded_station_restores_the_daemon_once_onto_the_saved_station(
+    mgr: ConnectionManager, http_daemon: dict[str, Any]
+) -> None:
+    saved = await stationsave.save_station(mgr, OTHER, source=OTHER, answers=ANSWERS)
+    assert (saved.restarted, http_daemon["_restore_attempts"], (await running_config(mgr))["title"]) == (
+        True,
+        1,
+        "Kitchen",
+    )
+
+
+async def test_saving_the_loaded_station_under_a_changed_name_runs_the_renamed_station(mgr: ConnectionManager) -> None:
+    await stationsave.save_station(mgr, NEW, source=OTHER, answers=ANSWERS)
+    assert (mgr.presetops.store.names(), mgr.presetops.store.active, (await running_config(mgr))["title"]) == (
+        [NEW, SAVED],
+        NEW,
+        "Kitchen",
+    )
+
+
+async def test_a_daemon_that_refuses_the_load_leaves_the_saved_file_written(
+    mgr: ConnectionManager, http_daemon: dict[str, Any]
+) -> None:
+    http_daemon["_restore_refusals"] = 1
+    with pytest.raises(httpx.HTTPError):
+        await stationsave.save_station(mgr, OTHER, source=OTHER, answers=ANSWERS)
+    assert (stored(mgr, OTHER)["title"], http_daemon["_restore_attempts"]) == ("Kitchen", 1)

@@ -6,7 +6,9 @@ When the station the builder started from carries another name, ``stationops.ren
 left under the old name.
 
 What a save costs is one pure decision (``cost_of``) and the orchestrator executes it. A station that is not loaded
-writes the store only: no restore, no restart, and the active pointer stays where it was.
+writes the store only: no restore, no restart, and the active pointer stays where it was. The loaded station is saved
+the same way and then loaded through ``presetlane.load``, the one restart, so the engine runs the saved station. A
+daemon failure during that load raises for the route; the store write already landed and stays.
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ from typing import TYPE_CHECKING
 
 from hqptuner.conf import engineconf, presetconf
 from hqptuner.lanes import settle
-from hqptuner.presets import stationops
+from hqptuner.presets import presetlane, stationops
 from hqptuner.presets.presetlane import NoRunningConfigToSaveError
 from hqptuner.presets.realized import realized_config
 from hqptuner.presets.store.presets import canonical_name
@@ -74,7 +76,11 @@ async def save_station(
         source = canonical_name(source)
         base = store.read(source)
     edited = presetconf.apply_edits(base, answers)
+    loaded = source is not None and store.active == source
     if source is not None and source != name:
         name = await stationops.rename_station(mgr, source, name)
     store.save(name, edited, trigger="save")
-    return StationSaved(name, restarted=False)
+    cost = cost_of(loaded=loaded, hardware_changed=False)
+    if cost is Cost.LOAD:
+        await presetlane.load(mgr, name)
+    return StationSaved(name, restarted=cost is not Cost.STORE_ONLY)
