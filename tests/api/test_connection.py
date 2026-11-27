@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from apps import METADATA_MIN
 from fastapi.testclient import TestClient
 from narrow import FixtureError
 from virtual_clock import VirtualClock
@@ -99,7 +100,7 @@ def test_the_posted_password_survives_a_restart_only_when_remember_asked_it_to(
 
 
 def test_posted_credentials_open_config_refresh_with_no_restart(app_factory: AppFactory) -> None:
-    client = app_factory()
+    client = app_factory(data_dir=METADATA_MIN, alarm_threshold=1.0)
     if client.post("/api/config/refresh").status_code != 503:
         raise FixtureError(reason="config refresh was open before any credentials were posted")
     post_connection(client, password="p", remember=True)
