@@ -9,6 +9,7 @@ from hqptuner.api.lifespan import make_lifespan
 from hqptuner.api.push import PushFeed
 from hqptuner.api.routes import (
     apply,
+    audit,
     autopilot,
     config,
     connection,
@@ -22,7 +23,6 @@ from hqptuner.api.routes import (
     status,
     volume,
 )
-from hqptuner.api.routes.audit import audit_router
 from hqptuner.api.routes.matrix import matrix, matrixmodes
 from hqptuner.api.spa import mount_spa
 from hqptuner.clock import Clock
@@ -116,7 +116,8 @@ def create_app(cfg: Config | None = None, clock: Clock | None = None) -> FastAPI
     app.state.push = feed
     app.state.audit = manager.audit
     if manager.audit.enabled:
-        app.include_router(audit_router(manager.audit))
+        # The audit router's routes as built once, mounted like _ROUTES: see there.
+        app.router.routes.extend(audit.router.routes)
     app.state.favorites = FavoriteStore(cfg.favorites_file)
     app.state.descriptions = DescriptionStore(cfg.description_file, now=manager.clock.now)
     app.state.narrowing = NarrowingStore(cfg.narrowing_file)
