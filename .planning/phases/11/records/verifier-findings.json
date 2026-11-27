@@ -1,0 +1,112 @@
+{
+  "status": "gaps",
+  "score": "6/8",
+  "truths": [
+    {
+      "n": 1,
+      "truth": "The Source header row shows, after the hairline and before Display, Range and Frequency span at every size, and Meters, Levels floor and VU reference where the row holds them (plate from 1268 px slim, 1356 px full) under the Display popover's old rule, with a stream playing and with none.",
+      "status": "VERIFIED",
+      "uat_item": 1,
+      "evidence": "Exists and wired: hqptuner/static/components/faceplate/Page.js:76 `head: html`<${SourceSwitches} /><${DisplayButton} />``, rendered after the hairline at Page.js:60 (`<span class=\"ln\"></span>${head}`). SourceSwitches in hqptuner/static/components/faceplate/page/DisplayOptions.js:198-208 gates the meter switches on metersOnHeader() (hqptuner/static/store/faceplate/page/meter.js:62, plate.value.w) and sourceMeters() (same rule MeterFields uses), and does not read meterState, so it renders with no stream. Threshold: hqptuner/static/model/gauges/meter/meters.js:24,35. Behaves: tests/js/components/faceplate/source-head.test.js runs every case for with_no_stream and with_a_stream, at expanded, compact, normal, Auto widest-slim and one CSS px either side of 1268 and 1356. Run by name: 83 tests passed, 0 failed (with display.test.js, meter-rangebuttons.test.js and the meter store/component suites). Also passed inside `scripts/gate.sh make check` exit=0 log=/tmp/gate-make-BZl89KWt.log (node: 5596 pass, 0 fail)."
+    },
+    {
+      "n": 2,
+      "truth": "A pick on each of the five header switches writes the same setting its Display popover row wrote, and the spectrum or meter follows it.",
+      "status": "VERIFIED",
+      "uat_item": 2,
+      "evidence": "Each header Switch is wired to the setter the popover row used before the move (diff 956a6809..HEAD of DisplayOptions.js: removed popover rows called setPageRange, setFreqSpan, setMeters, setMeterFloor, setVuReference; SourceSwitches lines 202-206 call the same five). Seam traced: source-head.test.js test_picking_a_range/frequency_span/levels_floor/vu_reference_on_the_source_header_sets_it and test_picking_vu_on_the_source_header_sets_the_meters_pick fire the header button's onClick and read the store signal; the lit-value tests confirm the switch shows the value in force. Downstream, the store signals drive pageMeter() (store/faceplate/page/meter.js reads pageRange, freqSpan, meterFloor, meters), covered by tests/js/store/faceplate-page/meter.test.js and meter-span.test.js, which passed by name and in make check."
+    },
+    {
+      "n": 3,
+      "truth": "The Display popover holds Spectrum style, Colors and Spectrum delay, and no row for Range, Frequency span or Range buttons; Meters, Levels floor and VU reference appear in it only where the header row cannot hold them (options not named stay where they are).",
+      "status": "VERIFIED",
+      "uat_item": 3,
+      "evidence": "DisplayOptions.js DisplayOptions(): Spectrum style, Colors, `${!metersOnHeader() && html`<${MeterFields} />`}`, Delay; the Range, Frequency span and Range buttons rows are deleted. tests/js/components/faceplate/display.test.js: no Range/Frequency span/Range buttons at compact, normal and expanded; [Spectrum style, Colors, Spectrum delay] at expanded and at Auto widest-slim; Meters plus Levels floor or VU reference between Colors and Spectrum delay at compact and normal, and the picks there still write. Passed by name and in make check. Since the header and popover use the same metersOnHeader() test, each meter option shows in one place only."
+    },
+    {
+      "n": 4,
+      "truth": "The spectrum shows no +/- Range keys in its corner at any display format, even in a browser that had them switched on.",
+      "status": "VERIFIED",
+      "uat_item": 4,
+      "evidence": "RangeStep/RangeControl, rangeSteps, .mzoom CSS, --tap token and the rangeButtons pref were removed (diff of SourceMeter.js, meter-plot.js, meter.css, tokens.css, prefs.js). A grep for rangeButtons|range-narrower|range-wider|mzoom|rangeSteps over hqptuner/ finds nothing. tests/js/components/faceplate-page/meter-rangebuttons.test.js seeds hqptuner.rangeButtons=\"1\" before import and asserts zero keys at compact, normal and expanded; passed by name and in make check."
+    },
+    {
+      "n": 5,
+      "truth": "At 1133x744, 1180x820, 1180x916 and 1366x1024, with the most header switches that size can show, the Source header is one row: no switch wraps to a second line and none is clipped.",
+      "status": "FAILED",
+      "uat_item": 5,
+      "evidence": "The check exists: tests/e2e/fit/test_source_header_holds_one_row.py, and `pytest --collect-only -m e2e` collects 13 cases. It is e2e-marked, so the suite command does not run it: make check's pytest reported `3755 passed, 189 deselected` (log /tmp/gate-make-BZl89KWt.log) and the file name does not appear in that log. It needs the e2e stack, which spawns `python -m hqptuner`, so this verifier may not run it. The only pass on record is the executor's report (13/13) in SUMMARY.md, which the coordinator did not rerun. The CI e2e job has not run on this commit."
+    },
+    {
+      "n": 6,
+      "truth": "docs/spec/faceplate.md states which options sit on the Source header and which stay in Display, and no longer describes the corner Range keys.",
+      "status": "VERIFIED",
+      "uat_item": 6,
+      "evidence": "docs/spec/faceplate.md Source bullet (diff f3b842c2): the header line carries, in order, Range and Frequency span at every size, the three meter switches where the row holds them (1268 px slim, 1356 px full), then Display holding Spectrum style, Colors and Spectrum delay plus the meter rows wherever the header does not hold them. The old paragraph 'The Range control sits in the spectrum's top-right corner ... two bare round keys, − | +' is deleted, and 'Range keys' was dropped from the trace paragraph. A grep for 'Range keys' and '− | +' in faceplate.md finds nothing. make check (including the docs gates) exit=0."
+    },
+    {
+      "n": 7,
+      "truth": "At the hand-back URL, at Compact, Normal and Expanded, the owner sees the options on the line with SOURCE and each one working.",
+      "status": "VERIFIED",
+      "uat_item": 7,
+      "evidence": ".planning/phases/11/records/reports/plan-1.md:15 records `bash .claude/task-check.sh` exit=0 on d14821dc, the build put before the owner at the hand-back URL, and the owner's answer \"looks good\". `git diff --stat d14821dc..HEAD -- hqptuner` is empty, so the shipped UI is the build the owner saw. Each switch working is also covered by truth 2's tests. The record says the no-stream state was not seen at the hand-back; truth 1's tests cover it."
+    },
+    {
+      "n": 8,
+      "truth": "ROADMAP success criterion 1: the Spectrum options the owner named before planning (Range, Frequency span, Meters, Levels floor, VU reference) show on the same line as SOURCE.",
+      "status": "FAILED",
+      "uat_item": null,
+      "evidence": "At Compact (1133 plate) and Normal (1180 plate), metersOnHeader() is false (meters.js:24 thresholds 1268/1356; model/shell/plate.js:29-31). So three of the five named options sit in the Display popover, not on the SOURCE line. source-head.test.js asserts this as the intended header([RANGE, SPAN]) at compact and normal. SUMMARY.md Deviations quotes the owner's mid-phase ruling (\"drop vu/meters and their level switches, those can go back to Display when they don't fit\"), and CONTEXT.md D-01/D-13 carry a correction note. .planning/ROADMAP.md:181 still states the criterion unamended, and SUMMARY's own goal check says the shipped form 'is not what the criterion's text says'."
+    }
+  ],
+  "passes": [
+    {
+      "k": 1,
+      "name": "Source header carries the moved switches",
+      "evidence": "Page.js:76 mounts SourceSwitches after the hairline (Page.js:60), before DisplayButton. DisplayOptions.js:198-208 gates on metersOnHeader()/sourceMeters(). source-head.test.js covers no stream and a stream at every format and at the 1268/1356 boundaries: 83/83 named JS tests pass, make check exit=0."
+    },
+    {
+      "k": 2,
+      "name": "A header pick writes the same setting",
+      "evidence": "Header switches call the same five setters the removed popover rows called. source-head.test.js pick/lit tests pass for Range, Frequency span, Meters, Levels floor and VU reference. The store suites meter.test.js and meter-span.test.js pass for what those settings drive."
+    },
+    {
+      "k": 3,
+      "name": "Display popover keeps only its own rows",
+      "evidence": "DisplayOptions() holds Spectrum style, Colors, MeterFields only when !metersOnHeader(), and Delay. display.test.js asserts the field lists at each format and at Auto widest-slim; it passes."
+    },
+    {
+      "k": 4,
+      "name": "No corner Range keys on the spectrum",
+      "evidence": "RangeControl, rangeSteps, .mzoom, --tap and rangeButtons are removed, and a grep of hqptuner/ is clean. meter-rangebuttons.test.js seeds the stored 'shown' value and finds no keys at compact, normal and expanded; it passes."
+    },
+    {
+      "k": 6,
+      "name": "Faceplate spec matches the header",
+      "evidence": "docs/spec/faceplate.md Source bullet lists the header options in order with their size rule, and Display's contents. The corner Range keys paragraph is deleted, and a grep for 'Range keys' is clean."
+    },
+    {
+      "k": 7,
+      "name": "Owner sees the options on the SOURCE line",
+      "evidence": "records/reports/plan-1.md:15: task-check exit=0 on d14821dc, owner answered \"looks good\" at the hand-back URL. No hqptuner/ change since d14821dc."
+    }
+  ],
+  "gaps": [
+    {
+      "k": 5,
+      "name": "Source header is one row at every required size",
+      "reason": "behavior unobserved: no check run in this verification exercises it. The test that does is e2e-marked, so the suite command deselects it, and it needs a spawned server, which the verifier may not start. The CI e2e job has not run on this commit.",
+      "evidence": "tests/e2e/fit/test_source_header_holds_one_row.py collects 13 cases (`pytest --collect-only -m e2e`). /tmp/gate-make-BZl89KWt.log: `3755 passed, 189 deselected`, and the file does not appear in the log. The only pass is the executor's 13/13 relayed in SUMMARY.md.",
+      "severity": "major",
+      "missing": "A green run of tests/e2e/fit/test_source_header_holds_one_row.py on HEAD, from the required CI e2e job (make test-e2e) read through ci-status, or a local `make test-e2e` run by the coordinator."
+    },
+    {
+      "name": "ROADMAP criterion 1 and the shipped header differ at Compact and Normal",
+      "reason": "behavior differs from the contract text: at Compact and Normal, Meters, Levels floor and VU reference are in Display, not on the SOURCE line. The owner's mid-phase ruling allows this, but the ROADMAP criterion was never amended to match.",
+      "evidence": "hqptuner/static/model/gauges/meter/meters.js:24 (`HEADER_HOLDS_FROM = { slim: 1268, full: 1356 }`) against Compact 1133 and Normal 1180 plates (hqptuner/static/model/shell/plate.js:29-30). .planning/ROADMAP.md:181 is unchanged. The owner's ruling appears only as a quote in SUMMARY.md Deviations and as correction notes on CONTEXT.md D-01/D-13.",
+      "severity": "minor",
+      "missing": "The owner confirms the ruling and amends ROADMAP.md phase 11 criterion 1 to the corrected move set (Range and Frequency span at every size, the meter group where the row holds it). Otherwise the meter group goes back on the header at Compact and Normal."
+    }
+  ],
+  "human_checks": []
+}
