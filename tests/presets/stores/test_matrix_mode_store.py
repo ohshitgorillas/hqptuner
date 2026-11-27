@@ -127,6 +127,21 @@ def test_rewriting_a_preset_replaces_its_mode(tmp_path: Path) -> None:
     assert store.read()[NAME] == "headphones"
 
 
+def test_removing_a_preset_drops_its_mode_and_leaves_another_presets_mode_alone(tmp_path: Path) -> None:
+    store = store_at(tmp_path)
+    store.write(OTHER, "headphones")
+    store.write(NAME, "speakers")
+    store.remove(NAME)
+    assert store_at(tmp_path).read() == {OTHER: "headphones"}
+
+
+def test_removing_a_preset_with_no_stored_mode_changes_nothing(tmp_path: Path) -> None:
+    store = store_at(tmp_path)
+    store.write(OTHER, "headphones")
+    store.remove(NAME)
+    assert store.read() == {OTHER: "headphones"}
+
+
 # --- a write answers with the whole map ----------------------------------------
 # The caller renders every preset it knows about, so one write is one round trip.
 

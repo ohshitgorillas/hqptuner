@@ -178,3 +178,15 @@ class MatrixModeStore:
             raise TooManyPresetsError(count=len(presets), limit=_MAX_PRESETS)
         self._save(presets)
         return presets
+
+    def remove(self, name: str) -> None:
+        """Drop the mode stored for preset ``name``, leaving every other preset's.
+
+        A name with no entry changes nothing.
+        """
+        key = names.validate_name(name, InvalidPresetNameError, "preset")
+        presets = self._read_file().get("presets", {})
+        if key not in presets:
+            return
+        del presets[key]
+        self._save(presets)
