@@ -20,7 +20,7 @@ from pathlib import Path
 
 import fake_http
 import pytest
-from apps import closed_port
+from apps import METADATA_MIN, closed_port, settle_app
 from conftest import spawn_threaded_daemon
 from fastapi.testclient import TestClient
 from virtual_clock import VirtualClock
@@ -50,10 +50,11 @@ MARKERS = {
 TRIES = 500
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def daemon_pairs() -> Iterator[tuple[int, int]]:
     """One hqplayerd pair per address, every pair on the same two port numbers
-    so a single `Config` reaches whichever address the app resolves."""
+    so a single `Config` reaches whichever address the app resolves. The three cases only read from them, so the
+    one set serves all three."""
     control_port, http_port = closed_port(), closed_port()
     running: list[Iterator[object]] = []
     for address, marker in MARKERS.items():
@@ -71,6 +72,7 @@ def daemon_pairs() -> Iterator[tuple[int, int]]:
 def served_title(client: TestClient) -> str:
     """The `title` the daemon behind this app serves, or the status `/api/config`
     was still answering when the tries ran out."""
+    settle_app(client)
     status = 0
     for _ in range(TRIES):
         resp = client.get("/api/config")
@@ -114,6 +116,7 @@ def test_a_start_dials_the_record_then_the_variable_and_falls_back_to_the_host_a
         hqp_username="u",
         hqp_password="p",
         container_host_alias=ALIAS_ADDRESS,
+        data_dir=METADATA_MIN,
         connection_file=store_path,
         backup_dir=tmp_path,
         preset_dir=tmp_path / "presets",
