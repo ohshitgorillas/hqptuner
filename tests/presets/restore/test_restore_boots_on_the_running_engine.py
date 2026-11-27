@@ -13,24 +13,19 @@ working config a restore put on the wire is read from the upload itself.
 
 import io
 import zipfile
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pytest
-from apps import settled
-from conftest import DaemonFactory
+from conftest import DaemonFactory, ManagerFactory
 from fake_config_xml import cfg_xml, elem_attr
 from fake_http import state
+from fixtures_daemons import REPLY_TIMEOUT
 from narrow import FixtureError
-from virtual_clock import VirtualClock
 
-from hqptuner.conf.httpconf import HttpConfigClient
-from hqptuner.config import Config
 from hqptuner.core.manager import ConnectionManager
-
-if TYPE_CHECKING:
-    import asyncio
+from hqptuner.engine.control import ControlClient
 
 #: The preset the store holds as active while each restore runs, and its Record:
 #: a filter slot value on each PCM field that neither the Engine nor the File holds.
@@ -68,44 +63,45 @@ ENGINE_FILTERS = [
     pytest.param(EngineFilter("filter1x", "3", "filter1x", "57"), id="1x-filter"),
 ]
 
-#: A manager on both lanes, settled after its first connect, with the store's active preset set.
+#: A manager on both lanes that has read the Engine, with the store's active preset set.
 DualLane = Callable[..., Awaitable[ConnectionManager]]
 
 
 @pytest.fixture
-async def dual_lane(daemon: DaemonFactory, http_daemon: dict[str, Any], tmp_path: Path) -> AsyncIterator[DualLane]:
-    """Build a connected manager on the 4321 fake and the 8088 fake.
+def dual_lane(
+    daemon: DaemonFactory, http_daemon: dict[str, Any], http_manager_factory: ManagerFactory, tmp_path: Path
+) -> DualLane:
+    """Build a manager on the 4321 fake and the 8088 fake that has read the Engine off the 4321 fake over a real
+    socket: State, the enumerations and the active configuration, taken by hand.
 
-    Keyword arguments are the control fake's ``State`` overrides. The store holds
-    ``RECORD_XML`` as the active preset before the manager connects."""
-    built: list[tuple[ConnectionManager, asyncio.Task[None], HttpConfigClient]] = []
+    Keyword arguments are the control fake's ``State`` overrides. The store holds ``RECORD_XML`` as the active preset.
+    The manager is not run, so the restore has no control connection to redial and each wait for Ready ends at its
+    window on the virtual clock."""
 
     async def build(**overrides: str) -> ConnectionManager:
         port, _log, _state = await daemon(**overrides)
-        http = HttpConfigClient("127.0.0.1", http_daemon["_port"], "u", "p")
-        clock = VirtualClock()
-        cfg = Config(
+        manager = http_manager_factory(
+            http_daemon,
             hqp_host="127.0.0.1",
             hqp_control_port=port,
-            alarm_threshold=1.0,
-            backup_dir=tmp_path / "backups",
-            preset_dir=tmp_path / "presets",
             live_preset_file=tmp_path / "live-presets.json",
         )
-        manager = ConnectionManager(cfg, http, clock)
         manager.presetops.store.save(ACTIVE_PRESET, RECORD_XML)
         manager.presetops.store.set_active(ACTIVE_PRESET)
-        task = clock.spawn(manager.run())
-        built.append((manager, task, http))
-        await settled(clock)
+        client = ControlClient("127.0.0.1", port, timeout=REPLY_TIMEOUT)
+        await client.connect()
+        try:
+            manager.readings.take_engine(
+                manager.phase.standing.generation,
+                state=await client.get_state(),
+                enums=await client.get_all_enumerations(),
+                active_config=await client.get_active_config(),
+            )
+        finally:
+            await client.close()
         return manager
 
-    yield build
-    for manager, task, http in built:
-        manager.stop()
-        await task
-        await manager.aclose()
-        await http.aclose()
+    return build
 
 
 async def staged_apply(manager: ConnectionManager) -> None:
