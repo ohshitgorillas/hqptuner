@@ -1,21 +1,20 @@
-"""Fixture plugin (registered from conftest.py): audit-log scenes, each driven once per process and shared.
+"""Fixture plugin (registered from conftest.py): the rigs the audit and manager cases drive their scenes on.
 
-A case about what the audit log says after a write needs the app standing on both fakes and the write made, which
-costs more calls than a test may make, and the cases that read the same write's log read the same evidence. ``scenes``
-drives a scene once, on an app of its own that is closed before the evidence is handed back, and every case that asks
-for that scene gets the same evidence: what was read off the log, never the app. The evidence is plain data nothing can
-change, so a case's answer does not depend on which case asked first, and an app is never left standing between cases.
+A case about what the audit log says after a write needs an app standing on the fakes and the write made, which costs
+more calls than a test may make, so a scene is a fixture of its own in the test module, asked for by the cases that read
+it. ``audit_rig`` builds the app on the fake 8088 daemon for a scene to drive and closes it afterwards.
+``preset_lane_manager`` builds a manager that is never run over the same fake, for a case that drives the preset lane.
 
-``control_rig`` is the other way to share: one app on the control lane that stays standing for the process, which a
-case writes on and which is put back to its start when the case is done. A scene driven on it is shared as above; a
-write only one test needs is made by that test on it, and what it costs is that test's.
+``control_rig`` is one app on both fakes that stays standing for the process, which a scene writes on and which is put
+back to its start when the scene is done; a write only one test needs is made by that test on it, and what it costs is
+that test's.
 
-It is a session fixture, here rather than in a test module, so a test file collected twice in one pytest process
-drives each scene once and builds the rig once.
+``control_rig`` is a session fixture, here rather than in a test module, so a test file collected twice in one pytest
+process builds the rig once.
 """
 
 import contextlib
-from collections.abc import AsyncIterator, Callable, Hashable, Iterator
+from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Self
@@ -168,26 +167,3 @@ def control_rig(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ControlRig
         wait_for_api(client, connection_stands)
         log.clear()
         yield ControlRig(client, audit_log, engine, log, hooks)
-
-
-class Scenes:
-    """Evidence by scene, each scene driven the first time it is asked for."""
-
-    def __init__(self, roots: pytest.TempPathFactory) -> None:
-        self._roots = roots
-        self._made: dict[Hashable, object] = {}
-
-    def of[V](self, key: Hashable, kind: type[V], drive: Callable[[Path], V]) -> V:
-        """The evidence of the scene ``key``, driven by ``drive`` in a directory of its own on the first ask."""
-        if key not in self._made:
-            self._made[key] = drive(self._roots.mktemp("audit-scene"))
-        evidence = self._made[key]
-        if not isinstance(evidence, kind):
-            raise FixtureError(reason=f"scene {key!r} holds {type(evidence).__name__}, not {kind.__name__}")
-        return evidence
-
-
-@pytest.fixture(scope="session")
-def scenes(tmp_path_factory: pytest.TempPathFactory) -> Scenes:
-    """The scenes driven so far in this process."""
-    return Scenes(tmp_path_factory)
