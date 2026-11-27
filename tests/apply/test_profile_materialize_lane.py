@@ -12,19 +12,18 @@ its own adopter. The live rows are read back off the fake's adopted state, at a
 gain no default in either fake produces.
 """
 
-from collections.abc import AsyncIterator, Awaitable, Callable
-from typing import TYPE_CHECKING, Any
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 import pytest
 from conftest import DaemonFactory, ManagerFactory
+from fixtures_daemons import REPLY_TIMEOUT
 
 from hqptuner.core.manager import ConnectionManager
+from hqptuner.engine.control import ControlClient
 from hqptuner.lanes.http import restore
 from hqptuner.lanes.http.restore import RestoreOutcome
 from hqptuner.presets.presetfields import restore_hooks
-
-if TYPE_CHECKING:
-    import asyncio
 
 #: The rows "Night" stores in the config file: one row, at a gain neither fake's
 #: default pipeline carries, so an unmaterialized apply cannot read as a pass.
@@ -43,13 +42,15 @@ RunningProfile = Callable[[str], Awaitable[ConnectionManager]]
 
 
 @pytest.fixture
-async def running_profile(
+def running_profile(
     daemon: DaemonFactory,
     http_daemon: dict[str, Any],
     http_manager_factory: ManagerFactory,
-) -> AsyncIterator[RunningProfile]:
-    """A manager on both fakes, the 4321 one reporting the named profile active."""
-    started: list[tuple[ConnectionManager, asyncio.Task[None]]] = []
+) -> RunningProfile:
+    """A manager on the 8088 fake that has read the named profile as active off the 4321 fake, over a real socket.
+
+    The manager is never run: the reading the connect body would take is taken by hand, which leaves the apply with
+    no control connection to redial, so every wait for Ready ends at its window on the virtual clock."""
 
     async def build(active: str) -> ConnectionManager:
         port, _log, _state = await daemon(matrix_profile=active, _profile_names=active)
@@ -59,15 +60,15 @@ async def running_profile(
             hqp_control_port=port,
             hqp_http_port=http_daemon["_port"],
         )
-        task = manager.clock.spawn(manager.run())
-        started.append((manager, task))
+        client = ControlClient("127.0.0.1", port, timeout=REPLY_TIMEOUT)
+        await client.connect()
+        try:
+            manager.readings.take_engine(manager.phase.standing.generation, state=await client.get_state())
+        finally:
+            await client.close()
         return manager
 
-    yield build
-    for manager, task in started:
-        manager.stop()
-        await task
-        await manager.aclose()
+    return build
 
 
 def with_night(http_daemon: dict[str, Any]) -> None:
