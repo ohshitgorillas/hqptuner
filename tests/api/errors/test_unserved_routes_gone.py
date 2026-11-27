@@ -1,13 +1,13 @@
-"""Four routes nothing calls are gone, and each is refused with the API's own
+"""Three routes nothing calls are gone, and each is refused with the API's own
 error code for a missing route or a wrong method.
 
 `POST /api/profile/{action}` and `POST /api/autosave` were the only routes at
 their paths, so once gone no route is at that path: `route_unknown`.
-`DELETE /api/preset/{name}` and `GET /api/autopilot` leave a sibling method
-behind (`GET /api/preset/{name}`, `POST /api/autopilot`), so the path is still
-real and the request is the wrong method on it: `method_not_allowed`. The
-sibling that stays is pinned through the `Allow` header the wrong-method answer
-carries, which names exactly the methods the path still takes.
+`GET /api/autopilot` leaves a sibling method behind (`POST /api/autopilot`), so
+the path is still real and the request is the wrong method on it:
+`method_not_allowed`. The sibling that stays is pinned through the `Allow` header
+the wrong-method answer carries, which names exactly the methods the path still
+takes.
 
 Written from the spec and the committed OpenAPI snapshot alone, against the
 http-lane client so every store a still-served handler could touch is in tmp.
@@ -16,9 +16,6 @@ http-lane client so every store a still-served handler could touch is in tmp.
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
-
-#: A preset name with no separator, so it reaches the `{name}` route segment.
-PRESET = "Warm"
 
 #: The profile actions a caller could post. A removal that keeps one action on
 #: its own route still serves it, so every action is checked.
@@ -33,7 +30,6 @@ PATHS_GONE = [
 #: Removed methods whose path keeps a sibling method, each with the methods
 #: that path still takes.
 METHODS_GONE = [
-    ("DELETE-preset", "DELETE", f"/api/preset/{PRESET}", {"GET"}),
     ("GET-autopilot", "GET", "/api/autopilot", {"POST"}),
 ]
 

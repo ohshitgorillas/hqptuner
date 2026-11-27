@@ -19,6 +19,7 @@ from hqptuner.api.routes import (
     meter,
     narrowing,
     pending,
+    stations,
     status,
     volume,
 )
@@ -99,6 +100,7 @@ def create_app(cfg: Config | None = None, clock: Clock | None = None) -> FastAPI
     app.state.matrix_modes = manager.presetops.matrix_modes
     app.include_router(status.router)
     app.include_router(config.router)
+    app.include_router(stations.router)
     app.include_router(apply.router)
     app.include_router(volume.router)
     app.include_router(pending.router)
