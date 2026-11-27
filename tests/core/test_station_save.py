@@ -169,3 +169,49 @@ async def test_a_daemon_that_refuses_the_load_leaves_the_saved_file_written(
     with pytest.raises(httpx.HTTPError):
         await stationsave.save_station(mgr, OTHER, source=OTHER, answers=ANSWERS)
     assert (stored(mgr, OTHER)["title"], http_daemon["_restore_attempts"]) == ("Kitchen", 1)
+
+
+HARDWARE = {"cuda": "convolution"}
+
+
+def engine_of(mgr: ConnectionManager, name: str) -> dict[str, str]:
+    return engineconf.read_engine_attrs(mgr.presetops.store.read(name))
+
+
+async def test_hardware_answers_saved_with_the_loaded_station_reach_every_station_and_restart_the_engine_once(
+    mgr: ConnectionManager, http_daemon: dict[str, Any]
+) -> None:
+    saved = await stationsave.save_station(mgr, OTHER, source=OTHER, answers=ANSWERS, hardware=HARDWARE)
+    held = [engine_of(mgr, name)["cuda"] for name in mgr.presetops.store.names()]
+    assert (saved.restarted, http_daemon["_restore_attempts"], held) == (True, 1, ["convolution", "convolution"])
+
+
+async def test_hardware_answers_saved_with_a_station_that_is_not_loaded_restart_the_engine_once(
+    mgr: ConnectionManager, http_daemon: dict[str, Any]
+) -> None:
+    saved = await stationsave.save_station(mgr, SAVED, source=SAVED, answers=ANSWERS, hardware=HARDWARE)
+    held = [engine_of(mgr, name)["cuda"] for name in mgr.presetops.store.names()]
+    assert (saved.restarted, http_daemon["_restore_attempts"], held) == (True, 1, ["convolution", "convolution"])
+
+
+async def test_hardware_answers_the_running_config_holds_restart_nothing_and_still_reach_stations_that_differ(
+    mgr: ConnectionManager, http_daemon: dict[str, Any]
+) -> None:
+    mgr.presetops.store.save(OTHER, cfg_xml(fake_http.state(title="Office", cuda="0", _profiles={})))
+    saved = await stationsave.save_station(mgr, SAVED, source=SAVED, answers=ANSWERS, hardware={"cuda": "1"})
+    assert (saved.restarted, http_daemon["_restore_attempts"], engine_of(mgr, OTHER)["cuda"]) == (False, 0, "1")
+
+
+async def test_a_new_station_saved_with_hardware_holds_the_answers(mgr: ConnectionManager) -> None:
+    await stationsave.save_station(mgr, NEW, source=None, answers=ANSWERS, hardware=HARDWARE)
+    assert engine_of(mgr, NEW)["cuda"] == "convolution"
+
+
+@pytest.mark.parametrize("hardware", [{"cuda": "7"}, {"nonsense": "1"}], ids=["outside-domain", "not-an-attribute"])
+async def test_an_override_the_engine_does_not_take_is_refused_before_anything_is_written(
+    mgr: ConnectionManager, hardware: dict[str, str]
+) -> None:
+    before = mgr.presetops.store.read(SAVED)
+    with pytest.raises(ValueError, match=r"cuda|nonsense"):
+        await stationsave.save_station(mgr, NEW, source=SAVED, answers=ANSWERS, hardware=hardware)
+    assert (mgr.presetops.store.read(SAVED), mgr.presetops.store.names()) == (before, [SAVED, OTHER])
