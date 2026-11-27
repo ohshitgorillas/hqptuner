@@ -12,7 +12,7 @@ Preset CRUD is not a 4321 Control API operation for HQPTuner: it goes through th
 
 ## Preset operations
 
-Five operations, all built on that one primitive:
+Six operations, all built on that one primitive:
 
 - **Load**: restore the preset's config as `hqplayerd.xml`, so it runs on `[default]`, and mirror it to `data/cfgs/<name>.xml`. Never `profile/load`.
 - **Save / Save-as-new**: snapshot the running config into the store, and nothing else: a save never restores. Its `data/cfgs/<name>.xml` mirror rides the next restore that happens anyway, the apply's own when the save follows one. Never `profile/save`. Auto-pilot's state is recorded under the preset's name in `state/autopilot.json` rather than in the XML, because hqplayerd's config carries no junk-filter field for it to sit beside; a load restores it, and auto-pilot settles the filter itself from the next tick.
@@ -20,6 +20,11 @@ Five operations, all built on that one primitive:
   - The daemon's mirror goes first, through `profile/delete` (the one native profile route that works cleanly), and only when the daemon's settings archive holds that mirror. A second archive read confirms it gone, and a daemon failure there refuses the delete and changes nothing local. It goes first because migration imports any daemon mirror the store lacks, so one left behind would bring the deleted station back on the next start.
   - Then its live snapshots, its listening mode (speakers or headphones, from `state/matrixmodes.json`), its auto-pilot record (from `state/autopilot.json`) and its store file, which holds its matrix profile membership, so that goes with the file. Each of those stores is keyed by preset name, so an entry left behind is read by nothing and would be inherited by the next preset saved under the same name. A matrix profile's description is keyed by profile name for the whole install, so a delete touches none.
   - Deleting the loaded station proceeds the same way: the active pointer clears, nothing is restored, and the engine keeps running what it runs, unattributed.
+- **Rename**: moves the station and every record kept under its name to the new name, so nothing stays under the old one and a station saved later under the old name starts empty.
+  - The daemon's mirror under the old name goes first, the way a delete removes it and for the same reason: migration would bring the old name back on the next start. A daemon failure there refuses the rename and changes nothing local. The new name's mirror rides the next restore that happens anyway, as a save's does.
+  - Then the store file, which holds its matrix profile membership, its live snapshots, its listening mode and its auto-pilot record move to the new name. A matrix profile's description is keyed by profile name, so a rename touches none.
+  - Renaming the loaded station keeps it loaded under the new name: the active pointer follows, and the rename itself sends no restore and no restart.
+  - Renaming onto a name the store already holds deletes that station first, with the delete above, so nothing of it survives under the new name.
 - **Ephemeral Apply**: edit the running config and restore it, touching neither store nor snapshot, so the change reverts on the next preset load. The user experiments freely without spending a preset.
 - **Migration**: on first connect, import the daemon's existing `data/cfgs/*.xml` into the store. Idempotent; store presets win on a name collision; the active pointer is seeded from the daemon's reported active config.
 
