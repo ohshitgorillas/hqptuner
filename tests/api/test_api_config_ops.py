@@ -2,16 +2,26 @@
 daemon (conftest `http_client`): backup/restore, engine attributes, preset CRUD,
 Apply & Save, speaker apply, filter uploads, device rescan, and the log tail.
 A route passes only if the fake daemon adopted (or served) the real wire
-traffic."""
+traffic. What an apply's preset switch does to the active preset and reports is
+the apply lane's, read off a manager on the same fake."""
 
+import contextlib
 import io
 import zipfile
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
+import fake_http
 import pytest
+from apps import closed_port
 from conftest import minimal_wave
 from fastapi.testclient import TestClient
-from narrow import FixtureError
+from fixtures_clients import app
+from narrow import FixtureError, present
+
+from hqptuner.core.manager import ConnectionManager
+from hqptuner.presets import presetlane
 
 # --- backup / restore ---------------------------------------------------------
 
@@ -86,16 +96,41 @@ def test_loading_a_missing_preset_is_not_found(http_client: TestClient) -> None:
 # --- Apply & Save ---------------------------------------------------------------
 
 
-def test_apply_and_save_reports_the_saved_preset(http_client: TestClient) -> None:
-    http_client.post("/api/config/stage", json={"http": {"title": "Renamed"}})
-    resp = http_client.post("/api/config/apply", json={"save": {"name": "Kept"}})
-    assert resp.json()["saved"]["name"] == "Kept"
+@dataclass(frozen=True)
+class AppliedAndSaved:
+    """What an Apply & Save of one staged edit left: the name the answer reports the preset saved under, and the title
+    the stored preset holds when it is read back."""
+
+    saved_name: str
+    stored_title: str
 
 
-def test_apply_and_save_persists_the_applied_edit_into_the_preset(http_client: TestClient) -> None:
-    http_client.post("/api/config/stage", json={"http": {"title": "Renamed"}})
-    http_client.post("/api/config/apply", json={"save": {"name": "Kept"}})
-    assert http_client.get("/api/preset/Kept").json()["config"]["title"] == "Renamed"
+def drive_apply_and_save(root: Path) -> AppliedAndSaved:
+    """The app on the fake 8088 daemon: one edit staged, applied and saved as a preset, the preset read back."""
+    with contextlib.ExitStack() as stack:
+        serving = fake_http.spawn(fake_http.state())
+        daemon = next(serving)
+        stack.callback(next, serving, None)
+        clients = app(daemon, root, closed_port(), None)
+        client = next(clients)
+        stack.callback(next, clients, None)
+        client.post("/api/config/stage", json={"http": {"title": "Renamed"}})
+        resp = client.post("/api/config/apply", json={"save": {"name": "Kept"}})
+        return AppliedAndSaved(resp.json()["saved"]["name"], client.get("/api/preset/Kept").json()["config"]["title"])
+
+
+@pytest.fixture(scope="module")
+def applied_and_saved(tmp_path_factory: pytest.TempPathFactory) -> AppliedAndSaved:
+    """One Apply & Save, driven once for the module."""
+    return drive_apply_and_save(tmp_path_factory.mktemp("applied-and-saved"))
+
+
+def test_apply_and_save_reports_the_saved_preset(applied_and_saved: AppliedAndSaved) -> None:
+    assert applied_and_saved.saved_name == "Kept"
+
+
+def test_apply_and_save_persists_the_applied_edit_into_the_preset(applied_and_saved: AppliedAndSaved) -> None:
+    assert applied_and_saved.stored_title == "Renamed"
 
 
 # --- applying "(no preset)": drop the bookmark, leave the daemon alone ---------
@@ -106,33 +141,25 @@ def test_apply_and_save_persists_the_applied_edit_into_the_preset(http_client: T
 # else: no restore, no restart, no backup fetch.
 
 
-def _active(client: TestClient) -> str:
-    active: str = client.get("/api/config").json()["fields"]["active_preset"]["value"]
-    return active
-
-
 @pytest.mark.parametrize("switch_to", ["Kept", ""], ids=["a-preset", "no-preset"])
-def test_applying_a_switch_sets_or_clears_the_active_preset(http_client: TestClient, switch_to: str) -> None:
-    http_client.post("/api/config/refresh")
-    _save(http_client, "Kept")
-    _save(http_client, "Other")
-    if _active(http_client) != "Other":
+async def test_applying_a_switch_sets_or_clears_the_active_preset(
+    http_manager: ConnectionManager, switch_to: str
+) -> None:
+    await presetlane.save(http_manager, "Kept")
+    await presetlane.save(http_manager, "Other")
+    if presetlane.listing(http_manager).active != "Other":
         raise FixtureError(reason="saving Other did not make it the active preset to switch away from")
-    http_client.post("/api/config/apply", json={"switch_to": switch_to})
-    assert _active(http_client) == switch_to
-
-
-def _switch_report(client: TestClient, switch_to: str) -> dict[str, Any]:
-    _save(client, "Kept")
-    switched: dict[str, Any] = client.post("/api/config/apply", json={"switch_to": switch_to}).json()["report"][
-        "switched"
-    ]
-    return switched
+    await http_manager.applyops.apply({}, {}, switch_to)
+    assert presetlane.listing(http_manager).active == switch_to
 
 
 @pytest.mark.parametrize("switch_to", ["Kept", ""], ids=["a-preset", "no-preset"])
-def test_applying_a_switch_reports_the_preset_it_switched_to(http_client: TestClient, switch_to: str) -> None:
-    assert _switch_report(http_client, switch_to)["name"] == switch_to
+async def test_applying_a_switch_reports_the_preset_it_switched_to(
+    http_manager: ConnectionManager, switch_to: str
+) -> None:
+    await presetlane.save(http_manager, "Kept")
+    report = await http_manager.applyops.apply({}, {}, switch_to)
+    assert present(report.switched).name == switch_to
 
 
 def test_applying_no_preset_sends_no_restore_to_the_daemon(
