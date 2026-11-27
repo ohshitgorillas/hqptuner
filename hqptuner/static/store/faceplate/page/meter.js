@@ -10,7 +10,7 @@
 
 import { spanShare } from "../../../model/gauges/meter/meter.js";
 import { freqTicks, levelTicks, spectrumAxes } from "../../../model/gauges/meter/meter-plot.js";
-import { metersShown } from "../../../model/gauges/meter/meters.js";
+import { headerHoldsMeters, metersShown } from "../../../model/gauges/meter/meters.js";
 import { meterGeometry } from "../../meter/feed.js";
 import { meterFloor, meters, pageRange } from "../../ui/prefs.js";
 import { meterState } from "../drawers/source.js";
@@ -57,6 +57,9 @@ const isSlim = () => plate.value.meter === "slim";
  * @returns {MetersShown}
  */
 export const sourceMeters = () => metersShown(isSlim(), meters.value);
+
+/** Whether the Source header carries the meter switches, as the plate's width lets its one row hold them; else Display does. */
+export const metersOnHeader = () => headerHoldsMeters(isSlim(), plate.value.w);
 
 /**
  * What the page's Source section shows now, apart from what moves.

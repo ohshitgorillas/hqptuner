@@ -1,7 +1,9 @@
 // The Source header's options and the Display popover. The header line carries, after the hairline, an inline view
-// switch for the page's Range and the spectrum's frequency span, and for the Meters pick, the Levels floor and the VU
-// reference where the Source meter shows them, each writing its preference at once. The Display popover, parked to the
-// left of its button on the header's end, holds the spectrum's style and colors, each a row of options writing its
+// switch for the page's Range and the spectrum's frequency span, each writing its preference at once, and the meter
+// switches, the Meters pick, the Levels floor and the VU reference where the Source meter shows them, while the header's
+// one row holds them (store/faceplate/page/meter.js `metersOnHeader`). Where it does not, the same three are rows of the
+// Display popover, between Colors and the spectrum delay, each with a line saying what it does. The popover, parked to
+// the left of its button on the header's end, holds the spectrum's style and colors, each a row of options writing its
 // preference at once, and the spectrum delay, a box taking the delay in seconds, written as the user leaves it.
 
 import { html, TypedInput } from "../../../lib/dom.js";
@@ -24,7 +26,7 @@ import {
   vuReference,
 } from "../../../store/ui/prefs.js";
 import { freqSpan, setFreqSpan } from "../../../store/faceplate/view.js";
-import { sourceMeters } from "../../../store/faceplate/page/meter.js";
+import { metersOnHeader, sourceMeters } from "../../../store/faceplate/page/meter.js";
 import { setSpectrumOffset, spectrumOffset } from "../../../store/meter/delay.js";
 import { Seg } from "../drawers/pipelines/parts.js";
 import { Popover, parkPanel, triggerProps } from "../Popover.js";
@@ -92,15 +94,16 @@ function parkBeside(panel) {
 }
 
 /**
- * One field: its label over its options, the one in force lit, and a line saying what it does; another writes it.
+ * One field: its label (and unit) over its options, the one in force lit, and a line saying what it does; another
+ * writes it.
  *
- * @param {{ label: string, man: string, opts: Opt[], value: string, set: (v: string) => void }} props
+ * @param {{ label: string, unit?: string, man: string, opts: Opt[], value: string, set: (v: string) => void }} props
  */
-function Field({ label, man, opts, value, set }) {
+function Field({ label, unit, man, opts, value, set }) {
   return html`
     <div class="dfield">
-      <span class="cl">${label}</span>
-      <${Seg} aria=${label} cls="view" value=${value} options=${opts} onChange=${set} />
+      <span class="cl">${label}${unit && html` <span class="u">${unit}</span>`}</span>
+      <${Seg} aria=${unit ? `${label}, ${unit}` : label} cls="view" value=${value} options=${opts} onChange=${set} />
       <p class="man">${man}</p>
     </div>
   `;
@@ -133,6 +136,19 @@ function Delay() {
 }
 
 /**
+ * The meter rows the popover holds where the header's row does not hold them: the Meters pick where the Source meter
+ * offers one, then the row of each meter it shows, the Levels floor before the VU reference.
+ */
+function MeterFields() {
+  const shown = sourceMeters();
+  return html`
+    ${shown.pick && html`<${Field} label="Meters" man="Show level bars or VU meters beside the spectrum." opts=${METERS} value=${meters.value} set=${setMeters} />`}
+    ${shown.levels && html`<${Field} label="Levels floor" man="Change how far down the meter range goes." unit="dBFS" opts=${FLOORS} value=${meterFloor.value} set=${setMeterFloor} />`}
+    ${shown.vu && html`<${Field} label="VU reference" man="Change the RMS level that reads 0 VU." unit="dBFS" opts=${VU_REFS} value=${vuReference.value} set=${setVuReference} />`}
+  `;
+}
+
+/**
  * One header switch: its engraved label, its unit where it has one, then the options, the one in force lit, another
  * writing it. Written as the spectrogram head's switches are (components/faceplate/drawers/source/Controls.js), on
  * one row and with no line saying what it does.
@@ -150,17 +166,18 @@ function Switch({ label, unit, opts, value, set, testid }) {
 }
 
 /**
- * The Source header's switches, in order: Range, Frequency span, then the meter switches `sourceMeters()` shows, the
- * Meters pick before the Levels floor and the VU reference.
+ * The Source header's switches, in order: Range, Frequency span, then, while the header's row holds them, the meter
+ * switches `sourceMeters()` shows, the Meters pick before the Levels floor and the VU reference.
  */
 export function SourceSwitches() {
   const shown = sourceMeters();
+  const meterSwitches = metersOnHeader();
   return html`
     <${Switch} label="Range" unit="dB" opts=${RANGES} value=${pageRange.value} set=${setPageRange} testid="source-range" />
     <${Switch} label="Frequency span" opts=${SPANS} value=${freqSpan.value} set=${setFreqSpan} testid="source-span" />
-    ${shown.pick && html`<${Switch} label="Meters" opts=${METERS} value=${meters.value} set=${setMeters} testid="source-meters" />`}
-    ${shown.levels && html`<${Switch} label="Levels floor" unit="dBFS" opts=${FLOORS} value=${meterFloor.value} set=${setMeterFloor} testid="source-floor" />`}
-    ${shown.vu && html`<${Switch} label="VU reference" unit="dBFS" opts=${VU_REFS} value=${vuReference.value} set=${setVuReference} testid="source-vu" />`}
+    ${meterSwitches && shown.pick && html`<${Switch} label="Meters" opts=${METERS} value=${meters.value} set=${setMeters} testid="source-meters" />`}
+    ${meterSwitches && shown.levels && html`<${Switch} label="Levels floor" unit="dBFS" opts=${FLOORS} value=${meterFloor.value} set=${setMeterFloor} testid="source-floor" />`}
+    ${meterSwitches && shown.vu && html`<${Switch} label="VU reference" unit="dBFS" opts=${VU_REFS} value=${vuReference.value} set=${setVuReference} testid="source-vu" />`}
   `;
 }
 
@@ -170,6 +187,7 @@ export function DisplayOptions() {
     <${Popover} id=${DISPLAY} cls="dpop" role="dialog" label=${LABEL} park=${parkBeside}>
       <${Field} label="Spectrum style" man="Change the spectrum's visual style." opts=${SPECTRA} value=${spectrumStyle.value} set=${setSpectrumStyle} />
       <${Field} label="Colors" man="Change the spectrum's colors." opts=${SUITES} value=${spectrumColors.value} set=${setSpectrumColors} />
+      ${!metersOnHeader() && html`<${MeterFields} />`}
       <${Delay} />
     <//>
   `;

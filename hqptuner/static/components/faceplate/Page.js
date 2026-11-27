@@ -2,9 +2,9 @@
 // path, the running matrix engine and the browser's Top of page preference. A section is an engraved header (title,
 // the section's alert lines, hairline, then anything it carries on its header line) over a body, two columns unless
 // the section's instrument fills it whole, and a folded section is its header line alone. Source holds the page meter
-// with its Range, Frequency span and meter switches, then Display, on its header, Matrix profile the profile select,
-// its description and its response plot, and Resampling and Shaping the running chain's pickers with Filter presets
-// on Resampling's header.
+// with its Range and Frequency span, and its meter switches while the header's one row holds them, then Display, on its
+// header, Matrix profile the profile select, its description and its response plot, and Resampling and Shaping the
+// running chain's pickers with Filter presets on Resampling's header.
 
 import { useRef } from "preact/hooks";
 import { classNames, html } from "../../lib/dom.js";
