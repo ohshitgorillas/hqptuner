@@ -7,26 +7,21 @@ credentials, a live-snapshot store that is a real file under tmp_path).
 
 An auto-pilot store stamped by a newer HQPTuner is refused by code: the
 auto-pilot route answers ``store_too_new``, and a state import carrying such a
-store answers ``state_too_new``. The route cases run the app on both fakes,
-control on the threaded 4321 daemon and config on the 8088 one, with every
-store under ``tmp_path``.
+store answers ``state_too_new``. Both run the app with its lifespan never
+started, over stores under ``tmp_path``: neither route reads the engine, so
+there is no daemon to dial and no poll loop to run.
 """
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 import pytest
-from apps import connection_stands, two_lane_config, wait_for_api
 from fastapi.testclient import TestClient
 from httpx import Response
 from narrow import FixtureError
-from state_import import install_app_config, seed_install, upload, zip_of
-from virtual_clock import VirtualClock
-
-from hqptuner.api.factory import create_app
+from state_import import bare_client, store_config, upload, write, zip_of
 
 #: A live-snapshot store stamped by a newer HQPTuner than this build understands.
 FUTURE_STORE = {"schema": 99, "presets": {}}
@@ -187,20 +182,12 @@ STORES = [
 ]
 
 
-def _client(http_daemon: dict[str, Any], control_port: int, tmp_path: Path, store: dict[str, object]) -> TestClient:
-    (tmp_path / "autopilot.json").write_text(json.dumps(store))
-    cfg = replace(two_lane_config(http_daemon, control_port, tmp_path), debug_log=tmp_path / "audit.jsonl")
-    return TestClient(create_app(cfg, VirtualClock()))
-
-
 @pytest.fixture
-def stamped_client(
-    request: pytest.FixtureRequest, http_daemon: dict[str, Any], threaded_daemon_port: int, tmp_path: Path
-) -> Iterator[TestClient]:
+def stamped_client(request: pytest.FixtureRequest, tmp_path: Path) -> TestClient:
     """The app over an auto-pilot store holding ``request.param``."""
-    with _client(http_daemon, threaded_daemon_port, tmp_path, request.param) as client:
-        wait_for_api(client, connection_stands)
-        yield client
+    cfg = replace(store_config(tmp_path, tmp_path / "audit.jsonl"), advisor_enabled=True)
+    write(cfg.autopilot_file, json.dumps(request.param).encode())
+    return bare_client(cfg)
 
 
 @pytest.mark.parametrize(("stamped_client", "code"), STORES, indirect=["stamped_client"])
@@ -210,11 +197,6 @@ def test_the_auto_pilot_switch_refuses_a_store_stamped_newer_than_this_build(
     assert _code(stamped_client.post("/api/autopilot", json={"enabled": True})) == code
 
 
-def test_a_state_import_carrying_an_auto_pilot_store_stamped_newer_is_refused_as_too_new(
-    http_daemon: dict[str, Any], closed_port: int, tmp_path: Path
-) -> None:
-    install = seed_install(tmp_path / "install")
-    cfg = install_app_config(http_daemon, install, closed_port, tmp_path / "audit.jsonl")
+def test_a_state_import_carrying_an_auto_pilot_store_stamped_newer_is_refused_as_too_new(client: TestClient) -> None:
     archive = zip_of({"autopilot.json": json.dumps({"schema": TOO_NEW, "enabled": False}).encode()})
-    with TestClient(create_app(cfg, VirtualClock())) as client:
-        assert _code(upload(client, archive)) == "state_too_new"
+    assert _code(upload(client, archive)) == "state_too_new"
