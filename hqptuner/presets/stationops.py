@@ -1,4 +1,4 @@
-"""Deleting a station: every record kept under its name goes in one operation.
+"""Deleting or renaming a station: every record kept under its name goes, or moves, in one operation.
 
 A station is a saved config preset. Its records are the daemon's ``data/cfgs/<name>.xml`` mirror, the store file, the
 live snapshots, the listening mode and the auto-pilot record. The matrix profile membership lives in the store file
@@ -14,6 +14,10 @@ to delete cleanly, the restarts belonging to ``profile/load`` and ``/restore``, 
 
 Deleting the loaded station proceeds like any other: the store clears the active pointer, nothing is restored and the
 engine keeps running what it runs, unattributed (``presetlane.unload``).
+
+A rename moves the same records to the new name. The old mirror goes first, for the delete's reason, and the new name's
+mirror rides the next restore that happens anyway, as a save's does. Renaming the loaded station keeps it loaded under
+the new name, and the rename itself sends no restore and no restart.
 """
 
 from __future__ import annotations
@@ -65,3 +69,29 @@ async def delete_station(mgr: PresetManager, name: str) -> str:
     ops.autopilot.remove_preset(name)
     ops.store.delete(name)
     return name
+
+
+async def rename_station(mgr: PresetManager, name: str, new_name: str) -> str:
+    """Move the station ``name`` and every record kept under its name to ``new_name``, returning its new key.
+
+    Raises ``PresetNotFoundError`` for a station the store does not hold and the store's own refusal for a name it will
+    not take, both before anything is touched. A daemon failure on the old mirror raises before any local record
+    moves. A station already held under ``new_name`` is deleted first, so nothing of it survives under the new name.
+    The same name changes nothing. The store file moves first, so a refusal there leaves the other records where they
+    were.
+    """
+    name = canonical_name(name)
+    ops = mgr.presetops
+    if not ops.store.exists(name):
+        raise PresetNotFoundError(name=name)
+    new_name = ops.store.save_name(new_name)
+    if new_name == name:
+        return name
+    await _remove_mirror(mgr, name)
+    if ops.store.exists(new_name):
+        await delete_station(mgr, new_name)
+    ops.store.rename(name, new_name)
+    ops.live_presets.move_station(name, new_name)
+    ops.matrix_modes.move(name, new_name)
+    ops.autopilot.move_preset(name, new_name)
+    return new_name
