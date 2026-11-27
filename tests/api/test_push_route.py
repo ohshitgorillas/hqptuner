@@ -83,9 +83,10 @@ def control_state() -> dict[str, str]:
 
 @pytest.fixture
 def push_api(tmp_path: Path, control_state: dict[str, str]) -> Iterator[TestClient]:
-    """A connected app polling the fake every `POLL` seconds of its clock."""
+    """A connected app polling the fake every `POLL` seconds of its clock, beating at the same step, so one advance of
+    `POLL` is one pass."""
     daemon = spawn_threaded_daemon(state=control_state)
-    app = live_app(next(daemon), tmp_path, poll_interval=POLL)
+    app = live_app(next(daemon), tmp_path, poll_interval=POLL, status_interval=POLL)
     yield next(app)
     next(app, None)
     next(daemon, None)

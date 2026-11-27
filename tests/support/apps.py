@@ -253,17 +253,21 @@ def live_app(
     tmp_path: Path,
     request_timeout: float | None = None,
     poll_interval: float | None = None,
+    status_interval: float | None = None,
 ) -> Iterator[TestClient]:
     """Control lane only — no credentials, so the app talks 4321 alone.
 
     ``poll_interval`` reshapes the manager's background poll the same way
-    ``request_timeout`` reshapes the per-command deadline. Passing nothing keeps
+    ``request_timeout`` reshapes the per-command deadline; ``status_interval`` reshapes the beat the loop runs at while
+    connected, so a case that advances the clock by one step can have that step be one pass. Passing nothing keeps
     the production pacing."""
     cfg = control_config(control_port, tmp_path)
     if request_timeout is not None:
         cfg = replace(cfg, request_timeout=request_timeout)
     if poll_interval is not None:
         cfg = replace(cfg, poll_interval=poll_interval)
+    if status_interval is not None:
+        cfg = replace(cfg, status_interval=status_interval)
     with TestClient(app_under_test(cfg)) as client:
         wait_for_api(client, connection_stands)
         yield client
