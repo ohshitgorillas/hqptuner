@@ -7,6 +7,11 @@ there. Background idling alone (``pace``) never moves it, so a running poll loop
 sits still instead of spinning. A task busy on a socket is not waiting on the clock, so time never moves under a
 reply that is still in flight.
 
+Work the clock cannot see is told to it: a task that holds the clock (``hold``) is working until it releases, so time
+stands still while it is neither finished nor waiting on the clock, and ``idle`` does not answer. A request the test
+makes on a thread of its own is such work. A held task that waits on the clock counts as waiting, so a request that
+waits out a deadline still sees it pass.
+
 A reply wait (``wait_for``) is handed its operation's own result while HQPlayer answers, and no deadline runs. Once the
 test says HQPlayer has fallen silent, every reply wait not yet answered, one already under way included, abandons its
 operation and waits on the clock for the deadline it began with, as on a daemon that answers nothing more.
@@ -20,7 +25,7 @@ import math
 from collections.abc import Awaitable, Coroutine
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Self
 
 from hqptuner.clock import Clock
 
@@ -53,10 +58,32 @@ class _Reply:
     silenced: bool = False
 
 
+class Hold:
+    """A task's claim that it is working: time stands still under it until it is released, however it ends."""
+
+    def __init__(self, timeline: "_Timeline", task: asyncio.Task[Any]) -> None:
+        self._timeline = timeline
+        self._task = task
+        self._released = False
+
+    def release(self) -> None:
+        """Let time move again for this hold; a second call does nothing."""
+        if not self._released:
+            self._released = True
+            self._timeline.unhold(self._task)
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.release()
+
+
 @dataclass
 class _Timeline:
     now: float = 0.0
     known: set[asyncio.Task[Any]] = field(default_factory=set)
+    held: dict[asyncio.Task[Any], int] = field(default_factory=dict)
     waits: dict[asyncio.Task[Any], _Wait] = field(default_factory=dict)
     idlers: list[tuple[asyncio.Future[None], asyncio.Task[Any] | None]] = field(default_factory=list)
     silent: bool = False
@@ -141,6 +168,23 @@ class _Timeline:
             self.known.add(task)
             task.add_done_callback(self.forget)
 
+    def hold(self) -> Hold:
+        task = asyncio.current_task()
+        if task is None:
+            raise NotInTaskError
+        if task not in self.held:
+            # a task that ends under its hold, released or not, is checked for what it was holding up
+            task.add_done_callback(self.forget)
+        self.held[task] = self.held.get(task, 0) + 1
+        return Hold(self, task)
+
+    def unhold(self, task: asyncio.Task[Any]) -> None:
+        if self.held[task] > 1:
+            self.held[task] -= 1
+        else:
+            del self.held[task]
+        asyncio.get_running_loop().call_soon(self.check)
+
     def forget(self, task: asyncio.Task[Any]) -> None:
         self.known.discard(task)
         asyncio.get_running_loop().call_soon(self.check)
@@ -180,7 +224,7 @@ class _Timeline:
         if any(task.done() for task in self.known):
             return
         pending = {task: wait for task, wait in self.waits.items() if wait.pending}
-        live = {task for task in self.known if not task.done()}
+        live = {task for task in self.known | self.held.keys() if not task.done()}
         for future, caller in self.idlers:
             if not future.done() and live - {caller} <= pending.keys():
                 future.set_result(None)
@@ -222,6 +266,15 @@ class VirtualClock(Clock):
         on: a wait under way there is cut off on that loop.
         """
         self._timeline.fall_silent()
+
+    def hold(self) -> Hold:
+        """Say the calling task is working from now until the hold is released, and answer the hold.
+
+        Time stands still while the task is neither finished nor waiting on this clock, and ``idle`` does not answer.
+        A task that waits on the clock while it holds counts as waiting, as any task the clock knows does. Use it as a
+        ``with`` block, or call ``release`` on the answer. Call it inside the task that works, on the clock's loop.
+        """
+        return self._timeline.hold()
 
     def reply_waits_began(self) -> tuple[float, ...]:
         """The clock reading at which each reply wait began, in the order they began."""
