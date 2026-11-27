@@ -11,6 +11,19 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
 
+from hqptuner.api.routes.pending import apply_succeeded
+from hqptuner.core.applyops import ApplyReport
+from hqptuner.lanes.http.restore import (
+    Diff,
+    RestoreConverged,
+    RestoreDeclined,
+    RestoreResult,
+    RestoreUnavailable,
+    RestoreUnconverged,
+    UnfixableDevice,
+)
+from hqptuner.presets.presetops import PresetAftermath
+
 
 def test_stage_rejects_unknown_live_setting(api_client: TestClient) -> None:
     resp = api_client.post("/api/config/stage", json={"live": {"bogus": {"value": "1"}}})
@@ -43,12 +56,35 @@ def test_failed_apply_preserves_the_staged_edits(api_client: TestClient) -> None
     assert api_client.get("/api/config/pending").json()["live"]["shaper"]["value"] == "5"
 
 
-def test_soft_failed_http_apply_preserves_staging(http_client: TestClient) -> None:
+def test_an_apply_whose_live_readback_fails_preserves_staging(chain_api: Callable[..., TestClient]) -> None:
+    # the setter is answered OK and the State readback after it is refused: the live write reports failed
+    # without an exception, so the route is the one deciding the staged edit survives
+    client = chain_api(_error="State", _error_text="State unavailable")
+    client.post("/api/config/stage", json={"live": {"shaper": {"value": "5"}}})
+    client.post("/api/config/apply")
+    assert client.get("/api/config/pending").json()["live"]["shaper"]["value"] == "5"
+
+
+#: What the daemon rejecting the value `REJECT` reads back as, and a preset's endpoint that is gone.
+REJECTED: Diff = {"title": {"want": "REJECT", "got": "Opal"}}
+GONE = UnfixableDevice(want="GHOST/hw:CARD=Gone,DEV=0", available=["S30/hw:CARD=Other,DEV=0"])
+
+#: The persistent lane's answer to an apply, and whether the staged edits took: the daemon answering 200 but never
+#: running a value, or a device that is gone, or a lane never usable, keeps the edits so the user can retry.
+PERSISTENT_ANSWERS = [
+    pytest.param(RestoreConverged(attempts=1, active=None), True, id="converged"),
+    pytest.param(RestoreUnconverged(REJECTED), False, id="unconverged"),
+    pytest.param(RestoreUnavailable(REJECTED, {"net_device": GONE}), False, id="unavailable"),
+    pytest.param(RestoreDeclined(error="no credentials", code="credentials_missing"), False, id="declined"),
+]
+
+
+@pytest.mark.parametrize(("persistent", "expected"), PERSISTENT_ANSWERS)
+def test_a_soft_failed_persistent_apply_does_not_count_as_taken(persistent: RestoreResult, *, expected: bool) -> None:
     # daemon answers 200 but rejects the value (no exception) → apply reports
     # not-applied; staging must survive so the user can retry, not vanish
-    http_client.post("/api/config/stage", json={"http": {"title": "REJECT"}})
-    http_client.post("/api/config/apply")
-    assert http_client.get("/api/config/pending").json()["http"]["title"] == "REJECT"
+    report = ApplyReport(live=[], persistent=persistent, aftermath=PresetAftermath({}), switched=None)
+    assert apply_succeeded(report) is expected
 
 
 @pytest.mark.parametrize(
