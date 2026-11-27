@@ -100,12 +100,12 @@ def _pmgr(daemon: dict[str, Any], tmp_path: Path) -> tuple[ConnectionManager, Ht
 
 
 async def test_load_preset_restores_its_saved_config(http_daemon: dict[str, Any], tmp_path: Path) -> None:
-    # save captures the running config, a later edit drifts it, and loading the
-    # preset restores it — proving load drives the daemon back to the saved state
+    # save captures the running config, the daemon's own title drifts from it, and
+    # loading the preset restores it — proving load drives the daemon back to the saved state
     manager, http = _pmgr(http_daemon, tmp_path)
     try:
         await presetlane.save(manager, "Base")
-        await manager.applyops.apply({}, {"title": "Drift"})
+        http_daemon["title"] = "Drift"
         await presetlane.load(manager, "Base")
         title = {f["name"]: f["value"] for f in (await http.get_config())["fields"]}["title"]
     finally:
