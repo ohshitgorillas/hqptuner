@@ -3091,6 +3091,56 @@
         "title": "StationDeleted",
         "type": "object"
       },
+      "StationSaveBody": {
+        "description": "Carry the Station builder's save for ``PUT /api/preset/{name}``.\n\n``source`` names the saved station the builder started from, empty for a New one. ``answers`` are config fields\nwritten over the base, and ``hardware`` the ``<engine>`` overrides, absent when the Hardware step was not answered.",
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Answers",
+            "type": "object"
+          },
+          "hardware": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hardware"
+          },
+          "source": {
+            "default": "",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "title": "StationSaveBody",
+        "type": "object"
+      },
+      "StationSaved": {
+        "description": "A station save that reached the store: the name it is kept under and whether the engine restarted.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "restarted": {
+            "title": "Restarted",
+            "type": "boolean"
+          }
+        },
+        "required": ["name", "restarted"],
+        "title": "StationSaved",
+        "type": "object"
+      },
       "StatusReport": {
         "description": "``GET /api/status`` data: the Status frame, its track metadata, the advisor's note, and auto-pilot.",
         "properties": {
@@ -4607,6 +4657,54 @@
           }
         },
         "summary": "Preset"
+      },
+      "put": {
+        "description": "Save a station under ``name``, answering the name it is kept under and whether the engine restarted.\n\n422 for a name the store refuses, an answer that is not a config field or an override outside its domain; 404 for\na source it does not hold. A daemon failure answers as a preset load does.",
+        "operationId": "save_station_api_preset__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StationSaveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Station"
       }
     },
     "/api/push": {

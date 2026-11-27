@@ -68,3 +68,15 @@ class EngineBody(BaseModel):
 
     overrides: dict[str, str] = {}
     all_presets: bool = False
+
+
+class StationSaveBody(BaseModel):
+    """Carry the Station builder's save for ``PUT /api/preset/{name}``.
+
+    ``source`` names the saved station the builder started from, empty for a New one. ``answers`` are config fields
+    written over the base, and ``hardware`` the ``<engine>`` overrides, absent when the Hardware step was not answered.
+    """
+
+    source: str = ""
+    answers: dict[str, str] = {}
+    hardware: dict[str, str] | None = None
