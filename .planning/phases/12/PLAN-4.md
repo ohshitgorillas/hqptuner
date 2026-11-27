@@ -15,7 +15,7 @@ files:
   - hqptuner/core/usbcheck.py
   - tests/core/test_usb_listings.py
   - hqptuner/api/routes/stations.py
-  - tests/api/test_station_check_routes.py
+  - tests/api/errors/test_station_check_routes.py
   - docs/spec/openapi.json
   - docs/spec/api.md
 ---
@@ -87,8 +87,8 @@ A user can build a station from scratch in the Station builder, change one, and 
 
 ### Task 6: The three checks are served
 
-- **Files:** hqptuner/api/routes/stations.py, tests/api/test_station_check_routes.py, docs/spec/openapi.json, docs/spec/api.md
+- **Files:** hqptuner/api/routes/stations.py, tests/api/errors/test_station_check_routes.py, docs/spec/openapi.json, docs/spec/api.md
 - **Reads:** hqptuner/api/routes/stations.py, hqptuner/api/routes/config.py#config_refresh, hqptuner/api/deps.py, tests/support/fake_control.py, scripts/fuzz/fuzzgen.py#classify, scripts/gates/check_openapi.py
 - **Decisions:** D-01, D-12, D-11
 - **Action:** Tests first, run red. Behavior: Refresh devices (bring-up), the IPv6 check and the USB listings check each have a `POST` route in the Plan 1 router, taking what Tasks 3-5 take and answering their typed results with the bracket's readback beside them; a daemon failure answers the refusal the config routes use for a failed daemon call; nothing answers 409 and nothing waits for idle, whether the fake control daemon's State reports playing or stopped (D-01, AC4). `POST`, never `GET`: `fuzzgen.classify` treats every `GET` as a harmless read, and these restart the daemon. Accept the OpenAPI snapshot with `--write`; in `docs/spec/api.md`, add a Station builder checks paragraph naming the three routes, that each runs when called whatever is playing, what each costs (a rescan, or two restarts) and that each restores and reads back.
-- **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/api/test_station_check_routes.py` prints `exit=0`, and the file fails at the base; `scripts/gate.sh .venv/bin/python scripts/gates/check_openapi.py` prints `exit=0`; `scripts/gate.sh make check` prints `exit=0`. Testing scope: each route answering its result with State playing and with State stopped (parametrized), and a daemon failure's code; what each check concludes is Tasks 3-5's; stop there.
+- **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/api/errors/test_station_check_routes.py` prints `exit=0`, and the file fails at the base; `scripts/gate.sh .venv/bin/python scripts/gates/check_openapi.py` prints `exit=0`; `scripts/gate.sh make check` prints `exit=0`. Testing scope: each route answering its result with State playing and with State stopped (parametrized), and a daemon failure's code; what each check concludes is Tasks 3-5's; stop there.

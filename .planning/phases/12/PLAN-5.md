@@ -9,7 +9,7 @@ files:
   - tests/core/test_connection_check.py
   - tests/core/test_dsd48_check.py
   - hqptuner/api/routes/stations.py
-  - tests/api/test_station_check_routes.py
+  - tests/api/errors/test_station_check_routes.py
   - docs/spec/openapi.json
   - docs/spec/api.md
 ---
@@ -56,8 +56,8 @@ A user can build a station from scratch in the Station builder, change one, and 
 
 ### Task 3: The two limit checks are served
 
-- **Files:** hqptuner/api/routes/stations.py, tests/api/test_station_check_routes.py, docs/spec/openapi.json, docs/spec/api.md
-- **Reads:** hqptuner/api/routes/stations.py, tests/api/test_station_check_routes.py, docs/spec/api.md
+- **Files:** hqptuner/api/routes/stations.py, tests/api/errors/test_station_check_routes.py, docs/spec/openapi.json, docs/spec/api.md
+- **Reads:** hqptuner/api/routes/stations.py, tests/api/errors/test_station_check_routes.py, docs/spec/api.md
 - **Decisions:** D-01, D-12, D-14
 - **Action:** Tests first, run red. Behavior: the Connection and 48k-family DSD checks each have a `POST` route beside Plan 4's three, in the same shape: the typed answer with the bracket's readback, the config routes' refusal for a failed daemon call, no 409 and no wait whether State reports playing or stopped. Accept the OpenAPI snapshot with `--write`; extend Plan 4's checks paragraph in `docs/spec/api.md` with the two routes, their cost (two restarts each) and that they read the device's own announcement.
-- **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/api/test_station_check_routes.py` prints `exit=0`, and the new tests fail against Task 2's tree; `scripts/gate.sh .venv/bin/python scripts/gates/check_openapi.py` prints `exit=0`; `scripts/gate.sh make check` prints `exit=0`. Testing scope: each route's answer with State playing and stopped, and a daemon failure's code; stop there.
+- **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/api/errors/test_station_check_routes.py` prints `exit=0`, and the new tests fail against Task 2's tree; `scripts/gate.sh .venv/bin/python scripts/gates/check_openapi.py` prints `exit=0`; `scripts/gate.sh make check` prints `exit=0`. Testing scope: each route's answer with State playing and stopped, and a daemon failure's code; stop there.

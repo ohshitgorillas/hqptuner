@@ -11,7 +11,7 @@ files:
   - tests/core/test_station_hardware.py
   - hqptuner/api/models.py
   - hqptuner/api/routes/stations.py
-  - tests/api/test_station_routes.py
+  - tests/api/errors/test_station_routes.py
   - docs/spec/openapi.json
   - hqptuner/static/lib/api.js
   - hqptuner/static/store/faceplate/builders/station.js
@@ -76,11 +76,11 @@ A user can build a station from scratch in the Station builder, change one, and 
 
 ### Task 4: The served station save
 
-- **Files:** hqptuner/api/models.py, hqptuner/api/routes/stations.py, tests/api/test_station_routes.py, docs/spec/openapi.json
+- **Files:** hqptuner/api/models.py, hqptuner/api/routes/stations.py, tests/api/errors/test_station_routes.py, docs/spec/openapi.json
 - **Reads:** hqptuner/api/routes/stations.py, hqptuner/api/models.py#EngineBody, hqptuner/api/deps.py#preset_refusals, hqptuner/api/deps.py#Reported, hqptuner/api/routes/apply.py#apply, scripts/gates/check_openapi.py, scripts/fuzz/fuzzgen.py#classify
 - **Decisions:** D-07, D-08
 - **Action:** Tests first, run red. Behavior: a `PUT` on `/api/preset/{name}`, in the router Plan 1 added, saves a station under `{name}` through Tasks 1-3, its body naming the station the builder started from (empty for New), the answers as config fields and the Hardware overrides (absent when the step was not answered). It answers the saved name and whether it restarted the engine; a name the store refuses answers `name_invalid`; an answer that is not a config field or an override outside its domain answers `invalid_input`; a daemon failure answers as `preset_refusals` maps it. No idle gate (`api/deps.py` docstring). Accept the OpenAPI snapshot with `--write`. `fuzzgen.classify` already treats this non-GET route as `never`.
-- **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/api/test_station_routes.py` prints `exit=0`, and the new tests fail against Task 3's tree (the method is not served); `scripts/gate.sh .venv/bin/python scripts/gates/check_openapi.py` prints `exit=0`. Testing scope: the answer's two facts and the three refusal codes at REST; what a save writes is Tasks 1-3's; stop there.
+- **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/api/errors/test_station_routes.py` prints `exit=0`, and the new tests fail against Task 3's tree (the method is not served); `scripts/gate.sh .venv/bin/python scripts/gates/check_openapi.py` prints `exit=0`. Testing scope: the answer's two facts and the three refusal codes at REST; what a save writes is Tasks 1-3's; stop there.
 
 ### Task 5: The builder's store saves, discards and says what Save costs
 

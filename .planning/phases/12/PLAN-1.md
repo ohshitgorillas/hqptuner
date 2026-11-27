@@ -14,7 +14,7 @@ files:
   - tests/presets/test_station_delete.py
   - hqptuner/api/routes/stations.py
   - hqptuner/api/factory.py
-  - tests/api/test_station_routes.py
+  - tests/api/errors/test_station_routes.py
   - tests/api/errors/test_unserved_routes_gone.py
   - docs/spec/openapi.json
   - hqptuner/static/lib/api.js
@@ -91,12 +91,12 @@ A user can build a station from scratch in the Station builder, change one, and 
 
 ### Task 5: `DELETE /api/preset/{name}` is served
 
-- **Files:** hqptuner/api/routes/stations.py, hqptuner/api/factory.py, tests/api/test_station_routes.py, tests/api/errors/test_unserved_routes_gone.py, docs/spec/openapi.json
+- **Files:** hqptuner/api/routes/stations.py, hqptuner/api/factory.py, tests/api/errors/test_station_routes.py, tests/api/errors/test_unserved_routes_gone.py, docs/spec/openapi.json
 - **Reads:** hqptuner/api/routes/config.py#preset, hqptuner/api/routes/livepreset.py#delete_live_preset, hqptuner/api/deps.py#preset_refusals, hqptuner/api/deps.py#descriptions_of, hqptuner/api/factory.py, tests/api/errors/test_unserved_routes_gone.py, scripts/gates/check_openapi.py, scripts/fuzz/fuzzgen.py#classify
 - **Decisions:** D-09, D-03
 - **Pins:** tests/api/errors/test_unserved_routes_gone.py, tests/api/test_api_routes.py
 - **Action:** Tests first, run red. Behavior: `DELETE /api/preset/{name}` runs Task 4's delete and answers 200 naming the deleted station; an unknown name answers `not_found`; an invalid name answers `name_invalid`; a daemon failure answers with the refusal the config routes use for a failed daemon call; the loaded station is deleted like any other (Context). Change `tests/api/errors/test_unserved_routes_gone.py` as the planned change of behavior D-09 names: drop the `DELETE-preset` case from `METHODS_GONE` and fix its module docstring, keeping the `GET-autopilot` case and the `GET /api/preset/{name}` route untouched. Mount the handler in a new router `hqptuner/api/routes/stations.py`, included in `factory.py`; the `{name:path}` convertor as `config.py` `preset` uses it. Accept the OpenAPI snapshot with `scripts/gates/check_openapi.py --write`. `fuzzgen.classify` already treats an unlisted non-GET route as `never`, so the fuzzer needs no edit.
-- **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/api/test_station_routes.py tests/api/errors/test_unserved_routes_gone.py` prints `exit=0`; the new route tests fail at the base commit (the route answers `method_not_allowed`); `scripts/gate.sh .venv/bin/python scripts/gates/check_openapi.py` prints `exit=0`. Testing scope: the route's three answers (deleted, not found, daemon failure) at REST; what the delete removes is Task 4's; stop there.
+- **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/api/errors/test_station_routes.py tests/api/errors/test_unserved_routes_gone.py` prints `exit=0`; the new route tests fail at the base commit (the route answers `method_not_allowed`); `scripts/gate.sh .venv/bin/python scripts/gates/check_openapi.py` prints `exit=0`. Testing scope: the route's three answers (deleted, not found, daemon failure) at REST; what the delete removes is Task 4's; stop there.
 
 ### Task 6: The builder's store opens on the loaded station and deletes another
 
