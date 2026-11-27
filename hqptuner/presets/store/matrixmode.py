@@ -190,3 +190,16 @@ class MatrixModeStore:
             return
         del presets[key]
         self._save(presets)
+
+    def move(self, name: str, new_name: str) -> None:
+        """Give preset ``name``'s mode to ``new_name``, leaving no entry under ``name`` and every other preset's mode.
+
+        A name with no entry moves nothing.
+        """
+        key = names.validate_name(name, InvalidPresetNameError, "preset")
+        new_key = names.validate_name(new_name, InvalidPresetNameError, "preset")
+        presets = self._read_file().get("presets", {})
+        if key not in presets:
+            return
+        presets[new_key] = presets.pop(key)
+        self._save(presets)
