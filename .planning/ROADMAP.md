@@ -25,7 +25,8 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 - [ ] **Phase 17: Discard says what it drops** - the user can tell which staged changes Discard drops
 - [ ] **Phase 18: Spectrum by channel** - the spectrum switches between sum, left and right
 - [ ] **Phase 19: Spectrogram scrolls smoothly at every scale** - The spectrogram scrolls as smoothly at the 1, 2 and 5 min scales as it does at 30 s.
-- [ ] **Phase 20: v2 cutover** - the v2 faceplate is the only entry, the v1 shell is deleted, the docs describe v2, and 2.0.0 is released
+- [ ] **Phase 20: Damage Control on the aclean filters** - Damage Control stops being its own preset on xtr-short and becomes subsets of Perfect Ten and Lifelike on aclean-gauss and aclean-ext2, the way Concert Hall is.
+- [ ] **Phase 21: v2 cutover** - the v2 faceplate is the only entry, the v1 shell is deleted, the docs describe v2, and 2.0.0 is released
 
 ## Phase Details
 
@@ -303,11 +304,26 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 3. The 30 s scale scrolls as it does today.
 4. The cause is found and named before the fix is planned.
 
-### Phase 20: v2 cutover
+### Phase 20: Damage Control on the aclean filters
+
+**Goal:** Damage Control stops being its own preset that loads `xtr-short` and uses the `aclean-gauss` and `aclean-ext2` filters, as subsets of Perfect Ten and Lifelike, the way Concert Hall is.
+
+**Depends on:** Phase 6
+
+**Copy (owner-approved, verbatim):** "Aggressive clean-up that adapts to the source; optimized for poorly-produced content."
+
+**Success Criteria:**
+
+1. Damage Control is offered as a subset of Perfect Ten and as a subset of Lifelike, the way Concert Hall is offered, and no longer as a preset of its own.
+2. Damage Control loads `aclean-gauss` and `aclean-ext2` and no longer loads `xtr-short`.
+3. Damage Control's text reads exactly as the owner's copy above.
+4. Which of the two filters goes with which of Perfect Ten and Lifelike is the owner's call, fixed before planning.
+
+### Phase 21: v2 cutover
 
 **Goal:** The v2 faceplate is the only entry, nothing of the v1 shell remains, the docs describe v2, and 2.0.0 is released.
 
-**Depends on:** Phases 10 to 19
+**Depends on:** Phases 10 to 20
 
 **Requirements:** CUT-01
 

@@ -374,6 +374,13 @@
     },
     {
       "n": 20,
+      "name": "Damage Control on the aclean filters",
+      "description": "Damage Control stops being its own preset on xtr-short and becomes subsets of Perfect Ten and Lifelike on aclean-gauss and aclean-ext2, the way Concert Hall is.",
+      "status": "unplanned",
+      "plans": []
+    },
+    {
+      "n": 21,
       "name": "v2 cutover",
       "description": "the v2 faceplate is the only entry, the v1 shell is deleted, the docs describe v2, and 2.0.0 is released",
       "status": "unplanned",
