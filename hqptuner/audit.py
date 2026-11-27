@@ -307,6 +307,14 @@ class AuditLog:
         """
         self._write("preset.delete", {"name": name, "was_active": was_active})
 
+    def preset_rename(self, name: str, new_name: str, *, was_active: bool) -> None:
+        """Record a preset moving from ``name`` to ``new_name``, and whether it was the active one.
+
+        The file under the old name is gone afterwards, so this is the record that answers "which name did this file
+        have"; renaming the active preset moves the pointer, and the ``active.set`` that follows is explained here.
+        """
+        self._write("preset.rename", {"name": name, "new_name": new_name, "was_active": was_active})
+
     def preset_load(self, name: str, previous_active: str | None) -> None:
         """Record a preset being loaded into the daemon, naming what was active before it.
 

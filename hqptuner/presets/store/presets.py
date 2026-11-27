@@ -91,6 +91,16 @@ class PresetNotFoundError(PresetError):
         super().__init__(f"no such preset: {name!r}")
 
 
+class PresetExistsError(PresetError):
+    """A preset is already stored under the name a rename would move another onto."""
+
+    code = "invalid_input"
+
+    def __init__(self, *, name: str) -> None:
+        """Render the wording naming the preset already stored."""
+        super().__init__(f"a preset named {name!r} already exists")
+
+
 class InvalidPresetNameError(PresetError):
     """A staged preset name failed the shared naming rule (``names.validate_name``)."""
 
@@ -263,6 +273,30 @@ class PresetStore:
         self._audit.preset_delete(name, was_active=was_active)
         if was_active:
             self.set_active(None)
+
+    def rename(self, old: str, new: str) -> str:
+        """Move preset ``old`` to the name ``new`` and return the name it is keyed under, pointer following.
+
+        ``new`` takes the first-save name rule. Raises ``PresetNotFoundError`` for an absent ``old`` and
+        ``PresetExistsError`` for a ``new`` already stored, so the caller deletes what it means to replace first;
+        a refusal changes nothing. The active pointer names ``new`` when it named ``old``.
+        """
+        old = canonical_name(old)
+        source = self._path(old)
+        if not source.is_file():
+            raise PresetNotFoundError(name=old)
+        new = self.save_name(new)
+        target = self._path(new)
+        if target.is_file():
+            raise PresetExistsError(name=new)
+        was_active = self.active == old
+        with saving(PRESET_STORE.what, self._dir):
+            source.rename(target)
+        self._listing.drop()
+        self._audit.preset_rename(old, new, was_active=was_active)
+        if was_active:
+            self.set_active(new)
+        return new
 
     @property
     def active(self) -> str | None:

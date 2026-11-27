@@ -11,8 +11,17 @@ import json
 from pathlib import Path
 
 import pytest
+from audit_records import last
 
-from hqptuner.presets.store.presets import PresetError, PresetSchemaError, PresetStore
+from hqptuner.audit import AuditLog
+from hqptuner.presets.store.presets import (
+    InvalidPresetNameError,
+    PresetError,
+    PresetExistsError,
+    PresetNotFoundError,
+    PresetSchemaError,
+    PresetStore,
+)
 
 PAYLOAD = b"<hqplayerd/>"
 
@@ -100,6 +109,79 @@ def test_a_deleted_preset_leaves_the_listing(tmp_path: Path) -> None:
     store.save("bravo", PAYLOAD)
     store.delete("alpha")
     assert store.names() == ["bravo"]
+
+
+# --- rename -----------------------------------------------------------------
+
+
+def test_a_renamed_preset_reads_its_bytes_under_the_new_name_and_not_under_the_old(tmp_path: Path) -> None:
+    store = store_at(tmp_path)
+    store.save("alpha", b"<alpha/>")
+    store.rename("alpha", "bravo")
+    assert (store.read("bravo"), store.exists("alpha")) == (b"<alpha/>", False)
+
+
+def test_a_renamed_preset_leaves_the_listing_under_its_new_name_only(tmp_path: Path) -> None:
+    store = store_at(tmp_path)
+    store.save("alpha", PAYLOAD)
+    store.save("charlie", PAYLOAD)
+    store.names()
+    store.rename("alpha", "delta")
+    assert store.names() == ["charlie", "delta"]
+
+
+@pytest.mark.parametrize(
+    ("active", "after"),
+    [pytest.param("alpha", "bravo", id="active-follows"), pytest.param("charlie", "charlie", id="other-untouched")],
+)
+def test_renaming_moves_the_active_pointer_only_when_the_renamed_preset_was_active(
+    tmp_path: Path, active: str, after: str
+) -> None:
+    store = store_at(tmp_path)
+    store.save("alpha", PAYLOAD)
+    store.save("charlie", PAYLOAD)
+    store.set_active(active)
+    store.rename("alpha", "bravo")
+    assert PresetStore(tmp_path / "presets").active == after
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "refusal"),
+    [
+        pytest.param("ghost", "bravo", PresetNotFoundError, id="absent-old"),
+        pytest.param("alpha", "charlie", PresetExistsError, id="held-new"),
+        pytest.param("alpha", ".hidden", InvalidPresetNameError, id="refused-new-name"),
+    ],
+)
+def test_a_refused_rename_leaves_every_preset_and_the_pointer_as_it_was(
+    tmp_path: Path, old: str, new: str, refusal: type[PresetError]
+) -> None:
+    store = store_at(tmp_path)
+    store.save("alpha", b"<alpha/>")
+    store.save("charlie", b"<charlie/>")
+    store.set_active("alpha")
+    with pytest.raises(refusal):
+        store.rename(old, new)
+    assert (store.names(), store.read("alpha"), store.read("charlie"), store.active) == (
+        ["alpha", "charlie"],
+        b"<alpha/>",
+        b"<charlie/>",
+        "alpha",
+    )
+
+
+@pytest.mark.parametrize("was_active", [True, False])
+def test_a_rename_is_audited_with_both_names_and_whether_the_preset_was_active(
+    tmp_path: Path, *, was_active: bool
+) -> None:
+    log = tmp_path / "audit.jsonl"
+    store = PresetStore(tmp_path / "presets", AuditLog(log))
+    store.save("alpha", PAYLOAD)
+    if was_active:
+        store.set_active("alpha")
+    store.rename("alpha", "bravo")
+    record = last(log, "preset.rename")
+    assert (record["name"], record["new_name"], record["was_active"]) == ("alpha", "bravo", was_active)
 
 
 # --- name refusal -----------------------------------------------------------
