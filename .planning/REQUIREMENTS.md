@@ -92,6 +92,8 @@ Deferred. Tracked, not in the current roadmap.
 | BUG-05 | Phase 4 | Complete |
 | TEST-01 | Phase 5 | Complete |
 | SPEC-02 | Phase 9 | Complete |
+| STAT-02 | Phase 12 | Pending |
+| STAT-01 | Phase 12 | Pending |
 
 Bare headers - `/cad-plan` seeds a row per requirement when its phase is planned (`references/req-traceability.md`).
 

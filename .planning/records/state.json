@@ -3,9 +3,14 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 12,
-    "status": "context gathered",
-    "next": "/cad-plan 12",
-    "updated": "2026-11-27"
+    "status": "planned",
+    "next": "/cad-execute 12",
+    "updated": "2026-11-27",
+    "plan": {
+      "k": 1,
+      "j": 8,
+      "name": "Delete a station"
+    }
   },
   "phases": [
     {
@@ -315,8 +320,41 @@
       "n": 12,
       "name": "Station builder",
       "description": "a station can be built from scratch through the Station builder's Overview and ten steps, and a station can be deleted there",
-      "status": "unplanned",
-      "plans": []
+      "status": "planned",
+      "plans": [
+        {
+          "file": "PLAN-1.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-2.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-3.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-4.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-5.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-6.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-7.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-8.md",
+          "finished": false
+        }
+      ]
     },
     {
       "n": 13,
@@ -417,6 +455,16 @@
       "id": "SPEC-02",
       "phase": 9,
       "status": "Complete"
+    },
+    {
+      "id": "STAT-02",
+      "phase": 12,
+      "status": "Pending"
+    },
+    {
+      "id": "STAT-01",
+      "phase": 12,
+      "status": "Pending"
     }
   ]
 }
