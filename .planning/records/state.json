@@ -2,9 +2,9 @@
   "layout": 1,
   "cycleOpen": true,
   "cursor": {
-    "phase": 11,
-    "status": "executed",
-    "next": "/cad-verify 11",
+    "phase": 12,
+    "status": "context gathered",
+    "next": "/cad-plan 12",
     "updated": "2026-11-27"
   },
   "phases": [

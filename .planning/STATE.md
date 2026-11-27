@@ -1,6 +1,6 @@
 # State
 
-Phase: 11 of 21 (Spectrum options above the spectrum)
-Status: executed
-Next: /cad-verify 11
+Phase: 12 of 21 (Station builder)
+Status: context gathered
+Next: /cad-plan 12
 Updated: 2026-11-27
