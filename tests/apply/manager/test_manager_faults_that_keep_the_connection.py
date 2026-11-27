@@ -8,8 +8,8 @@ generation it stood at, which the dial that follows moves on from.
 
 Each scene runs ``ConnectionManager.run`` on a virtual clock against the Control API fake and the 8088 fake, the 8088
 client riding a transport that, once armed, raises one transport fault on every request, lets poll intervals pass, and
-keeps the phase, the generation or the handshakes the daemon answered. Two cases read each scene, so a scene is driven
-once for the process and both read what it kept.
+keeps the phase, the generation or the handshakes the daemon answered. Two cases read each scene, so a scene is a
+module-scoped fixture driven once and both read what it kept.
 """
 
 import asyncio
@@ -24,7 +24,6 @@ import fake_http
 import httpx
 import pytest
 from apps import advanced, settled
-from audit_scenes import Scenes
 from fake_control import DEFAULTS, CommandLog, serve_shared
 from fixtures_daemons import FaultingTransport, ManagerRig, handshakes
 from narrow import FixtureError
@@ -61,10 +60,6 @@ REFUSED_READS = " ".join(
 
 #: The heartbeat read the daemon answers once with a whole frame that is not XML.
 UNPARSED_READ = "Status"
-
-#: When the daemon starts refusing: from the first connect, or on a heartbeat after the connection stood Ready.
-AT_CONNECT = "connect"
-AT_HEARTBEAT = "heartbeat"
 
 #: The phases in which a control connection stands.
 STANDING = frozenset({Phase.REACHABLE, Phase.READY})
@@ -135,14 +130,11 @@ def fault_the_lane(fault: type[httpx.TransportError]) -> Act:
     return arm
 
 
-def seen(
-    scenes: Scenes, key: object, act: Act, *, refusing_from_the_start: bool = False, **engine_overrides: str
-) -> Seen:
-    """The scene ``key``: a manager that stands Ready (not so where ``refusing_from_the_start``, the daemon refusing
-    every read from the first connect), then ``act``, then the observed span. Driven the first time it is asked for in
-    the process."""
+def seen(act: Act, root: Path, *, refusing_from_the_start: bool = False, **engine_overrides: str) -> Seen:
+    """A manager that stands Ready (not so where ``refusing_from_the_start``, the daemon refusing every read from the
+    first connect), then ``act``, then the observed span."""
 
-    async def drive(root: Path) -> Seen:
+    async def drive() -> Seen:
         clock = VirtualClock()
         async with stands(clock, root, **engine_overrides) as running:
             standing = running.manager.phase.standing
@@ -154,71 +146,77 @@ def seen(
             after = running.manager.phase.standing
             return Seen(after.phase, after.generation, before, handshakes(running.commands))
 
-    return scenes.of((Path(__file__).name, key), Seen, lambda root: asyncio.run(drive(root)))
+    return asyncio.run(drive())
 
 
-def refused_at(scenes: Scenes, when: str) -> Seen:
-    """The scene of a daemon refusing every read: from the first connect, or from a heartbeat on a connection that
-    already stood Ready."""
-    if when == AT_CONNECT:
-        return seen(scenes, when, lambda _running: None, refusing_from_the_start=True, _error=REFUSED_READS)
-    return seen(scenes, when, refuse_every_read)
+@pytest.fixture(scope="module")
+def refused_at_connect(tmp_path_factory: pytest.TempPathFactory) -> Seen:
+    """The scene of a daemon refusing every read from the first connect, driven once for the module."""
+    root = tmp_path_factory.mktemp("refused-at-connect")
+    return seen(lambda _running: None, root, refusing_from_the_start=True, _error=REFUSED_READS)
 
 
-def unparsed_heartbeat(scenes: Scenes) -> Seen:
-    """The scene of a Ready manager whose ``Status`` heartbeat read is answered once with a frame that is not XML."""
-    return seen(scenes, "not_xml", answer_status_with_a_frame_that_is_not_xml)
+@pytest.fixture(scope="module")
+def refused_at_heartbeat(tmp_path_factory: pytest.TempPathFactory) -> Seen:
+    """The scene of a daemon refusing every read from a heartbeat on a connection that already stood Ready, driven
+    once for the module."""
+    return seen(refuse_every_read, tmp_path_factory.mktemp("refused-at-heartbeat"))
 
 
-def faulted_lane(scenes: Scenes, fault: type[httpx.TransportError]) -> Seen:
-    """The scene of a Ready manager whose configuration lane raises ``fault`` on every request."""
-    return seen(scenes, fault.__name__, fault_the_lane(fault))
+@pytest.fixture(scope="module")
+def unparsed_heartbeat(tmp_path_factory: pytest.TempPathFactory) -> Seen:
+    """The scene of a Ready manager whose ``Status`` heartbeat read is answered once with a frame that is not XML,
+    driven once for the module."""
+    return seen(answer_status_with_a_frame_that_is_not_xml, tmp_path_factory.mktemp("not-xml"))
+
+
+@pytest.fixture(scope="module", params=LANE_FAULTS, ids=LANE_FAULT_IDS)
+def faulted_lane(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Seen:
+    """The scene of a Ready manager whose configuration lane raises each fault on every request, each driven once for
+    the module."""
+    return seen(fault_the_lane(request.param), tmp_path_factory.mktemp("faulted-lane"))
 
 
 # --- an Error reply on the control socket ---------------------------------------------------------------------------
 
 
-def test_an_error_reply_to_a_connect_read_leaves_the_control_connection_standing(scenes: Scenes) -> None:
-    assert refused_at(scenes, AT_CONNECT).phase in STANDING
+def test_an_error_reply_to_a_connect_read_leaves_the_control_connection_standing(refused_at_connect: Seen) -> None:
+    assert refused_at_connect.phase in STANDING
 
 
-def test_an_error_reply_to_a_heartbeat_read_leaves_a_ready_daemon_ready(scenes: Scenes) -> None:
-    assert refused_at(scenes, AT_HEARTBEAT).phase is Phase.READY
+def test_an_error_reply_to_a_heartbeat_read_leaves_a_ready_daemon_ready(refused_at_heartbeat: Seen) -> None:
+    assert refused_at_heartbeat.phase is Phase.READY
 
 
-@pytest.mark.parametrize("when", [AT_CONNECT, AT_HEARTBEAT])
-def test_an_error_reply_keeps_the_control_socket_it_came_on(scenes: Scenes, when: str) -> None:
-    assert refused_at(scenes, when).handshakes == 1
+def test_an_error_reply_to_a_connect_read_keeps_the_control_socket_it_came_on(refused_at_connect: Seen) -> None:
+    assert refused_at_connect.handshakes == 1
+
+
+def test_an_error_reply_to_a_heartbeat_read_keeps_the_control_socket_it_came_on(refused_at_heartbeat: Seen) -> None:
+    assert refused_at_heartbeat.handshakes == 1
 
 
 # --- a frame that will not parse on the control socket --------------------------------------------------------------
 
 
 def test_a_heartbeat_frame_that_is_not_xml_is_no_departure_and_leaves_the_generation_unchanged(
-    scenes: Scenes,
+    unparsed_heartbeat: Seen,
 ) -> None:
-    observed = unparsed_heartbeat(scenes)
-    assert observed.generation == observed.before
+    assert unparsed_heartbeat.generation == unparsed_heartbeat.before
 
 
 def test_a_heartbeat_frame_that_is_not_xml_closes_the_control_socket_and_the_next_dial_handshakes_anew(
-    scenes: Scenes,
+    unparsed_heartbeat: Seen,
 ) -> None:
-    assert unparsed_heartbeat(scenes).handshakes == 2
+    assert unparsed_heartbeat.handshakes == 2
 
 
 # --- a fault on the configuration lane ------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("fault", LANE_FAULTS, ids=LANE_FAULT_IDS)
-def test_a_configuration_lane_fault_on_a_poll_steps_a_ready_daemon_back_to_reachable(
-    scenes: Scenes, fault: type[httpx.TransportError]
-) -> None:
-    assert faulted_lane(scenes, fault).phase is Phase.REACHABLE
+def test_a_configuration_lane_fault_on_a_poll_steps_a_ready_daemon_back_to_reachable(faulted_lane: Seen) -> None:
+    assert faulted_lane.phase is Phase.REACHABLE
 
 
-@pytest.mark.parametrize("fault", LANE_FAULTS, ids=LANE_FAULT_IDS)
-def test_a_configuration_lane_fault_on_a_poll_keeps_the_control_socket(
-    scenes: Scenes, fault: type[httpx.TransportError]
-) -> None:
-    assert faulted_lane(scenes, fault).handshakes == 1
+def test_a_configuration_lane_fault_on_a_poll_keeps_the_control_socket(faulted_lane: Seen) -> None:
+    assert faulted_lane.handshakes == 1
