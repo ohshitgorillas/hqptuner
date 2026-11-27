@@ -76,6 +76,20 @@ The client stages pipeline rows only. The server's pending buffer derives their 
 
 `DELETE /api/preset/{name}` deletes a station and every record kept under its name (`docs/spec/state.md` "Preset operations"), and answers 200 with `{"deleted": <name>}`. It is never refused for the station being the loaded one: the active pointer clears and the engine keeps running what it runs. It sends no restore, and sets no idle gate. The refusals are `not_found` (no station holds the name), `name_invalid`, `daemon_read_failed` (the daemon's settings archive could not be read, or its delete failed), `daemon_write_failed` (the daemon still lists the mirror after its delete) and `store_unwritable`. A refusal from the daemon's mirror leaves every local record in place.
 
+## Saving a station
+
+`PUT /api/preset/{name}` saves a station from the Station builder (`docs/spec/state.md` "Preset operations"). It sets no idle gate.
+
+The body is `{"source": <name>, "answers": {<config field>: <value>}, "hardware": {<engine attribute>: <value>}}`.
+
+- `source` names the saved station the builder started from, and is empty for a New station.
+- `answers` are config fields written over the base.
+- `hardware` is the `<engine>` overrides (`cuda`, `multicore`, `ecores`, `nblocks`, `cuda_dev`, `cuda_cdev`), left out when the Hardware step was not answered.
+
+It answers 200 with `{"name": <name the station is kept under>, "restarted": <whether the engine restarted>}`.
+
+The refusals are `name_invalid` (a name the store refuses), `not_found` (a `source` the store does not hold), `invalid_input` (an answer that is not a config field, or an override that is not an `<engine>` attribute or is outside its domain), `daemon_read_failed` (the daemon's settings could not be read, or its restore failed), `daemon_write_failed` and `store_unwritable`. A refusal before the write changes nothing; a daemon failure during the restart leaves the station saved.
+
 ## Errors
 
 Every refusal the REST API sends is `{"detail": ..., "code": ...}`. `detail` is FastAPI's field, a sentence or the live lane's per-field reasons dict, user-facing and reworded at will; nothing branches on it and no test asserts it (`docs/spec/testing.md` rule 9). `code` is the stable identifier a client acts on. The status is a property of the code, so a route names the cause and never picks a status.
