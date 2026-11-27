@@ -110,7 +110,11 @@ def parse_config_form(html: str) -> ConfigForm:
     are dropped. ``profiles`` is the preset ``profile`` select held apart from that list (the /config/profile/* CRUD
     form), or None on a page that carries no such select.
     """
-    soup = BeautifulSoup(html, "html.parser")
+    return _config_form(BeautifulSoup(html, "html.parser"))
+
+
+def _config_form(soup: BeautifulSoup) -> ConfigForm:
+    """Read ``parse_config_form``'s result off a parsed page, so a reader that needs the tree too builds it once."""
     fields: list[FormField] = []
     profiles: ProfileSelect | None = None
     for section, label, el in _walk_forms(soup):
@@ -235,8 +239,8 @@ def parse_matrix_form(html: str) -> MatrixForm:
     malformed gainunit markup (``value="dB""`` — stray quote), which the HTML
     parser reads as a normal value plus a junk attribute.
     """
-    base = parse_config_form(html)
     soup = BeautifulSoup(html, "html.parser")
+    base = _config_form(soup)
     fields: list[FormField] = []
     profile_field: FormField | None = None
     for f in base["fields"]:
