@@ -1,19 +1,22 @@
-"""Rejected hqplayerd management credentials, end to end.
+"""Rejected hqplayerd management credentials.
 
 The 8088 config lane needs authentication on every page; the 4321 control lane
 needs none. So a daemon that refuses the configured password stays *reachable*
 throughout while every config read comes back 403 (`fake_http._auth_refusal`,
-the wire verified on 6.0.4). These cases run the app on both fakes at once: the
-threaded 4321 daemon plus the fake 8088 daemon whose credential verdict the test
-moves mid-run.
+the wire verified on 6.0.4). The cases that read the app run it on both fakes at
+once: the threaded 4321 daemon plus the fake 8088 daemon whose credential verdict
+the test moves mid-run. What a verdict does through the lane alone is read off a
+manager on the 8088 fake, with no app and no control daemon.
 
 Poll cycles are counted at the fake rather than waited for on the wall clock:
 one cycle reads /config among its pages, so `_settle` spinning until
 three cycles' worth of arrivals have landed is a fresh /config verdict whatever
-the ordering."""
+the ordering. An app's history is read by several cases, so each is a
+module-scoped fixture driven once."""
 
-from collections.abc import Callable, Iterator
-from dataclasses import replace
+import contextlib
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -22,45 +25,39 @@ import pytest
 from apps import advance_app, app_manager, connection_stands, phase_is_ready, wait_for_api
 from conftest import spawn_threaded_daemon
 from fastapi.testclient import TestClient
-from httpx import Response
 from narrow import FixtureError
 from virtual_clock import VirtualClock
 
 from hqptuner.api.factory import create_app
+from hqptuner.conf.httpauth import HttpLaneDeclinedError
 from hqptuner.config import Config
+from hqptuner.core.manager import ConnectionManager
+from hqptuner.lanes.http import forms
 
 #: Arrivals at the 8088 lane per poll cycle, measured against the fake: /config,
 #: /matrix and /speakers each cycle. Three cycles of them is the settle target.
 _PER_CYCLE = 3
 
-CredClient = Callable[..., tuple[TestClient, dict[str, Any]]]
 
+@contextlib.contextmanager
+def credential_app(
+    root: Path, poll_interval: float | None = None, **overrides: object
+) -> Iterator[tuple[TestClient, dict[str, Any]]]:
+    """The REST app on both fakes at once, handed over with the 8088 daemon's live state dict, and closed on exit
+    — assigning `_refuse_auth` or `_down` on it is how a case says the daemon's answer changed with no request
+    from the app.
 
-@pytest.fixture
-def credential_client(tmp_path: Path) -> Iterator[CredClient]:
-    """Build the REST app on both fakes at once, handing back the client and the
-    8088 daemon's live state dict — assigning `_refuse_auth` or `_down` on it is
-    how a case says the daemon's answer changed with no request from the app.
-
-    ``poll_interval`` is the caller's: a case that must be the only traffic on
-    the lane parks the background poll out past itself; the rest keep the
-    production pacing and advance the clock through the cycles they need."""
-    daemons: list[Iterator[int]] = []
-    https: list[Iterator[dict[str, Any]]] = []
-    apps: list[TestClient] = []
-
-    def build(poll_interval: float | None = None, **overrides: object) -> tuple[TestClient, dict[str, Any]]:
+    ``poll_interval`` is the caller's: a case that must be the only traffic on the lane parks the background poll out
+    past itself; the rest keep the production pacing and advance the clock through the cycles they need."""
+    with contextlib.ExitStack() as stack:
         daemon = spawn_threaded_daemon()
-        daemons.append(daemon)
+        stack.callback(next, daemon, None)
         http = fake_http.spawn(fake_http.state(**overrides))
-        https.append(http)
+        stack.callback(next, http, None)
         state = next(http)
-        # Every store this app owns lands under a directory of this client's own
-        # inside the test's tmp_path — never the session-wide area conftest's
-        # `_state_never_touches_the_repo` hands a bare Config, which outlives the
-        # test and is read by everything after it.
-        area = tmp_path / f"app{len(apps)}"
-        area.mkdir()
+        # Every store this app owns lands under a directory of this scene's own, never the session-wide area
+        # conftest's `_state_never_touches_the_repo` hands a bare Config, which outlives the test and is read by
+        # everything after it.
         cfg = Config(
             hqp_host="127.0.0.1",
             hqp_control_port=next(daemon),
@@ -68,29 +65,18 @@ def credential_client(tmp_path: Path) -> Iterator[CredClient]:
             hqp_username="u",
             hqp_password="p",
             alarm_threshold=1.0,
-            backup_dir=area / "backups",
-            preset_dir=area / "presets",
-            live_preset_file=area / "live-presets.json",
-            favorites_file=area / "favorites.json",
-            narrowing_file=area / "narrowing.json",
-            description_file=area / "descriptions.json",
-            matrix_mode_file=area / "matrixmodes.json",
-            autopilot_file=area / "autopilot.json",
+            backup_dir=root / "backups",
+            preset_dir=root / "presets",
+            live_preset_file=root / "live-presets.json",
+            favorites_file=root / "favorites.json",
+            narrowing_file=root / "narrowing.json",
+            description_file=root / "descriptions.json",
+            matrix_mode_file=root / "matrixmodes.json",
+            autopilot_file=root / "autopilot.json",
         )
         if poll_interval is not None:
             cfg = replace(cfg, poll_interval=poll_interval)
-        client = TestClient(create_app(cfg, VirtualClock()))
-        client.__enter__()
-        apps.append(client)
-        return client, state
-
-    yield build
-    for client in apps:
-        client.__exit__(None, None, None)
-    for http in https:
-        next(http, None)
-    for daemon in daemons:
-        next(daemon, None)
+        yield stack.enter_context(TestClient(create_app(cfg, VirtualClock()))), state
 
 
 def _connected(client: TestClient) -> None:
@@ -126,15 +112,6 @@ def _loaded(client: TestClient) -> None:
     wait_for_api(client, phase_is_ready)
 
 
-def _require_recorded_refusal(client: TestClient) -> None:
-    """Stop the test unless the lane has already recorded the 403.
-
-    That precondition is what separates the two cases below, so a case that
-    silently lost it would read as the other one passing."""
-    if _credentials_ok(client) is not False:
-        raise FixtureError(reason="the lane never recorded the refusal, so the recorded case never set itself up")
-
-
 #: What `_credentials_ok` reads where health reports no verdict yet: nothing on
 #: the 8088 lane has been answered, so the credentials are neither accepted nor refused.
 UNREAD = "unread"
@@ -145,60 +122,102 @@ def _credentials_ok(client: TestClient) -> bool | str:
     return UNREAD if value is None else value
 
 
-#: The daemon's answers in the order one app meets them, each settled before
-#: the next, and the verdict reported once the last has landed.
+def drive_credentials_history(root: Path) -> dict[str, bool | str]:
+    """The verdict health reports along one app's history, the daemon's answers in the order one app meets them, each
+    settled before the next: nothing read yet, a read that succeeded, a read the daemon answered 403.
+
+    The control lane carries no authentication and is up the whole way through, so a report sourced from
+    reachability cannot tell the last two apart."""
+    with credential_app(root, _down=True) as (client, state):
+        _connected(client)
+        _settle(client, state)
+        history = {"unread": _credentials_ok(client)}
+        state["_down"] = False
+        _settle(client, state)
+        history["accepted"] = _credentials_ok(client)
+        state["_refuse_auth"] = True
+        _settle(client, state)
+        history["refused"] = _credentials_ok(client)
+        return history
+
+
+@dataclass(frozen=True)
+class RefusedMidPass:
+    """An apply the daemon refused the credentials for, where nothing on the lane had recorded the refusal: the title
+    still staged afterwards and the status the apply answered with."""
+
+    staged_title: str | None
+    status: int
+
+
+def drive_apply_refused_mid_pass(root: Path) -> RefusedMidPass:
+    """The app and its apply's answer, where the daemon starts refusing the credentials after the edit is staged and
+    before the apply runs.
+
+    The poll is parked out past the scene, so nothing on the lane has recorded the refusal yet and the apply's own
+    fetch is what meets it. The scene waits for the startup load to finish first, so no read of its own is still
+    arriving."""
+    with credential_app(root, poll_interval=30.0) as (client, state):
+        _loaded(client)
+        client.post("/api/config/stage", json={"http": {"title": "Renamed"}})
+        state["_refuse_auth"] = True
+        applied = client.post("/api/config/apply")
+        return RefusedMidPass(client.get("/api/config/pending").json()["http"].get("title"), applied.status_code)
+
+
+@pytest.fixture(scope="module")
+def credentials_history(tmp_path_factory: pytest.TempPathFactory) -> dict[str, bool | str]:
+    """One app's credential verdicts along its history, driven once for the module."""
+    return drive_credentials_history(tmp_path_factory.mktemp("credentials-history"))
+
+
+@pytest.fixture(scope="module")
+def refused_mid_pass(tmp_path_factory: pytest.TempPathFactory) -> RefusedMidPass:
+    """The apply the daemon refused the credentials for mid-pass, driven once for the module."""
+    return drive_apply_refused_mid_pass(tmp_path_factory.mktemp("refused-mid-pass"))
+
+
+#: The verdict health reports at each step of an app's history.
 VERDICTS = [
-    pytest.param([], UNREAD, id="unread"),
-    pytest.param([("_down", False)], True, id="accepted"),
-    pytest.param([("_down", False), ("_refuse_auth", True)], False, id="refused"),
+    pytest.param("unread", UNREAD, id="unread"),
+    pytest.param("accepted", True, id="accepted"),
+    pytest.param("refused", False, id="refused"),
 ]
 
 
-@pytest.mark.parametrize(("changes", "verdict"), VERDICTS)
+@pytest.mark.parametrize(("step", "verdict"), VERDICTS)
 def test_health_credentials_ok_reports_unknown_then_accepted_then_refused(
-    credential_client: CredClient, changes: list[tuple[str, bool]], *, verdict: bool | str
+    credentials_history: dict[str, bool | str], step: str, *, verdict: bool | str
 ) -> None:
-    # Three verdicts along one app's history: nothing read yet, a read that
-    # succeeded, a read the daemon answered 403. The control lane carries no
-    # authentication and is up the whole way through, so a report sourced from
-    # reachability cannot tell the last two apart.
-    client, state = credential_client(_down=True)
-    _connected(client)
-    _settle(client, state)
-    for key, value in changes:
-        state[key] = value
-        _settle(client, state)
-    assert _credentials_ok(client) == verdict
+    assert credentials_history[step] == verdict
 
 
 @pytest.mark.parametrize(
     ("refuse_first", "verdict"),
     [pytest.param(False, True, id="accepted"), pytest.param(True, False, id="refused")],
 )
-def test_a_recorded_credential_verdict_outlives_the_daemon_going_down(
-    credential_client: CredClient, *, refuse_first: bool, verdict: bool
+async def test_a_recorded_credential_verdict_outlives_the_daemon_going_down(
+    http_manager: ConnectionManager, http_daemon: dict[str, Any], *, refuse_first: bool, verdict: bool
 ) -> None:
     # A restore restarts the daemon, so the lane answers 503 on every path for a
     # window after every write. That is not a credential verdict: the verdict
     # already recorded must survive it rather than being cleared by the poll
     # that could not ask.
-    client, state = credential_client()
-    _connected(client)
-    _settle(client, state)
-    if _credentials_ok(client) is not True:
+    await forms.refresh(http_manager)
+    if http_manager.readings.credentials_ok is not True:
         raise FixtureError(reason="the lane never accepted the credentials it started with")
-    state["_refuse_auth"] = refuse_first
-    _settle(client, state)
-    state["_down"] = True
-    _settle(client, state)
-    assert _credentials_ok(client) is verdict
+    http_daemon["_refuse_auth"] = refuse_first
+    await forms.refresh(http_manager)
+    http_daemon["_down"] = True
+    await forms.refresh(http_manager)
+    assert http_manager.readings.credentials_ok is verdict
 
 
-@pytest.mark.parametrize(("case", "fetches"), [("recorded", 0), ("unrecorded", 1)])
-def test_a_persistent_apply_fetches_the_archive_once_at_most_when_credentials_are_refused(
-    credential_client: CredClient,
-    case: str,
-    fetches: int,
+@pytest.mark.parametrize(
+    ("recorded", "fetches"), [pytest.param(True, 0, id="recorded-0"), pytest.param(False, 1, id="unrecorded-1")]
+)
+async def test_a_persistent_apply_fetches_the_archive_once_at_most_when_credentials_are_refused(
+    http_manager: ConnectionManager, http_daemon: dict[str, Any], *, recorded: bool, fetches: int
 ) -> None:
     # The archive fetch is what says the apply reached the write path: the poll
     # cycle never asks for it. A refusal the lane has already recorded is caught
@@ -206,49 +225,29 @@ def test_a_persistent_apply_fetches_the_archive_once_at_most_when_credentials_ar
     # exactly the fetch that met it, not the three passes the retry loop spends
     # on a post-restart transient.
     #
-    # The recorded case lets the poll meet the 403 and checks that it did; the
-    # unrecorded case parks the poll and stages before the daemon starts
-    # refusing, so nothing on the lane has met the 403 when the apply begins.
-    #
-    # Both cases wait for the startup load to finish before counting: it reads
-    # the same archive, so a count taken while it is still in flight measures
-    # its reads as well as the apply's.
-    recorded = case == "recorded"
-    client, state = credential_client() if recorded else credential_client(poll_interval=30.0)
-    _loaded(client)
-    if recorded:
-        state["_refuse_auth"] = True
-        _settle(client, state)
-        _require_recorded_refusal(client)
-        client.post("/api/config/stage", json={"http": {"title": "Renamed"}})
-    else:
-        client.post("/api/config/stage", json={"http": {"title": "Renamed"}})
-        state["_refuse_auth"] = True
-    before = state["_backup_reads"]
-    client.post("/api/config/apply")
-    assert state["_backup_reads"] - before == fetches
-
-
-def _apply_refused_mid_pass(credential_client: CredClient) -> tuple[TestClient, Response]:
-    """The app and its apply's answer, where the daemon starts refusing the
-    credentials after the edit is staged and before the apply runs.
-
-    Nothing on the lane has recorded the refusal yet, so the apply's own fetch
-    is what meets it."""
-    client, state = credential_client(poll_interval=30.0)
-    _loaded(client)
-    client.post("/api/config/stage", json={"http": {"title": "Renamed"}})
-    state["_refuse_auth"] = True
-    return client, client.post("/api/config/apply")
+    # The recorded case lets a poll's pass over the pages meet the 403 and checks
+    # that it did; the unrecorded case lets the pass be answered and starts
+    # refusing after it, so nothing on the lane has met the 403 when the apply
+    # begins.
+    http_daemon["_refuse_auth"] = recorded
+    await forms.refresh(http_manager)
+    if http_manager.readings.credentials_ok is not (not recorded):
+        raise FixtureError(
+            reason="the lane's verdict is not the one this case sets itself up on: a pass met the 403 or it did not"
+        )
+    http_daemon["_refuse_auth"] = True
+    before = http_daemon["_backup_reads"]
+    with contextlib.suppress(HttpLaneDeclinedError):
+        await http_manager.applyops.apply({}, {"title": "Renamed"})
+    assert http_daemon["_backup_reads"] - before == fetches
 
 
 def test_a_persistent_apply_refused_for_credentials_keeps_the_staged_edit(
-    credential_client: CredClient,
+    refused_mid_pass: RefusedMidPass,
 ) -> None:
     # `store.clear()`, which would drop the staged edit, runs only after a
     # successful apply, never reached here.
-    client, _ = _apply_refused_mid_pass(credential_client)
-    assert client.get("/api/config/pending").json()["http"]["title"] == "Renamed"
+    assert refused_mid_pass.staged_title == "Renamed"
 
 
 #: The status the API gives the `credentials_refused` code.
@@ -256,7 +255,6 @@ SERVICE_UNAVAILABLE = 503
 
 
 def test_a_persistent_apply_whose_fetch_meets_a_refused_credential_is_unavailable(
-    credential_client: CredClient,
+    refused_mid_pass: RefusedMidPass,
 ) -> None:
-    _, resp = _apply_refused_mid_pass(credential_client)
-    assert resp.status_code == SERVICE_UNAVAILABLE
+    assert refused_mid_pass.status == SERVICE_UNAVAILABLE
