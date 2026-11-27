@@ -153,7 +153,7 @@ async def _rest(mgr: ConnectionManager, stop: asyncio.Event) -> None:
     if mgr.control is not None:
         await mgr.clock.pace(stop, mgr.cfg.status_interval)
     else:
-        await mgr.clock.wait(stop, mgr.cfg.poll_interval)
+        await mgr.clock.pace(stop, mgr.cfg.poll_interval)
 
 
 async def connect(mgr: ConnectionManager, cadence: Cadence) -> None:
