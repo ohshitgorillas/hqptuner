@@ -7,6 +7,7 @@ requirements:
 files:
   - hqptuner/presets/store/presets.py
   - hqptuner/audit.py
+  - .filepawl.toml
   - tests/presets/stores/test_presetstore.py
   - hqptuner/presets/store/live.py
   - tests/presets/stores/test_live_preset_stations.py
