@@ -239,7 +239,7 @@ def served_ceiling_once_read(client: TestClient, frames: int, polls: int) -> flo
         if _frames_read(client) >= frames:
             break
         advance_app(client, interval)
-    else:
+    if _frames_read(client) < frames:
         raise FixtureError(reason="the metering reader never took in the frames the stream sent")
     junk = client.get("/api/status").json()["data"]["junk"]
     if junk is None:
