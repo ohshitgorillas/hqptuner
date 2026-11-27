@@ -8,19 +8,18 @@ is the page a real 6.0.4 daemon actually served (captured live on Opal,
 error in the fake cannot silently vouch for the parser."""
 
 from collections.abc import AsyncIterator
-from pathlib import Path
 from typing import Any
 
 import pytest
 from conftest import StartManager
+from realforms import matrix_form, real_matrix_html
 
 from hqptuner.api.routes.matrix.matrix import matrix as matrix_report
-from hqptuner.conf.formparse import parse_matrix_form
 from hqptuner.conf.httpconf import HttpConfigClient
 from hqptuner.engine.control import ControlClient
 from hqptuner.lanes import matrixlane
 
-REAL_PAGE = (Path(__file__).parent.parent / "support" / "fixtures" / "matrix-6.0.4.html").read_text()
+REAL_PAGE = real_matrix_html("6.0.4")
 
 #: A matrix form with no profile input at all.
 BARE_PAGE = '<form method="post"><input type="checkbox" name="enabled" value="1"/></form>'
@@ -66,25 +65,25 @@ async def test_a_global_control_is_a_flat_field_and_a_row_field_is_not(
 
 
 def test_real_page_yields_one_row_per_pipeline() -> None:
-    assert len(parse_matrix_form(REAL_PAGE)["rows"]) == 2
+    assert len(matrix_form(REAL_PAGE)["rows"]) == 2
 
 
 def test_real_page_row_reads_its_selected_source_channel() -> None:
-    assert parse_matrix_form(REAL_PAGE)["rows"][1]["source"] == "1"
+    assert matrix_form(REAL_PAGE)["rows"][1]["source"] == "1"
 
 
 def test_real_page_gainunit_parses_despite_malformed_markup() -> None:
-    assert parse_matrix_form(REAL_PAGE)["rows"][0]["gainunit"] == "dB"
+    assert matrix_form(REAL_PAGE)["rows"][0]["gainunit"] == "dB"
 
 
 def test_real_page_engine_select_reads_current_value() -> None:
-    engine = next(f for f in parse_matrix_form(REAL_PAGE)["fields"] if f["name"] == "engine")
+    engine = next(f for f in matrix_form(REAL_PAGE)["fields"] if f["name"] == "engine")
     assert engine["value"] == "1"
 
 
 def _profile_values(page: str) -> list[str] | None:
     """The profile datalist's option values a page carries, or None for a page with no profile input."""
-    profiles = parse_matrix_form(page)["profiles"]
+    profiles = matrix_form(page)["profiles"]
     return None if profiles is None else [o["value"] for o in profiles["options"]]
 
 
