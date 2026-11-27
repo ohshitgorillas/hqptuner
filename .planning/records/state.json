@@ -3,14 +3,9 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 11,
-    "status": "planned",
-    "next": "/cad-execute 11",
-    "updated": "2026-11-27",
-    "plan": {
-      "k": 1,
-      "j": 1,
-      "name": "Spectrum options on the Source header"
-    }
+    "status": "executed",
+    "next": "/cad-verify 11",
+    "updated": "2026-11-27"
   },
   "phases": [
     {
@@ -308,11 +303,11 @@
       "n": 11,
       "name": "Spectrum options above the spectrum",
       "description": "some of the Spectrum options sit above the spectrum, in line with SOURCE, as on the spectrogram page",
-      "status": "planned",
+      "status": "executed",
       "plans": [
         {
           "file": "PLAN.md",
-          "finished": false
+          "finished": true
         }
       ]
     },
