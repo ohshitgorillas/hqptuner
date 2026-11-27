@@ -139,6 +139,24 @@ class Readback:
         return True if self.passes >= self.confirms_on else None
 
 
+@dataclass
+class RefusedReadback:
+    """A readback probe whose daemon answers HTTP 503 until pass ``confirms_on``, which confirms; it counts passes."""
+
+    confirms_on: int
+    passes: int = 0
+
+    async def __call__(self) -> bool | None:
+        """Read back once: raise the status error of a refused read, or confirm."""
+        self.passes += 1
+        if self.passes < self.confirms_on:
+            refusal = "refused"
+            raise httpx.HTTPStatusError(
+                refusal, request=httpx.Request("GET", "http://daemon/backup"), response=httpx.Response(503)
+            )
+        return True
+
+
 DEPARTS_AND_RETURNS: list[Row] = [
     (0.3, Fact.SOCKET_LOST, OLD),
     (0.5, Fact.DIAL_REFUSED, None),
@@ -251,3 +269,13 @@ async def test_a_readback_that_never_confirms_is_read_once_per_interval_through_
     readback = Readback(confirms_on=40)
     await settle.poll_until(mgr, readback, interval=1.0)
     assert readback.passes == 16
+
+
+async def test_a_readback_pass_the_daemon_answers_with_an_http_error_status_is_a_pass_that_did_not_confirm(
+    http_manager_factory: ManagerFactory, http_daemon: dict[str, Any]
+) -> None:
+    mgr = http_manager_factory(http_daemon, alarm_threshold=WINDOW)
+    readback = RefusedReadback(confirms_on=3)
+    with contextlib.suppress(httpx.HTTPStatusError):
+        await settle.poll_until(mgr, readback, interval=1.0)
+    assert readback.passes == 3
