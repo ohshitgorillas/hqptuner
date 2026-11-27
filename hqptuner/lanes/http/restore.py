@@ -179,7 +179,14 @@ class Pushed:
     mark: settle.Mark
 
 
-async def apply(mgr: LaneManager, edits: dict[str, str], hooks: StoreHooks, *, switched: bool = False) -> RestoreResult:
+async def apply(
+    mgr: LaneManager,
+    edits: dict[str, str],
+    hooks: StoreHooks,
+    *,
+    switched: bool = False,
+    persist_retries: int = _PERSIST_RETRIES,
+) -> RestoreResult:
     """Apply ``edits`` to the running config via POST /restore, then verify and self-correct.
 
     ``hooks`` is what the restore owes the preset store (``StoreHooks``).
@@ -188,6 +195,9 @@ async def apply(mgr: LaneManager, edits: dict[str, str], hooks: StoreHooks, *, s
     dropped the live matrix profile (the daemon persists the selection nowhere,
     readme §1.12), and the cached state still names the OLD preset's profile —
     adopting it would install that profile into the preset just switched to.
+
+    ``persist_retries`` is how many corrective passes follow the first, so the
+    restore is written to the daemon at most ``persist_retries + 1`` times.
 
     Each pass: fetch a fresh /backup, build a restore archive whose
     working config is the running config with edits applied (plus the forced
@@ -221,7 +231,7 @@ async def apply(mgr: LaneManager, edits: dict[str, str], hooks: StoreHooks, *, s
     mark: settle.Mark | None = None
     verdict: PassVerdict | None = None
     attempts = 0
-    for attempt in range(1, _PERSIST_RETRIES + 2):
+    for attempt in range(1, persist_retries + 2):
         # a preset switch (or a prior attempt) just restarted the daemon and the
         # active label flips before the restart finishes — wait for the HTTP lane
         # to actually serve before writing, rather than racing it
@@ -250,15 +260,15 @@ async def apply(mgr: LaneManager, edits: dict[str, str], hooks: StoreHooks, *, s
         verdict, attempts = await _judge(mgr, merged, pushed, attempt, hooks), attempt
         if verdict.final:
             break
-    return await _outcome(mgr, mark, verdict, attempts)
+    return await _outcome(mgr, mark, verdict, attempts, persist_retries + 1)
 
 
 async def _outcome(
-    mgr: LaneManager, mark: settle.Mark | None, verdict: PassVerdict | None, attempts: int
+    mgr: LaneManager, mark: settle.Mark | None, verdict: PassVerdict | None, attempts: int, passes: int
 ) -> RestoreResult:
-    """Answer for the passes that ran: the last judged one decides, and none judged means none got through."""
+    """Answer for the passes that ran: the last judged one decides, and none judged means none got a write through."""
     if verdict is None:
-        raise RestoreWriteFailedError(passes=_PERSIST_RETRIES + 1)
+        raise RestoreWriteFailedError(passes=passes)
     if verdict.final and mark is not None:
         # the restore restarted the daemon and `verify` proves only that the
         # 8088 lane serves the new config; the 4321 control connection is still

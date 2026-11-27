@@ -6,6 +6,7 @@ its GET renders the running state. So a change only round-trips if
 `manager.apply` built a restore archive the real daemon would accept — a wrong
 form->XML mapping in the writer surfaces as a failed readback."""
 
+import contextlib
 from collections.abc import Iterator
 from typing import Any
 
@@ -18,7 +19,12 @@ from hqptuner.core.manager import ConnectionManager
 from hqptuner.fields import query
 from hqptuner.fields.model import Codec
 from hqptuner.lanes.http import restore
-from hqptuner.lanes.http.restore import RestoreConverged, RestoreOutcome, RestoreUnavailable
+from hqptuner.lanes.http.restore import (
+    RestoreConverged,
+    RestoreOutcome,
+    RestoreUnavailable,
+    RestoreWriteFailedError,
+)
 from hqptuner.presets import presetlane
 from hqptuner.presets.presetfields import restore_hooks
 
@@ -44,6 +50,19 @@ async def test_apply_converges_after_one_5xx_restore_refusal(
     result = await restore.apply(manager, {"title": "Renamed"}, restore_hooks(manager))
     assert isinstance(result, RestoreConverged)
     assert result.attempts == 2
+
+
+@pytest.mark.parametrize("retries", [0, 3])
+async def test_the_corrective_retries_bound_how_many_times_the_restore_is_written(
+    restore_refusing_http_daemon: dict[str, Any],
+    http_manager_factory: ManagerFactory,
+    retries: int,
+) -> None:
+    # a daemon that refuses every POST /restore: the writes it counts are the passes the lane made
+    manager = http_manager_factory(restore_refusing_http_daemon)
+    with contextlib.suppress(RestoreWriteFailedError):
+        await restore.apply(manager, {"title": "Renamed"}, restore_hooks(manager), persist_retries=retries)
+    assert restore_refusing_http_daemon["_restore_attempts"] == retries + 1
 
 
 async def _readback(http: HttpConfigClient) -> dict[str, Any]:
@@ -93,9 +112,12 @@ async def test_a_value_the_daemon_refuses_reports_not_applied(
     apply_via: tuple[ConnectionManager, HttpConfigClient],
 ) -> None:
     # the daemon refuses the value on restore, so the running config never
-    # reflects it — the apply must report not-applied, never a silent success
+    # reflects it — the apply must report not-applied, never a silent success.
+    # The refusal is by value, so every corrective pass would write the same
+    # restore, meet the same refusal and read back the same divergence: the
+    # verdict is the first pass's, and no retry can change it.
     manager, _ = apply_via
-    result = await restore.apply(manager, {"title": "REJECT"}, restore_hooks(manager))
+    result = await restore.apply(manager, {"title": "REJECT"}, restore_hooks(manager), persist_retries=0)
     assert result.outcome is RestoreOutcome.UNCONVERGED
 
 
