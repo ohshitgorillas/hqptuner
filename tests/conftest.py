@@ -37,7 +37,7 @@ from hqptuner.core.manager import ConnectionManager
 if TYPE_CHECKING:
     import asyncio
 
-pytest_plugins = ["fixtures_daemons", "fixtures_clients", "state_import", "openapi_surface"]
+pytest_plugins = ["fixtures_daemons", "fixtures_clients", "state_import", "openapi_surface", "junkcal_capture"]
 
 #: Every Config field whose default points into the repo checkout — the state/
 #: files the dev container bind-mounts, plus the backup and preset dirs. Env
