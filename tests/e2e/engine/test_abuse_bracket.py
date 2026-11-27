@@ -42,8 +42,8 @@ from narrow import FixtureError
 
 from e2e.support import stack as stack_support
 
-#: Repo root — tests/e2e/test_abuse_bracket.py, so three parents up.
-REPO_ROOT = Path(__file__).resolve().parents[2]
+#: Repo root — tests/e2e/engine/test_abuse_bracket.py, so four parents up.
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: Ceiling on one script run. The script's own restore poll is two minutes, so
 #: this is a hang guard, not a duration anything is expected to take.

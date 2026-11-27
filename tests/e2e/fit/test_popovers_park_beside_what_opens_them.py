@@ -42,7 +42,7 @@ from typing import Any
 
 from playwright.sync_api import Page
 
-from e2e import test_popovers_fit_every_format as walks
+from e2e.fit import test_popovers_fit_every_format as walks
 from e2e.support import fit
 from e2e.support import stack as stack_support
 

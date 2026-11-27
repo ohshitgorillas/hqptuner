@@ -46,8 +46,8 @@ from typing import Any
 import pytest
 from playwright.sync_api import JSHandle, Page, ViewportSize
 
-from e2e import test_drawers_fit_every_format as drawers
-from e2e import test_views_fit_every_format as views
+from e2e.fit import test_drawers_fit_every_format as drawers
+from e2e.fit import test_views_fit_every_format as views
 from e2e.support import fit
 from e2e.support import stack as stack_support
 

@@ -38,7 +38,7 @@ from playwright.sync_api import Browser, Page
 from e2e.support import stack as stack_support
 
 #: The committed capture of the dev container's feed, read, never written.
-CAPTURE_FILE = Path(__file__).resolve().parents[1] / "support" / "fixtures" / "meter_feed_capture.json"
+CAPTURE_FILE = Path(__file__).resolve().parents[2] / "support" / "fixtures" / "meter_feed_capture.json"
 
 #: State's transport value for playing, and the source it plays.
 PLAYING = "2"

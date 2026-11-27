@@ -8,7 +8,7 @@ scroll reaches. Holds for a pinned format in a smaller window and for Auto
 below Compact's size.
 
 The cases, the Display choice and the measure are the page suite's
-(`e2e.test_plate_page_scrolls_or_centers`), which this file extends.
+(`e2e.plate.test_plate_page_scrolls_or_centers`), which this file extends.
 
 Policy notes:
 
@@ -20,7 +20,7 @@ Policy notes:
 import pytest
 from playwright.sync_api import Page
 
-from e2e import test_plate_page_scrolls_or_centers as around
+from e2e.plate import test_plate_page_scrolls_or_centers as around
 from e2e.support import fit
 from e2e.support import stack as stack_support
 
