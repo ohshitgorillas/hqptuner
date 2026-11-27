@@ -57,6 +57,11 @@ jobs:
       - name: test gates
         run: make -o pytest-offline test IDLE_GATE=off
 
+      # Every offline test file, each run alone and twice in one process. The
+      # count is of calls made, not time taken, so it is the same on any machine.
+      - name: test calls
+        run: make test-calls
+
       - name: python coverage
         run: node .github/cadence/coverage-report-check.mjs --format python --report .coverage.json
 

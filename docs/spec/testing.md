@@ -90,6 +90,10 @@ Violations rejected in review even if tests pass.
 
 18. **Behavior is tested exactly: no threshold, no window, no tolerance.** Judging behavior (timing, lag, ordering, counts, state) by a chosen threshold or window means the code under test is incoherent and the test compensates for it. The test feeds input whose right answer is known exactly, in whole units, and asserts exact equality: the code returns the correct data, or it does not. The one exception is floating-point rounding where the expected value is closed-form math that floats cannot hold exactly (logs, decibels, trigonometry); there the slack is rounding only, never a chosen figure. A behavior test that needs a tolerance is a defect in the code or the test, never a number to tune.
 
+19. **A test makes at most 36,000 Python function calls, its setup and teardown included.** What one test builds and another builds identically is built once and shared: an app, a client, a fake daemon, a parsed fixture. A test builds its own copy only of what it changes.
+
+    `scripts/gates/testing/check_test_calls.py` refuses any test over the limit, by node id. The reading counts every function the interpreter starts, in any thread, across the test: work done, not time taken. The gate runs each test file a commit touches alone, twice in one process, and reads the second pass, so setup that happens once is charged to no test; `make test-calls` runs it over every test file.
+
 ## Speed is a correctness property
 
 The offline suite exists to be run on every commit. A test that waits on a wall clock is defective whatever it covers and whatever it passes, and it is struck on sight. Coverage is not a defense. What it pinned is re-pinned fast through the ordinary spec lane, or it stays unpinned. The owner strikes it directly and needs no spec lane to do it.

@@ -1,6 +1,6 @@
 VENV := .venv/bin
 
-.PHONY: lint jscpd lint-js pytest-offline test test-live test-e2e test-js check manual mutate
+.PHONY: lint jscpd lint-js pytest-offline test test-calls test-live test-e2e test-js check manual mutate
 
 lint:
 	$(VENV)/ruff check hqptuner tests scripts
@@ -101,10 +101,15 @@ pytest-offline:
 # over its previous one on the branch, or exceeds 40 ms with none, and records
 # only the readings that passed (scripts/gates/testing/check_idle.py).
 # That reading counts every delay a shared runner adds, so CI sets
-# IDLE_GATE=off. The clock probe records each real-clock timeout that ran out,
-# a reading the same on any machine, and the fifth line refuses any test with
-# one (scripts/gates/testing/check_clock_waits.py). The suite deadline aborts a run
-# still going at the third line's bar, so a hung suite fails instead of hanging.
+# IDLE_GATE=off. The next line reads no report: it runs each test file that
+# differs from HEAD alone, twice in one process, and refuses any test over
+# 36,000 Python function calls in the second pass, a count of work done that is
+# the same on any machine (scripts/gates/testing/check_test_calls.py);
+# `make test-calls` runs it over every test file. The clock probe records each
+# real-clock timeout that ran out, a reading the same on any machine, and the
+# sixth line refuses any test with one (scripts/gates/testing/check_clock_waits.py).
+# The suite deadline aborts a run still going at the third line's bar, so a hung
+# suite fails instead of hanging.
 IDLE_GATE ?= on
 
 test: pytest-offline
@@ -112,7 +117,11 @@ test: pytest-offline
 	$(VENV)/python scripts/gates/testing/check_coverage_floor.py
 	$(VENV)/python scripts/gates/testing/check_suite_time.py
 	$(if $(filter off,$(IDLE_GATE)),,$(VENV)/python scripts/gates/testing/check_idle.py)
+	$(VENV)/python scripts/gates/testing/check_test_calls.py
 	$(VENV)/python scripts/gates/testing/check_clock_waits.py
+
+test-calls:
+	$(VENV)/python scripts/gates/testing/check_test_calls.py --all
 
 test-live:
 	$(VENV)/pytest -m "$(LIVE_MARKERS)" -q

@@ -126,6 +126,16 @@ repos:
         pass_filenames: false
         always_run: true
 
+      # Runs each staged offline test file alone, twice in one process, and
+      # refuses any test over 36,000 Python function calls in the second pass.
+      # It reads no report the pytest hook writes.
+      - id: test-calls
+        name: per-test function calls against the limit
+        entry: .venv/bin/python scripts/gates/testing/check_test_calls.py
+        language: system
+        types: [python]
+        files: ^tests/
+
       # Reads the clock report the pytest hook writes; a red suite is not
       # judged, so this reports the red rather than a wait.
       - id: clock-waits
