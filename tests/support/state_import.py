@@ -15,11 +15,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from apps import app_under_test
 from fastapi.testclient import TestClient
 from httpx import Response
-from virtual_clock import VirtualClock
 
-from hqptuner.api.factory import create_app
 from hqptuner.config import Config
 from hqptuner.presets.store.export import state_archive
 from hqptuner.presets.store.live import LivePresetStore, LiveRecord
@@ -133,10 +132,11 @@ def bare_client(cfg: Config, *, raise_server_exceptions: bool = True) -> TestCli
     """The REST app over ``cfg``, its lifespan never started.
 
     An import is disk work the routes do themselves, so no connect loop is needed. With the control port closed, a
-    running loop dials again on every virtual second for as long as a request is in flight, so the work counted would
-    follow how long the request takes, and differ from run to run.
+    running loop dials again on every virtual second whenever no request is in flight, and the clock holds time still
+    only inside a request, so the work counted would follow the real time spent between and around requests, and
+    differ from run to run.
     """
-    return TestClient(create_app(cfg, VirtualClock()), raise_server_exceptions=raise_server_exceptions)
+    return TestClient(app_under_test(cfg), raise_server_exceptions=raise_server_exceptions)
 
 
 @pytest.fixture

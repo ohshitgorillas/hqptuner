@@ -12,14 +12,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from apps import app_under_test, connection_stands, live_app, settled, wait_for_api
 from apps import closed_port as build_closed_port
-from apps import connection_stands, live_app, settled, wait_for_api
 from conftest import spawn_threaded_daemon
 from fake_control import DEFAULTS, CommandHooks, serve_shared
 from fastapi.testclient import TestClient
 from virtual_clock import VirtualClock
 
-from hqptuner.api.factory import create_app
 from hqptuner.conf.httpconf import HttpConfigClient
 from hqptuner.config import Config
 from hqptuner.core.manager import ConnectionManager
@@ -56,7 +55,7 @@ def app(daemon: dict[str, Any], tmp_path: Path, port: int, debug_log: Path | Non
         hqp_home="/x/home",
         debug_log=debug_log,
     )
-    with TestClient(create_app(cfg, VirtualClock())) as client:
+    with TestClient(app_under_test(cfg)) as client:
         yield client
 
 
@@ -140,7 +139,7 @@ def daemonless_api(closed_port: int) -> Iterator[Callable[..., TestClient]]:
         cfg = Config(hqp_host="127.0.0.1", hqp_control_port=closed_port, hqp_username="", hqp_password="")
         for field, path in files.items():
             setattr(cfg, field, path)
-        client = TestClient(create_app(cfg, clock or VirtualClock()))
+        client = TestClient(app_under_test(cfg, clock))
         clients.append(client)
         client.__enter__()
         return client
@@ -219,7 +218,7 @@ def api_client() -> Iterator[TestClient]:
     no credentials) — for the routes whose behavior is guards and buffering
     rather than daemon traffic."""
     cfg = Config(hqp_host="127.0.0.1", hqp_control_port=build_closed_port())
-    with TestClient(create_app(cfg, VirtualClock())) as test_client:
+    with TestClient(app_under_test(cfg)) as test_client:
         yield test_client
 
 
@@ -253,5 +252,5 @@ def http_client(http_daemon: dict[str, Any], tmp_path: Path, closed_port: int) -
         autopilot_file=tmp_path / "autopilot.json",
         hqp_home="/x/home",
     )
-    with TestClient(create_app(cfg, VirtualClock())) as test_client:
+    with TestClient(app_under_test(cfg)) as test_client:
         yield test_client

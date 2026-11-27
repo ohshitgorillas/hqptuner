@@ -15,6 +15,7 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from narrow import FixtureError
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from virtual_clock import VirtualClock
 
 from hqptuner.api.factory import create_app
@@ -30,6 +31,51 @@ READY_CEILING = 30.0
 
 #: The phases health reports while a control connection stands.
 STANDING_PHASES = frozenset({"Reachable", "Ready"})
+
+
+class HoldsClock:
+    """ASGI middleware that holds the app's clock across each HTTP request, from its first byte to its last.
+
+    A route that is a plain ``def`` runs on a worker thread, which the clock cannot see: with the request unheld, every
+    task it does know could be waiting on it, and time would jump to a deadline while the route is still working. An
+    event stream is held only until its response begins: the cases that read one move time while it is open, and it
+    waits on nothing but the queue the app feeds it. A websocket is never held, for the same reason.
+    """
+
+    def __init__(self, app: ASGIApp, clock: VirtualClock) -> None:
+        self.app = app
+        self.clock = clock
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        with self.clock.hold() as hold:
+
+            async def releasing_a_stream(message: Message) -> None:
+                if message["type"] == "http.response.start" and _is_event_stream(message["headers"]):
+                    hold.release()
+                await send(message)
+
+            await self.app(scope, receive, releasing_a_stream)
+
+
+def _is_event_stream(headers: list[tuple[bytes, bytes]]) -> bool:
+    """Whether the response headers say the body is a server-sent event stream."""
+    return any(name == b"content-type" and value.startswith(b"text/event-stream") for name, value in headers)
+
+
+def app_under_test(cfg: Config, clock: VirtualClock | None = None) -> FastAPI:
+    """The REST app over ``cfg`` on ``clock`` (a fresh `VirtualClock` if none), holding that clock across each request.
+
+    Time stands still for as long as a request is in flight and the request is not itself waiting on the clock, so the
+    background loops do not spin through virtual time while a route works, and what a test is charged does not follow
+    how many real milliseconds the route took.
+    """
+    clock = clock or VirtualClock()
+    app = create_app(cfg, clock)
+    app.add_middleware(HoldsClock, clock=clock)
+    return app
 
 
 def _phase(client: TestClient) -> str:
@@ -159,7 +205,7 @@ def served_settings(tmp_path: Path, settings: dict[str, Any], group: str) -> dic
     shutil.copytree(METADATA_MIN, data_dir)
     (data_dir / "settings.json").write_text(json.dumps(settings), encoding="utf-8")
     cfg = Config(hqp_host="127.0.0.1", hqp_control_port=closed_port(), data_dir=data_dir)
-    with TestClient(create_app(cfg, VirtualClock())) as client:
+    with TestClient(app_under_test(cfg)) as client:
         table: dict[str, Any] = client.get("/api/metadata").json()["settings"][group]
     return table
 
@@ -192,7 +238,7 @@ def live_app(
         cfg = replace(cfg, request_timeout=request_timeout)
     if poll_interval is not None:
         cfg = replace(cfg, poll_interval=poll_interval)
-    with TestClient(create_app(cfg, VirtualClock())) as client:
+    with TestClient(app_under_test(cfg)) as client:
         wait_for_api(client, connection_stands)
         yield client
 
