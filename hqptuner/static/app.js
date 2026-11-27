@@ -3,7 +3,7 @@
 // (rail, page, one drawer per rail stage over the page, each drawn from its registered schema, the page's plate-level
 // popovers, and the option list a chain picker opens over the body with its hover tip), the Settings body the gear
 // swaps in, the Snapshot builder's body with the same option list and tip for its list pickers, the Profile builder's
-// body, or the empty body any other builder swaps in. Under the body, a hairline and the bottom bar. The connection
+// body, the Station builder's body, or the empty body any other builder swaps in. Under the body, a hairline and the bottom bar. The connection
 // panel the brand knob opens is a sheet over the body. The faceplate theme is stamped on the document root before the
 // first render.
 import { html, mount, watchGestures } from "./lib/dom.js";
@@ -21,6 +21,7 @@ import { ListTip } from "./components/faceplate/lists/Tip.js";
 import { SettingsBody } from "./components/faceplate/settings/SettingsBody.js";
 import { SnapshotBuilder } from "./components/faceplate/builders/SnapshotBuilder.js";
 import { ProfileBuilder } from "./components/faceplate/builders/ProfileBuilder.js";
+import { StationBuilder } from "./components/faceplate/builders/StationBuilder.js";
 import { Switcher } from "./components/faceplate/bottom/Switcher.js";
 import { ConnPanel } from "./components/faceplate/ConnPanel.js";
 import { AlertLines } from "./components/faceplate/AlertLines.js";
@@ -66,8 +67,8 @@ function ChainBody() {
 }
 
 /**
- * The body for a name: the chain, Settings, the Snapshot builder, the Profile builder, or an empty body named for the
- * builder.
+ * The body for a name: the chain, Settings, the Snapshot builder, the Profile builder, the Station builder, or an empty
+ * body named for the builder.
  *
  * @param {string} shown
  */
@@ -83,6 +84,7 @@ function shownBody(shown) {
     `;
   }
   if (shown === "profile") return html`<${ProfileBuilder} />`;
+  if (shown === "station") return html`<${StationBuilder} />`;
   return html`<div class="body" data-body=${shown}></div>`;
 }
 
