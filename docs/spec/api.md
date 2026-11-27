@@ -72,6 +72,10 @@ The registered read-only fields are `profiles`, `active_preset`, `device_caps`, 
 
 The client stages pipeline rows only. The server's pending buffer derives their count and owns rows and count as one edit. At 128 rows the page stops offering the add button; there is no refusal message. At the minimum it does not offer the remove button.
 
+## Deleting a station
+
+`DELETE /api/preset/{name}` deletes a station and every record kept under its name (`docs/spec/state.md` "Preset operations"), and answers 200 with `{"deleted": <name>}`. It is never refused for the station being the loaded one: the active pointer clears and the engine keeps running what it runs. It sends no restore, and sets no idle gate. The refusals are `not_found` (no station holds the name), `name_invalid`, `daemon_read_failed` (the daemon's settings archive could not be read, or its delete failed), `daemon_write_failed` (the daemon still lists the mirror after its delete) and `store_unwritable`. A refusal from the daemon's mirror leaves every local record in place.
+
 ## Errors
 
 Every refusal the REST API sends is `{"detail": ..., "code": ...}`. `detail` is FastAPI's field, a sentence or the live lane's per-field reasons dict, user-facing and reworded at will; nothing branches on it and no test asserts it (`docs/spec/testing.md` rule 9). `code` is the stable identifier a client acts on. The status is a property of the code, so a route names the cause and never picks a status.
