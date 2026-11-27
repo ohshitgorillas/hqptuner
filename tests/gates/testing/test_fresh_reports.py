@@ -3,14 +3,18 @@
 A run that is killed or crashes leaves the previous run's result files on disk,
 and a check reading them would pass on old results. Each run therefore stamps
 its start: ``scripts/pytest_plugins/run_stamp.py`` is a pytest plugin loaded
-with ``-p run_stamp`` that writes ``.pytest-run.json`` in the run's root
-directory. ``scripts/gates/testing/check_fresh_reports.py`` offers
-``check(stamp, reports) -> int``: 1 when a report is missing or older than the
-run the stamp records, 0 otherwise, naming each offending report on stdout.
+with ``-p run_stamp`` whose session-start hook writes ``.pytest-run.json`` in
+the run's root directory. ``scripts/gates/testing/check_fresh_reports.py``
+offers ``check(stamp, reports) -> int``: 1 when a report is missing or older
+than the run the stamp records, 0 otherwise, naming each offending report on
+stdout.
 
 What the stamp holds is the plugin's own business, so every case gets its stamp
-from a real run of the plugin, in-process through ``pytester`` over a throwaway
-rootdir, and observes it only through the gate.
+from the plugin's own session-start hook, handed a real pytest ``Session``
+rooted in a throwaway directory, once for each run, and observes it only through
+the gate. A run that crashes is one whose start hook ran and nothing after it
+did, so no later hook is called. Starting a whole pytest run for the stamp costs
+hundreds of thousands of function calls and adds nothing to what the hook writes.
 """
 
 import importlib.util
@@ -19,9 +23,8 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+import run_stamp
 from narrow import FixtureError
-
-pytest_plugins = ["pytester"]
 
 #: The gate script under test, found relative to this file rather than through
 #: an import: it lives in ``scripts/gates/testing/``, outside any package.
@@ -46,42 +49,33 @@ STAMP = ".pytest-run.json"
 JUNIT = ".pytest-junit.xml"
 COVERAGE = ".coverage.json"
 
-INI = """
-[pytest]
-asyncio_default_fixture_loop_scope = function
-"""
 
-#: A suite that passes and writes nothing.
-PLAIN_SUITE = """
-def test_passes():
-    pass
-"""
-
-#: A suite that crashes before any test runs: its only module fails to import.
-CRASHING_SUITE = """
-raise RuntimeError("the run crashes while collecting")
-"""
-
-
-def _run(pytester: pytest.Pytester, suite: str) -> Path:
-    """Runs ``suite`` with the plugin loaded; the stamp path in the run's root."""
-    path = pytester.makepyfile(test_suite=suite)
-    pytester.runpytest_inprocess("-p", "run_stamp", str(path))
-    return pytester.path / STAMP
+#: The pytest setting that stops a config loading every plugin the environment installs.
+PLUGIN_AUTOLOAD = "PYTEST_DISABLE_PLUGIN_AUTOLOAD"
 
 
 @pytest.fixture
-def rootdir(pytester: pytest.Pytester) -> Path:
-    pytester.makeini(INI)
-    return pytester.path
+def session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> pytest.Session:
+    """A pytest session rooted in the throwaway directory, its config loading none of the environment's plugins.
+
+    The directory is also the working directory, so the config finds no ini file
+    above it to read and no conftest to load.
+    """
+    monkeypatch.setenv(PLUGIN_AUTOLOAD, "1")
+    monkeypatch.chdir(tmp_path)
+    return pytest.Session.from_config(pytest.Config.fromdictargs({}, ["--rootdir", str(tmp_path)]))
 
 
-def test_reports_the_last_run_left_fail_the_check_once_a_run_that_crashes_has_started(
-    pytester: pytest.Pytester, rootdir: Path
-) -> None:
-    _run(pytester, PLAIN_SUITE)
-    reports = [(rootdir / name) for name in (JUNIT, COVERAGE)]
+def _start_run(session: pytest.Session) -> Path:
+    """Starts a run in the session's root through the plugin's start hook; the stamp path in that root."""
+    run_stamp.pytest_sessionstart(session)
+    return session.config.rootpath / STAMP
+
+
+def test_reports_the_last_run_left_fail_the_check_once_a_run_that_crashes_has_started(session: pytest.Session) -> None:
+    _start_run(session)
+    reports = [(session.config.rootpath / name) for name in (JUNIT, COVERAGE)]
     for report in reports:
         report.write_text("{}", encoding="utf-8")
-    stamp = _run(pytester, CRASHING_SUITE)
+    stamp = _start_run(session)
     assert CHECK(stamp, reports) == 1
