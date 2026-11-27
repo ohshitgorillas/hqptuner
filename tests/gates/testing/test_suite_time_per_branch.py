@@ -1,14 +1,16 @@
-"""The suite-time gate keeps one baseline per branch.
+"""The suite gate keeps one bar per branch.
 
 Several branches of this repository are checked out at once, each in its own
 git worktree, all sharing one main checkout. A green run on a branch is judged
 against that branch's last green run and recorded into it alone; a run on any
 other branch, in any other worktree or in the same one after a switch, neither
-reads that baseline nor moves it. A branch with no baseline of its own is judged
-against the baseline of the recorded branch nearest ``HEAD`` in history, fewest
+reads that bar nor moves it. A branch with no bar of its own is judged
+against the bar of the recorded branch nearest ``HEAD`` in history, fewest
 commits on ``HEAD`` not on it first, then fewest commits on it not on ``HEAD``,
-as git itself counts them; once it has passed, its baseline is its own. Each
-run deletes the baseline of every branch that no longer exists.
+as git itself counts them; once it has passed, its bar is its own. Each
+run deletes the bar of every branch that no longer exists. A bar is the CPU the
+run spent, which is what each run's stamp records; the junit report's wall time
+is no part of the verdict.
 
 Each case builds a miniature repository under ``tmp_path`` in git's own on-disk
 format, written from tables rather than by running git: a main checkout whose
@@ -26,9 +28,9 @@ A copy of this checkout's gate script sits in every tree at the path
 ``make test`` runs it from, beside a copy of ``scripts/git_checkout.py`` it
 loads, and each run loads that copy afresh and calls its CLI
 entry ``main([])``, so the gate judges the tree it lives in as ``make test``
-would. The junit report it reads is written where ``make test`` writes it.
-Observable contract is the sequence of exit codes; nothing here reads the
-gate's internals or the baseline files it writes.
+would. The junit report and the run stamp it reads are written where ``make
+test`` writes them. Observable contract is the sequence of exit codes; nothing
+here reads the gate's internals or the bar files it writes.
 
 Every ambient ``GIT_*`` name is dropped and ``HOME`` and git's global and system
 configuration point into ``tmp_path``, so a gate
@@ -37,6 +39,7 @@ that asks git itself sees only the miniature repository.
 
 import hashlib
 import importlib.util
+import json
 import os
 import shutil
 import zlib
@@ -56,20 +59,25 @@ SOURCE_ROOT = Path(__file__).resolve().parents[3]
 #: it runs in (``--junitxml=.pytest-junit.xml`` in the Makefile).
 REPORT_REL = Path(".pytest-junit.xml")
 
-#: The first green run's wall time, which seeds a branch's baseline.
+#: The first green run's CPU, which seeds a branch's bar.
 SEED_SECONDS = 50.0
 
 #: 7.5 s over ``SEED_SECONDS``: past the escalate band, short of the reject
-#: band, so a run of this length against a 50.0 s baseline fails without accept.
+#: band, so a run of this length against a 50.0 s bar fails without accept.
 ESCALATED_SECONDS = 57.5
 
 #: Well under ``SEED_SECONDS``: a run of this length passes against it and, on
-#: the branch it ran on, becomes that branch's baseline.
+#: the branch it ran on, becomes that branch's bar.
 FAST_SECONDS = 40.0
 
 #: 2.5 s under ``SEED_SECONDS`` and 7.5 s over ``FAST_SECONDS``: passes against
 #: the first, fails without accept against the second.
 BETWEEN_SECONDS = 47.5
+
+#: Where ``make test`` writes the run stamp, and the wall time every case's junit
+#: report carries: far from every CPU figure, so a verdict that followed it shows.
+STAMP_REL = Path(".pytest-run.json")
+WALL_SECONDS = 12.0
 
 #: A non-bare repository's config, as ``git init`` writes it.
 GIT_CONFIG = "[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n"
@@ -198,20 +206,22 @@ def worktree_on_v2(repo: Path) -> Path:
 
 
 def run_gate(tree: Path, seconds: float, env: dict[str, str]) -> int:
-    """One green ``make test`` in ``tree`` taking ``seconds``, then the gate as ``make test`` runs it under ``env``.
+    """One green ``make test`` in ``tree`` spending ``seconds`` of CPU, then the gate run as ``make test`` runs it.
 
     The report is shaped the way pytest's ``--junitxml`` writes one: ``time`` on
     the ``testsuite`` element is the session's wall time, and no test failed.
+    The stamp holds the CPU the session spent.
     """
     body = (
         '<?xml version="1.0" encoding="utf-8"?>'
         '<testsuites name="pytest tests">'
         f'<testsuite name="pytest" errors="0" failures="0" skipped="0" tests="3" '
-        f'time="{seconds:.3f}" timestamp="2026-09-06T12:00:00.000000+00:00" hostname="probe">'
+        f'time="{WALL_SECONDS:.3f}" timestamp="2026-09-06T12:00:00.000000+00:00" hostname="probe">'
         '<testcase classname="tests.test_probe" name="test_one" time="0.001" />'
         "</testsuite></testsuites>"
     )
     (tree / REPORT_REL).write_text(body, encoding="utf-8")
+    (tree / STAMP_REL).write_text(json.dumps({"start": 0.0, "cpu": seconds}), encoding="utf-8")
     spec = importlib.util.spec_from_file_location("check_suite_time_in_tree", tree / GATE_REL)
     if spec is None or spec.loader is None:
         raise FixtureError(reason=f"no importable gate at {tree / GATE_REL}")
@@ -221,10 +231,10 @@ def run_gate(tree: Path, seconds: float, env: dict[str, str]) -> int:
     return code
 
 
-# --- 1. a run on another branch does not move this branch's baseline -------------
+# --- 1. a run on another branch does not move this branch's bar -------------
 
 
-def test_a_green_run_on_dev_leaves_v2s_baseline_where_v2s_own_last_green_run_put_it(tmp_path: Path) -> None:
+def test_a_green_run_on_dev_leaves_v2s_bar_where_v2s_own_last_green_run_put_it(tmp_path: Path) -> None:
     env = isolated_git_env(tmp_path)
     dev = main_checkout_on_dev(tmp_path)
     v2 = worktree_on_v2(dev)
@@ -237,10 +247,10 @@ def test_a_green_run_on_dev_leaves_v2s_baseline_where_v2s_own_last_green_run_put
     assert codes == [0, 0, 0, 1]
 
 
-# --- 2. a branch with no baseline inherits the nearest recorded branch's ---------
+# --- 2. a branch with no bar inherits the nearest recorded branch's ---------
 
 
-def test_a_branch_with_no_baseline_is_judged_against_the_branch_with_fewest_commits_on_head_not_on_it(
+def test_a_branch_with_no_bar_is_judged_against_the_branch_with_fewest_commits_on_head_not_on_it(
     tmp_path: Path,
 ) -> None:
     env = isolated_git_env(tmp_path)
@@ -253,10 +263,10 @@ def test_a_branch_with_no_baseline_is_judged_against_the_branch_with_fewest_comm
     assert run_gate(repo, ESCALATED_SECONDS, env) == 1
 
 
-# --- 3. a run deletes the baseline of every branch that no longer exists ---------
+# --- 3. a run deletes the bar of every branch that no longer exists ---------
 
 
-def test_a_deleted_branchs_baseline_is_gone_after_a_run_so_a_new_branch_of_that_name_meets_the_nearest_bar_instead(
+def test_a_deleted_branchs_bar_is_gone_after_a_run_so_a_new_branch_of_that_name_meets_the_nearest_bar_instead(
     tmp_path: Path,
 ) -> None:
     env = isolated_git_env(tmp_path)

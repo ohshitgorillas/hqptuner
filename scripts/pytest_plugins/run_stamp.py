@@ -3,7 +3,10 @@
 
 The stamp is written at session start, before collection, so a run that later
 crashes or is killed has still stamped; ``scripts/gates/testing/check_fresh_reports.py``
-then refuses every report older than it.
+then refuses every report older than it. At session finish the stamp also holds
+the CPU the session spent (``cpu``), this process's CPU time plus its reaped
+children's from session start, which ``scripts/gates/testing/check_suite_time.py``
+judges against its bar.
 
 Loaded by ``-p run_stamp`` with ``scripts/pytest_plugins`` on ``PYTHONPATH``.
 """
@@ -13,13 +16,12 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import resource
 import threading
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    import pytest
+import pytest
 
 #: pytest finds the hooks below by name, never by reference; naming them here is
 #: what tells a static dead-code sweep they are live.
@@ -34,6 +36,10 @@ TASKS = Path("/proc/self/task")
 
 #: The main thread's native id and its CPU-wait at session start, set by the start hook.
 _MAIN: list[tuple[int, float]] = []
+
+#: Where a session keeps the process's CPU time at its start, on its own config, so a
+#: session started inside this process afterwards leaves it alone.
+CPU_AT_START = pytest.StashKey[float]()
 
 
 #: More bytes than a ``schedstat`` holds: three decimal counters on one line.
@@ -91,17 +97,24 @@ def main_thread_wait() -> float:
     return cpu_wait(thread) - at_start
 
 
+def cpu_seconds() -> float:
+    """Return this process's CPU time plus its reaped children's, in seconds."""
+    children = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return time.process_time() + children.ru_utime + children.ru_stime
+
+
 def pytest_sessionstart(session: pytest.Session) -> None:
     """Write the stamp: the run's start, in seconds since the epoch."""
     thread = threading.get_native_id()
     _MAIN[:] = [(thread, cpu_wait(thread))]
+    session.config.stash[CPU_AT_START] = cpu_seconds()
     stamp = session.config.rootpath / STAMP_NAME
     stamp.write_text(json.dumps({"start": time.time()}) + "\n", encoding="utf-8")
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
-    """Add the main thread's CPU-wait over the run to the stamp."""
+    """Add the CPU the session spent to the stamp."""
     stamp = session.config.rootpath / STAMP_NAME
     recorded = json.loads(stamp.read_text(encoding="utf-8"))
-    recorded["cpu_wait"] = main_thread_wait()
+    recorded["cpu"] = cpu_seconds() - session.config.stash[CPU_AT_START]
     stamp.write_text(json.dumps(recorded) + "\n", encoding="utf-8")

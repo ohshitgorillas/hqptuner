@@ -1,17 +1,19 @@
 """When the suite deadline aborts an offline run, and what the abort leaves behind.
 
 ``scripts/suite_deadline.py`` is a pytest plugin loaded with ``-p suite_deadline``.
-It holds a run to the bar ``scripts/gates/testing/check_suite_time.py`` rejects
-at, ten seconds past the last green run's wall time, read from the baseline that
-gate keeps. Past it, the run is terminated with a nonzero exit code after the
-stack of every thread is dumped.
+It holds a run to a wall-clock bar while it is still going: ten seconds past the
+wall time of the run that set the bar ``scripts/gates/testing/check_suite_time.py``
+keeps, which the bar file records beside its CPU figure. Past it, the run is
+terminated with a nonzero exit code after the stack of every thread is dumped. A
+bar with no wall time arms nothing.
 
 Two seams carry the contract:
 
 - ``deadline(baseline) -> float | None``: the seconds after session start at
-  which the run is aborted, or ``None`` when no baseline is recorded. These
-  cases let the gate itself write the baseline, through its ``check(report,
-  baseline)`` seam, from a hand-built junit report.
+  which the run is aborted, or ``None`` when the bar holds no wall time. These
+  cases let the gate itself write the bar, through its ``check(report, baseline,
+  measured)`` seam, from a hand-built junit report, and hand-write one with no
+  wall time.
 - ``watch(seconds, finished, *, dump_to, terminate)``: waits on ``finished``
   (the ``threading.Event`` protocol, ``wait(timeout) -> bool``) for ``seconds``;
   a run still going when the wait runs out has every thread's stack written to
@@ -21,6 +23,7 @@ Two seams carry the contract:
 """
 
 import importlib.util
+import json
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -42,11 +45,16 @@ def _load_gate() -> ModuleType:
     return module
 
 
-RECORD_GREEN_RUN: Callable[[Path, Path], int] = _load_gate().check
+_GATE = _load_gate()
+RECORD_GREEN_RUN: Callable[..., int] = _GATE.check
+MEASURED: Callable[[float], object] = _GATE.Measured
+
+#: The CPU of the green run that sets the bar, apart from its wall time.
+CPU_SECONDS = 31.0
 
 
 def _recorded_baseline(tmp_path: Path, seconds: float) -> Path:
-    """A baseline the suite-time gate wrote from one green run of ``seconds`` wall time."""
+    """A bar the suite gate wrote from one green run of ``seconds`` wall time, which spent ``CPU_SECONDS`` of CPU."""
     report = tmp_path / "junit.xml"
     report.write_text(
         '<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests">'
@@ -55,17 +63,30 @@ def _recorded_baseline(tmp_path: Path, seconds: float) -> Path:
         "</testsuite></testsuites>",
         encoding="utf-8",
     )
-    baseline = tmp_path / "suite-time.json"
-    if RECORD_GREEN_RUN(report, baseline) != 0:
+    baseline = tmp_path / "suite-cpu.json"
+    if RECORD_GREEN_RUN(report, baseline, MEASURED(CPU_SECONDS)) != 0:
         raise FixtureError(reason=f"the suite-time gate refused a first green run of {seconds} s")
     return baseline
 
 
 @pytest.mark.parametrize(("recorded", "expected"), [(50.0, 60.0), (120.0, 130.0)])
-def test_the_deadline_is_ten_seconds_past_the_wall_time_the_suite_time_gate_recorded(
+def test_the_deadline_is_ten_seconds_past_the_wall_time_the_suite_gate_recorded_beside_the_cpu(
     tmp_path: Path, *, recorded: float, expected: float
 ) -> None:
     assert suite_deadline.deadline(_recorded_baseline(tmp_path, recorded)) == expected
+
+
+@pytest.mark.parametrize(
+    ("bar", "expected"),
+    [({"seconds": 40.0, "wall": 50.0}, 60.0), ({"seconds": 40.0}, None)],
+    ids=["a bar with a wall time", "a bar with none"],
+)
+def test_a_bar_with_no_wall_time_arms_no_deadline(
+    tmp_path: Path, *, bar: dict[str, float], expected: float | None
+) -> None:
+    path = tmp_path / "suite-cpu.json"
+    path.write_text(json.dumps(bar), encoding="utf-8")
+    assert suite_deadline.deadline(path) == expected
 
 
 class _Finished:

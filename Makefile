@@ -90,11 +90,13 @@ pytest-offline:
 # crashed leaves the previous run's reports behind, and the gates after it
 # would pass on those. The coverage floor is per file and lives in the gate on
 # the second line, not in --cov-fail-under, so a failing suite reports first.
-# The junit report carries the suite's wall time; the third line holds it to
-# a bar a green run never raises (scripts/gates/testing/check_suite_time.py),
-# one per branch; a branch with none is judged against the bar of the recorded
-# branch nearest it in history, and the bars of deleted branches are removed
-# on every run. The idle probe measures each test's wall time less its CPU time
+# The run stamp carries the CPU the run spent, this process's plus its reaped
+# children's; the third line holds that figure to a bar a green run never
+# raises (scripts/gates/testing/check_suite_time.py), one per branch, so host
+# load does not move it; a branch with none is judged against the bar of the
+# recorded branch nearest it in history, and the bars of deleted branches are
+# removed on every run. A refusal says where the CPU went, from each test's CPU
+# the idle probe records. The idle probe measures each test's wall time less its CPU time
 # less the time every thread of the process waited for a CPU, sampled at the
 # test's start, either side of its call and at its end, and writes a second
 # report; the fourth line fails any test whose reading rises more than 40 ms
@@ -108,8 +110,8 @@ pytest-offline:
 # `make test-calls` runs it over every test file. The clock probe records each
 # real-clock timeout that ran out, a reading the same on any machine, and the
 # sixth line refuses any test with one (scripts/gates/testing/check_clock_waits.py).
-# The suite deadline aborts a run still going at the third line's bar, so a hung
-# suite fails instead of hanging.
+# The suite deadline aborts a run still going 10 s past the wall time of the run
+# that set the third line's bar, so a hung suite fails instead of hanging.
 IDLE_GATE ?= on
 
 test: pytest-offline

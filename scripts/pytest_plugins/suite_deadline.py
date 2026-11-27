@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Pytest plugin: abort an offline run once it is past the suite-time gate's bar.
 
-``scripts/gates/testing/check_suite_time.py`` rejects a run ``REJECT`` seconds or
-more slower than its bar, but it judges the junit report, so it only
-sees a run that ended; a hung suite never reaches it. This plugin holds the run
-to the same bar while it is still going: at session start it reads the bar the
-gate would judge the run by, the branch's own or else the one it inherits from
-its nearest recorded branch, and a run still going at the bar has every
-thread's stack dumped to stderr and the process ended with exit status 1. With
-no bar recorded there is no deadline.
+``scripts/gates/testing/check_suite_time.py`` rejects a run ``REJECT`` CPU seconds
+or more over its bar, but it judges a run that ended; a hung suite never reaches
+it, and a hung run spends no CPU. This plugin holds the run to the wall clock
+while it is still going: at session start it reads the bar the gate would judge
+the run by, the branch's own or else the one it inherits from its nearest
+recorded branch, and the wall time of the run that set it. A run still going
+``REJECT`` seconds past that wall time, extended by every second the main thread
+waited for a CPU, has every thread's stack dumped to stderr and the process
+ended with exit status 1. With no bar recorded, or a bar with no wall time,
+there is no deadline.
 
 Loaded by ``-p suite_deadline`` with ``scripts/pytest_plugins`` on ``PYTHONPATH``.
 """
@@ -58,7 +60,7 @@ def _load_gate() -> ModuleType:
 _GATE = _load_gate()
 REJECT: float = _GATE.REJECT
 bar_in_force: Callable[[Path], Path] = _GATE.bar_in_force
-read_baseline: Callable[[Path], float | None] = _GATE.read_baseline
+read_wall: Callable[[Path], float | None] = _GATE.read_wall
 
 #: Set at session finish, so a run that ends in time disarms the watch.
 _FINISHED = threading.Event()
@@ -73,9 +75,9 @@ class Finished(Protocol):
 
 
 def deadline(baseline: Path) -> float | None:
-    """Return the seconds after session start at which the run is aborted, or None with no baseline."""
-    last = read_baseline(baseline)
-    return None if last is None else last + REJECT
+    """Return the seconds after session start at which the run is aborted, or None when the bar holds no wall time."""
+    wall = read_wall(baseline)
+    return None if wall is None else wall + REJECT
 
 
 def _no_wait() -> float:

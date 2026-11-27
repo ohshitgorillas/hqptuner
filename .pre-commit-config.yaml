@@ -108,10 +108,10 @@ repos:
         pass_filenames: false
         always_run: true
 
-      # Reads the junit report the pytest hook writes; a red suite is not
-      # judged, so this reports the red rather than a time.
+      # Reads the junit report and the run stamp the pytest hook writes; a red
+      # suite is not judged, so this reports the red rather than a CPU figure.
       - id: suite-time
-        name: suite wall time against its bar
+        name: suite CPU against its bar
         entry: .venv/bin/python scripts/gates/testing/check_suite_time.py
         language: system
         pass_filenames: false

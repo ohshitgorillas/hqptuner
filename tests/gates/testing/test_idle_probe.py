@@ -2,7 +2,7 @@
 
 ``scripts/idle_probe.py`` is a pytest plugin loaded with ``-p idle_probe``. It
 reads three clocks at the start and at the end of each test: wall time, the CPU
-time of the process plus its reaped children (``cpu_seconds``), and the time
+time of the process plus its reaped children (``run_stamp.cpu_seconds``), and the time
 every thread of the process has sat ready to run but waiting for a CPU (the
 second field of each thread's schedstat, summed by ``WaitClock``).
 ``Reading(wall, cpu, cpu_wait)`` holds one such reading in seconds, and
