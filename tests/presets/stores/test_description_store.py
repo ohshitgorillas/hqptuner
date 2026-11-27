@@ -43,6 +43,13 @@ NAME = "Living Room"
 TEXT = "Wide stereo, gentle tilt below 200 Hz."
 
 
+#: A store file holding 255 profiles, and one holding 256, the most a store may hold: hand-written once, the way
+#: another HQPTuner would have left them, because a write reads and cleans every entry already stored, so
+#: building them with 255 writes costs a read of the whole store for each.
+ALL_BUT_ONE_PROFILE = stamped_descriptions({f"profile-{i}": description_entry("note") for i in range(255)})
+FULL_STORE = stamped_descriptions({f"profile-{i}": description_entry("note") for i in range(256)})
+
+
 def store_at(tmp_path: Path) -> DescriptionStore:
     return DescriptionStore(tmp_path / "descriptions.json")
 
@@ -187,27 +194,21 @@ def test_a_refused_text_leaves_the_previous_text_in_place(tmp_path: Path) -> Non
 
 
 def test_exactly_256_profiles_are_accepted(tmp_path: Path) -> None:
-    store = store_at(tmp_path)
-    for i in range(255):
-        store.write(f"profile-{i}", "note")
-    assert len(store.write("profile-255", "note")) == 256
+    seed_descriptions(tmp_path, ALL_BUT_ONE_PROFILE.decode())
+    assert len(store_at(tmp_path).write("profile-255", "note")) == 256
 
 
 def test_a_257th_profile_is_refused(tmp_path: Path) -> None:
-    store = store_at(tmp_path)
-    for i in range(256):
-        store.write(f"profile-{i}", "note")
+    seed_descriptions(tmp_path, FULL_STORE.decode())
     with pytest.raises(DescriptionError):
-        store.write("profile-256", "note")
+        store_at(tmp_path).write("profile-256", "note")
 
 
 # A rewrite is not a new profile: the count that matters is how many names the
 # store holds, so the store staying full must not lock out an edit.
 def test_rewriting_a_name_is_allowed_with_the_store_full(tmp_path: Path) -> None:
-    store = store_at(tmp_path)
-    for i in range(256):
-        store.write(f"profile-{i}", "note")
-    assert store.write("profile-0", "edited")["profile-0"]["text"] == "edited"
+    seed_descriptions(tmp_path, FULL_STORE.decode())
+    assert store_at(tmp_path).write("profile-0", "edited")["profile-0"]["text"] == "edited"
 
 
 # --- a file this HQPTuner did not write ---------------------------------------------
