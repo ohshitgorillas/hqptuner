@@ -28,7 +28,7 @@ from apps import (
     app_under_test,
     closed_port,
     connection_stands,
-    control_config,
+    two_lane_config,
     wait_for_api,
 )
 from conftest import spawn_threaded_daemon
@@ -71,7 +71,7 @@ def audit_rig(root: Path, control_ports: Iterator[int] | None = None) -> Iterato
 
 @dataclass(frozen=True)
 class ControlRig:
-    """One app on one threaded fake 4321 daemon, with no 8088 lane, standing for the whole process.
+    """One app on a threaded fake 4321 daemon and a fake 8088 daemon, with credentials, standing for the whole process.
 
     A case that writes on it does so inside ``used``, and the rig is put back to its start before the next case:
     the daemon's State is the defaults again and its hooks are gone, the staged buffer is empty, the audit log
@@ -130,8 +130,11 @@ def control_rig(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ControlRig
         ports = spawn_threaded_daemon(state=engine, log=log, hooks=hooks)
         port = next(ports)
         stack.callback(next, ports, None)
+        serving = fake_http.spawn(fake_http.state())
+        http = next(serving)
+        stack.callback(next, serving, None)
         client = stack.enter_context(
-            TestClient(app_under_test(replace(control_config(port, root), debug_log=audit_log)))
+            TestClient(app_under_test(replace(two_lane_config(http, port, root), debug_log=audit_log)))
         )
         wait_for_api(client, connection_stands)
         log.clear()
