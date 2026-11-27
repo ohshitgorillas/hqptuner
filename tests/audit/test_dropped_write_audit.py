@@ -15,9 +15,8 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import pytest
-from audit_scenes import Scenes, audit_rig
-from conftest import spawn_threaded_daemon
-from fake_control import DEFAULTS, CommandHooks, CommandLog, OnNextArrival
+from audit_scenes import ControlRig, Scenes
+from fake_control import OnNextArrival
 from fastapi.testclient import TestClient
 
 #: The command a write is read back by, which the fake drops the connection on.
@@ -70,38 +69,53 @@ class Played(NamedTuple):
     audit: list[dict[str, Any]]
 
 
-def play(root: Path, drive: Drive, *, drop: bool) -> Played:
-    """Make ``drive``'s write on an app and a fresh threaded fake 4321 daemon, and read what it left behind. With
-    ``drop`` the connection dies on the first ``State`` after the setter arrives; without it every command is
-    answered, the same write with its readback arriving."""
-    engine = dict(DEFAULTS)
-    log: CommandLog = []
+def play(rig: ControlRig, drive: Drive, *, drop: bool) -> Played:
+    """Make ``drive``'s write on the rig's app and daemon, and read what it left behind. With ``drop`` the connection
+    dies on the first ``State`` after the setter arrives; without it every command is answered, the same write
+    with its readback arriving. The rig is put back to its start when the play is done."""
 
     def arm() -> None:
-        engine["_close"] = READBACK
+        rig.engine["_close"] = READBACK
 
-    hooks: CommandHooks = {drive.setter: OnNextArrival(arm)} if drop else {}
-    with audit_rig(root, spawn_threaded_daemon(state=engine, log=log, hooks=hooks)) as rig:
+    with rig.used():
+        if drop:
+            rig.hooks[drive.setter] = OnNextArrival(arm)
         drive.run(rig.client)
-        commands = [name for name, _attrs in list(log)]
+        commands = [name for name, _attrs in list(rig.log)]
         return Played(commands, rig.client.get("/api/audit").json()["records"])
 
 
-#: The play of a write on a drive, driven once for the whole process and handed to every case that reads it.
-SceneOf = Callable[..., Played]
+class Plays:
+    """The plays of a write on the rig, a play being its evidence.
+
+    A play read by several tests is driven once for the process and handed to each of them, so ``shared`` is the
+    way to ask for it. A play read by one test alone is that test's own work, driven in the test on every run,
+    so ``own`` is the way to ask for it and the cost is the test's."""
+
+    def __init__(self, rig: ControlRig, scenes: Scenes) -> None:
+        self._rig = rig
+        self._scenes = scenes
+
+    def shared(self, drive: Drive, *, drop: bool) -> Played:
+        """The play of ``drive``, driven the first time anything asks for it in the process."""
+        return self._scenes.of(
+            (Path(__file__).name, drive.setter, drive.run.__name__, drop),
+            Played,
+            lambda _root: play(self._rig, drive, drop=drop),
+        )
+
+    def own(self, drive: Drive, *, drop: bool) -> Played:
+        """The play of ``drive``, driven now."""
+        return play(self._rig, drive, drop=drop)
 
 
 @pytest.fixture
-def scene_of(scenes: Scenes) -> SceneOf:
-    def of(drive: Drive, *, drop: bool) -> Played:
-        return scenes.of(
-            (Path(__file__).name, drive.setter, drive.run.__name__, drop),
-            Played,
-            lambda root: play(root, drive, drop=drop),
-        )
+def plays(control_rig: ControlRig, scenes: Scenes) -> Plays:
+    return Plays(control_rig, scenes)
 
-    return of
 
+#: A way to ask for a play: ``Plays.shared`` or ``Plays.own``.
+SceneOf = Callable[..., Played]
 
 #: Whether the connection dies on the write's readback, and the id that says so.
 DROPPED, ANSWERED = True, False
@@ -174,26 +188,26 @@ LIVE_SCENES = [
 
 @pytest.mark.parametrize("drive", LIVE_LANE_SETTER_WRITES.values(), ids=LIVE_LANE_SETTER_WRITES.keys())
 def test_a_live_setter_write_whose_connection_died_before_readback_leaves_its_live_write_row(
-    scene_of: SceneOf, drive: Drive
+    plays: Plays, drive: Drive
 ) -> None:
-    assert count_of_rows(scene_of, drive, LIVE_WRITE) == 1
+    assert count_of_rows(plays.shared, drive, LIVE_WRITE) == 1
 
 
 @pytest.mark.parametrize(("drive", "drop"), LIVE_SCENES)
 def test_a_live_setter_write_is_recorded_as_verified_only_when_its_readback_arrived(
-    scene_of: SceneOf, *, drive: Drive, drop: bool
+    plays: Plays, *, drive: Drive, drop: bool
 ) -> None:
     # a row written as if the readback had confirmed the write is the wrong fix
     # this case exists to catch: the engine never said what it holds
-    assert recorded(scene_of, drive, LIVE_WRITE, "ok", drop=drop) is (not drop)
+    assert recorded(plays.shared, drive, LIVE_WRITE, "ok", drop=drop) is (not drop)
 
 
 @pytest.mark.parametrize(("drive", "drop"), LIVE_SCENES)
 def test_a_live_setter_write_carries_a_null_readback_only_when_its_connection_died_before_it(
-    scene_of: SceneOf, *, drive: Drive, drop: bool
+    plays: Plays, *, drive: Drive, drop: bool
 ) -> None:
     # a readback filled in from the value sent would read as the engine's answer
-    assert readback_is_null(scene_of, drive, LIVE_WRITE, drop=drop) is drop
+    assert readback_is_null(plays.shared, drive, LIVE_WRITE, drop=drop) is drop
 
 
 # --- the volume writes --------------------------------------------------------
@@ -201,9 +215,9 @@ def test_a_live_setter_write_carries_a_null_readback_only_when_its_connection_di
 
 @pytest.mark.parametrize("drive", VOLUME_WRITES.values(), ids=VOLUME_WRITES.keys())
 def test_a_volume_write_whose_connection_died_before_readback_leaves_its_volume_trace_row(
-    scene_of: SceneOf, drive: Drive
+    plays: Plays, drive: Drive
 ) -> None:
-    assert count_of_rows(scene_of, drive, VOLUME_WRITE) == 1
+    assert count_of_rows(plays.shared, drive, VOLUME_WRITE) == 1
 
 
 #: The level the fake reports after an answered ``Volume`` write is the one sent.
@@ -218,11 +232,14 @@ VOLUME_SCENES = [
 
 @pytest.mark.parametrize(("drive", "drop", "expected"), VOLUME_SCENES)
 def test_a_volume_write_carries_the_level_read_back_and_none_when_its_connection_died_before_it(
-    scene_of: SceneOf, *, drive: Drive, drop: bool, expected: float | None
+    plays: Plays, *, drive: Drive, drop: bool, expected: float | None
 ) -> None:
     # the trace tells a write from an observation by the readback it carries; a
     # readback filled in from the level sent would claim the engine confirmed it
-    assert readback_level(scene_of, drive, drop=drop) == expected
+    # a dropped write is also the one the row-count test reads, so its play is shared; an answered one is read here
+    # alone, so it is made here
+    asked = plays.shared if drop else plays.own
+    assert readback_level(asked, drive, drop=drop) == expected
 
 
 # --- a volume write that was never attempted ------------------------------------
@@ -257,8 +274,8 @@ def volume_rows_beside_an_earlier_setting(scene_of: SceneOf, *, drop: bool) -> i
 
 @pytest.mark.parametrize(("drop", "expected"), [(DROPPED, 0), (ANSWERED, 1)], ids=["never-sent", "sent"])
 def test_a_staged_volume_is_traced_only_when_it_was_sent_beside_an_earlier_setting(
-    scene_of: SceneOf, *, drop: bool, expected: int
+    plays: Plays, *, drop: bool, expected: int
 ) -> None:
     # only an attempted volume write is traced: a row for the never-sent volume
     # would claim a level went to the engine when the connection died first
-    assert volume_rows_beside_an_earlier_setting(scene_of, drop=drop) == expected
+    assert volume_rows_beside_an_earlier_setting(plays.own, drop=drop) == expected

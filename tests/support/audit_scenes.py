@@ -6,21 +6,36 @@ drives a scene once, on an app of its own that is closed before the evidence is 
 for that scene gets the same evidence: what was read off the log, never the app. The evidence is plain data nothing can
 change, so a case's answer does not depend on which case asked first, and an app is never left standing between cases.
 
+``control_rig`` is the other way to share: one app on the control lane that stays standing for the process, which a
+case writes on and which is put back to its start when the case is done. A scene driven on it is shared as above; a
+write only one test needs is made by that test on it, and what it costs is that test's.
+
 It is a session fixture, here rather than in a test module, so a test file collected twice in one pytest process
-drives each scene once.
+drives each scene once and builds the rig once.
 """
 
 import contextlib
 from collections.abc import Callable, Hashable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import fake_http
 import pytest
-from apps import closed_port
+from apps import (
+    advance_app,
+    app_manager,
+    app_under_test,
+    closed_port,
+    connection_stands,
+    control_config,
+    wait_for_api,
+)
+from conftest import spawn_threaded_daemon
+from fake_control import DEFAULTS, CommandHooks, CommandLog
 from fastapi.testclient import TestClient
 from fixtures_clients import app, app_on_daemon
+from fixtures_daemons import handshakes
 from narrow import FixtureError
 
 
@@ -52,6 +67,75 @@ def audit_rig(root: Path, control_ports: Iterator[int] | None = None) -> Iterato
         else:
             client = app_on_daemon(stack, http, root, control_ports, audit_log)
         yield Rig(client, audit_log, root, http)
+
+
+@dataclass(frozen=True)
+class ControlRig:
+    """One app on one threaded fake 4321 daemon, with no 8088 lane, standing for the whole process.
+
+    A case that writes on it does so inside ``used``, and the rig is put back to its start before the next case:
+    the daemon's State is the defaults again and its hooks are gone, the staged buffer is empty, the audit log
+    and the daemon's command log hold nothing, and the app holds a standing connection whose readings are the
+    defaults'. A connection a case dropped is dialed again, the cost of which is that case's own."""
+
+    client: TestClient
+    audit_log: Path
+    engine: dict[str, str]
+    log: CommandLog
+    hooks: CommandHooks
+
+    @contextlib.contextmanager
+    def used(self) -> Iterator[Self]:
+        """The rig for one case, put back to its start when the case is done, however it ended."""
+        try:
+            yield self
+        finally:
+            self._put_back()
+
+    def _put_back(self) -> None:
+        dropped = bool(self.engine["_close"])
+        handshaken = handshakes(self.log)
+        self.hooks.clear()
+        self.client.delete("/api/config/pending")
+        for name in self.engine.keys() - DEFAULTS.keys():
+            del self.engine[name]
+        self.engine.update(DEFAULTS)
+        interval = app_manager(self.client).cfg.poll_interval
+        # a poll reads the defaults into the readings; a dropped connection is dialed again by the manager
+        # on its own clock, which reads them as it connects
+        for _ in range(REDIAL_POLLS if dropped else 1):
+            advance_app(self.client, interval)
+            if not dropped or handshakes(self.log) > handshaken:
+                break
+        else:
+            raise FixtureError(reason="the app never dialed the daemon again after its connection was dropped")
+        self.log.clear()
+        self.audit_log.write_text("", encoding="utf-8")
+
+
+#: The most poll passes a dropped connection is given to be dialed again, a bound that turns a manager that never
+#: redials into a loud failure.
+REDIAL_POLLS = 20
+
+
+@pytest.fixture(scope="session")
+def control_rig(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ControlRig]:
+    """The rig of the process, built when a case first asks for it and closed at the end of the session."""
+    root = tmp_path_factory.mktemp("control-rig")
+    engine = dict(DEFAULTS)
+    log: CommandLog = []
+    hooks: CommandHooks = {}
+    audit_log = root / "audit.jsonl"
+    with contextlib.ExitStack() as stack:
+        ports = spawn_threaded_daemon(state=engine, log=log, hooks=hooks)
+        port = next(ports)
+        stack.callback(next, ports, None)
+        client = stack.enter_context(
+            TestClient(app_under_test(replace(control_config(port, root), debug_log=audit_log)))
+        )
+        wait_for_api(client, connection_stands)
+        log.clear()
+        yield ControlRig(client, audit_log, engine, log, hooks)
 
 
 class Scenes:
