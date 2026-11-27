@@ -281,6 +281,12 @@ export const api = {
   setAutopilot: (/** @type {boolean} */ enabled) => send("/api/autopilot", "POST", { enabled }),
   preset: (/** @type {string} */ name) => getJSON(`/api/preset/${encodeURIComponent(name)}`),
   deleteStation: (/** @type {string} */ name) => send(`/api/preset/${encodeURIComponent(name)}`, "DELETE"),
+  // `source` names the station the builder started from, empty for a new one; `hardware` is left out when the Hardware
+  // step was not answered.
+  saveStation: (
+    /** @type {string} */ name,
+    /** @type {{ source: string, answers: Record<string, string>, hardware?: Record<string, string> }} */ body,
+  ) => send(`/api/preset/${encodeURIComponent(name)}`, "PUT", body),
   autoeq: () => getJSON("/api/autoeq"),
   uploadFilter: (/** @type {File} */ file) => upload("/api/matrix/filter", "file", file),
   matrixProfile: (/** @type {string} */ name) => send("/api/matrix/profile", "POST", { name }),
