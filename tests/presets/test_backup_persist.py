@@ -3,12 +3,14 @@
 against the faithful fake daemon."""
 
 import contextlib
+from collections.abc import Coroutine
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from conftest import ManagerFactory
+from restart_wire import through_restarts
 from virtual_clock import VirtualClock
 
 from hqptuner.conf.httpauth import HttpLaneDeclinedError
@@ -19,6 +21,18 @@ from hqptuner.presets.presetops import BackupFailedError
 
 # --- apply with switch_to: load the previewed preset, then the edits ----------
 
+#: A window the daemon's restart comes back inside: each restart is out of reach for five clock seconds.
+RESTART_WINDOW = 15.0
+
+
+def _applying(manager: ConnectionManager, edits: dict[str, str]) -> Coroutine[Any, Any, None]:
+    """An apply of ``edits`` that switches to the saved preset ``Base``."""
+
+    async def apply() -> None:
+        await manager.applyops.apply({}, edits, switch_to="Base")
+
+    return apply()
+
 
 async def test_apply_with_switch_to_reports_the_loaded_preset(http_manager: ConnectionManager) -> None:
     await presetlane.save(http_manager, "Base")
@@ -27,19 +41,21 @@ async def test_apply_with_switch_to_reports_the_loaded_preset(http_manager: Conn
 
 
 async def test_apply_with_switch_to_restores_the_presets_config(
-    http_manager: ConnectionManager, http_daemon: dict[str, Any]
+    http_manager_factory: ManagerFactory, http_daemon: dict[str, Any], clock: VirtualClock
 ) -> None:
-    await presetlane.save(http_manager, "Base")
-    await http_manager.applyops.apply({}, {"title": "Drift"})
-    await http_manager.applyops.apply({}, {}, switch_to="Base")
+    manager = http_manager_factory(http_daemon, alarm_threshold=RESTART_WINDOW)
+    await presetlane.save(manager, "Base")
+    http_daemon["title"] = "Drift"
+    await through_restarts(manager, clock, _applying(manager, {}), restarts=1)
     assert http_daemon["title"] == "Opal"
 
 
 async def test_apply_with_switch_to_lands_staged_edits_on_top_of_the_preset(
-    http_manager: ConnectionManager, http_daemon: dict[str, Any]
+    http_manager_factory: ManagerFactory, http_daemon: dict[str, Any], clock: VirtualClock
 ) -> None:
-    await presetlane.save(http_manager, "Base")
-    await http_manager.applyops.apply({}, {"title": "Tweaked"}, switch_to="Base")
+    manager = http_manager_factory(http_daemon, alarm_threshold=RESTART_WINDOW)
+    await presetlane.save(manager, "Base")
+    await through_restarts(manager, clock, _applying(manager, {"title": "Tweaked"}), restarts=2)
     assert http_daemon["title"] == "Tweaked"
 
 
