@@ -280,6 +280,7 @@ export const api = {
   // every poll, because the backend switches it off by itself when the filter is set by hand.
   setAutopilot: (/** @type {boolean} */ enabled) => send("/api/autopilot", "POST", { enabled }),
   preset: (/** @type {string} */ name) => getJSON(`/api/preset/${encodeURIComponent(name)}`),
+  deleteStation: (/** @type {string} */ name) => send(`/api/preset/${encodeURIComponent(name)}`, "DELETE"),
   autoeq: () => getJSON("/api/autoeq"),
   uploadFilter: (/** @type {File} */ file) => upload("/api/matrix/filter", "file", file),
   matrixProfile: (/** @type {string} */ name) => send("/api/matrix/profile", "POST", { name }),
