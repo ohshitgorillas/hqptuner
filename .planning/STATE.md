@@ -1,6 +1,6 @@
 # State
 
-Phase: 10 of 20 (Settings show their values and choices)
-Status: phase complete
-Next: /cad-context 11
+Phase: 11 of 20 (Spectrum options above the spectrum)
+Status: context gathered
+Next: /cad-plan 11
 Updated: 2026-11-27
