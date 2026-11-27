@@ -5,13 +5,12 @@ store under ``root/state``, backups under ``root/backups``. A source is a second
 such tree an archive is exported from with this build's own `state_archive`.
 
 Also a fixture plugin (registered from conftest.py): ``install`` seeds an install under ``tmp_path``, and ``client``
-is the REST app over it, on the fake 8088 daemon with a closed control port.
+is the REST app over it, on the fake 8088 daemon with a closed control port, its lifespan never started.
 """
 
 import io
 import json
 import zipfile
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -130,12 +129,20 @@ def install(tmp_path: Path) -> Path:
     return seed_install(tmp_path / "install")
 
 
+def bare_client(cfg: Config, *, raise_server_exceptions: bool = True) -> TestClient:
+    """The REST app over ``cfg``, its lifespan never started.
+
+    An import is disk work the routes do themselves, so no connect loop is needed. With the control port closed, a
+    running loop dials again on every virtual second for as long as a request is in flight, so the work counted would
+    follow how long the request takes, and differ from run to run.
+    """
+    return TestClient(create_app(cfg, VirtualClock()), raise_server_exceptions=raise_server_exceptions)
+
+
 @pytest.fixture
-def client(http_daemon: dict[str, Any], install: Path, closed_port: int, audit_log: Path) -> Iterator[TestClient]:
+def client(http_daemon: dict[str, Any], install: Path, closed_port: int, audit_log: Path) -> TestClient:
     """The REST app over ``install``."""
-    cfg = install_app_config(http_daemon, install, closed_port, audit_log)
-    with TestClient(create_app(cfg, VirtualClock())) as test_client:
-        yield test_client
+    return bare_client(install_app_config(http_daemon, install, closed_port, audit_log))
 
 
 def source_debug_log(tmp_path: Path) -> Path:

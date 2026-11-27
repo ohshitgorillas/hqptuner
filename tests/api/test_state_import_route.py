@@ -17,12 +17,11 @@ case sets its state limit on the app's `Config`, so a size is stated against the
 limit the case chose rather than the default.
 """
 
-import contextlib
 import hashlib
 import io
 import json
 import zipfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +42,7 @@ from state_import import (
     SECOND_FAVORITE,
     UPLOAD_NAME,
     archive_with_favorites,
+    bare_client,
     changed_stores,
     export,
     favorites,
@@ -56,9 +56,7 @@ from state_import import (
     zip_json_member,
     zip_of,
 )
-from virtual_clock import VirtualClock
 
-from hqptuner.api.factory import create_app
 from hqptuner.presets.store.live import LivePresetStore
 from hqptuner.presets.store.presets import PresetStore
 
@@ -171,14 +169,11 @@ LEFT_BY_THE_LAST_IMPORT = [
 
 
 @pytest.fixture
-def capped_client(
-    http_daemon: dict[str, Any], install: Path, closed_port: int, audit_log: Path
-) -> Iterator[TestClient]:
+def capped_client(http_daemon: dict[str, Any], install: Path, closed_port: int, audit_log: Path) -> TestClient:
     """`client` with the state limit pinned to STATE_LIMIT."""
     cfg = install_app_config(http_daemon, install, closed_port, audit_log)
     cfg.state_max_bytes = STATE_LIMIT
-    with TestClient(create_app(cfg, VirtualClock())) as test_client:
-        yield test_client
+    return bare_client(cfg)
 
 
 # --- reading the install back --------------------------------------------------
@@ -576,16 +571,15 @@ CARRIED_PRESET = "Office"
 @pytest.fixture
 def limited_client(
     http_daemon: dict[str, Any], install: Path, closed_port: int, tmp_path: Path
-) -> Iterator[Callable[[int], TestClient]]:
+) -> Callable[[int], TestClient]:
     """Build the app over the install with the state limit set to the given number of bytes."""
-    with contextlib.ExitStack() as stack:
 
-        def build(limit: int) -> TestClient:
-            cfg = install_app_config(http_daemon, install, closed_port, tmp_path / "audit.jsonl")
-            cfg.state_max_bytes = limit
-            return stack.enter_context(TestClient(create_app(cfg, VirtualClock())))
+    def build(limit: int) -> TestClient:
+        cfg = install_app_config(http_daemon, install, closed_port, tmp_path / "audit.jsonl")
+        cfg.state_max_bytes = limit
+        return bare_client(cfg)
 
-        yield build
+    return build
 
 
 def stored_archive(padding: int) -> bytes:

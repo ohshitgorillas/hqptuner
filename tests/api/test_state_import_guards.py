@@ -7,7 +7,6 @@ station, and an archive is this build's own export or a hand-written zip. The
 http lane is the fake 8088 daemon; the control lane is a closed port.
 """
 
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +19,7 @@ from state_import import (
     PRESETS,
     SECOND_FAVORITE,
     archive_with_favorites,
+    bare_client,
     favorites,
     install_app_config,
     installed_favorites,
@@ -28,9 +28,7 @@ from state_import import (
     write,
     zip_of,
 )
-from virtual_clock import VirtualClock
 
-from hqptuner.api.factory import create_app
 from hqptuner.presets.store.presets import PresetStore
 
 #: A preset name in mixed scripts, a Cyrillic letter ahead of Latin ones: a first save
@@ -46,13 +44,10 @@ STRAY_PRESET_MEMBERS = [
 
 
 @pytest.fixture
-def answering_client(
-    http_daemon: dict[str, Any], install: Path, closed_port: int, audit_log: Path
-) -> Iterator[TestClient]:
+def answering_client(http_daemon: dict[str, Any], install: Path, closed_port: int, audit_log: Path) -> TestClient:
     """`client` that hands back the app's answer to an unhandled error, as a browser sees it, rather than raising it."""
     cfg = install_app_config(http_daemon, install, closed_port, audit_log)
-    with TestClient(create_app(cfg, VirtualClock()), raise_server_exceptions=False) as test_client:
-        yield test_client
+    return bare_client(cfg, raise_server_exceptions=False)
 
 
 # --- a preset store carrying what is not a preset ------------------------------
