@@ -36,7 +36,7 @@ A user can build a station from scratch in the Station builder, change one, and 
 
 - Locked: D-04 (rename carries everything D-03 lists, nothing stays under the old name), D-03 (the record list).
 - Builds on Plan 1's `hqptuner/presets/stationops.py` (the delete) and the stores' drop methods Plan 1 added; follow the same store patterns (`_write`, `_save`, name validation, audit through `AuditLog`).
-- Descriptions key by matrix profile name, not by station (Plan 1 Notes), so a station rename moves no description: the profiles keep their names.
+- A station has no description (Plan 1 Notes): descriptions belong to matrix profiles, by profile name, so a station rename touches none.
 - Renaming onto a name the store already holds is the overwrite the builder asks about first (`model/builders/builder.js` `savePlan` answers `ask`); once confirmed, the station already under that name is deleted with Plan 1's delete before the move, so nothing of it survives under the new name.
 - Out of scope: the save route and the builder's Name editing (Plan 3); any `CHANGELOG.md` entry.
 - Every gate goes through `scripts/gate.sh`; `make check` pins most of the 18 cores for a few minutes.
