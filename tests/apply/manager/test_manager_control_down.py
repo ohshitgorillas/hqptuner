@@ -8,7 +8,7 @@ either.
 Each scene runs ``ConnectionManager.run`` on a virtual clock against the Control API fake and the 8088 fake, the 8088
 client riding a transport that raises one fault the loop does not handle on the first request after it is armed, and
 keeps the phase, the generation and the readings. A reading lost to the fault is read beside a manager on the same
-clock whose poll met none. Every scene is read by several cases, so it is driven once for the process.
+clock whose poll met none. Every scene is read by several cases, so it is a module-scoped fixture driven once.
 """
 
 import asyncio
@@ -23,7 +23,6 @@ import fake_http
 import httpx
 import pytest
 from apps import advanced, settled
-from audit_scenes import Scenes
 from fake_control import DEFAULTS, serve_shared
 from fixtures_daemons import FaultingTransport, ManagerRig
 from narrow import FixtureError, present
@@ -168,54 +167,53 @@ async def drive_taken_down(root: Path) -> TakenDown:
         )
 
 
-def faulted(scenes: Scenes, phase: Phase) -> Faulted:
-    """The scene of a manager standing in ``phase`` that met a fault on its next poll, driven once for the process."""
-    return scenes.of(
-        (Path(__file__).name, "faulted", phase), Faulted, lambda root: asyncio.run(drive_faulted(root, phase))
-    )
+@pytest.fixture(scope="module", params=[Phase.READY, Phase.REACHABLE], ids=["from_ready", "from_reachable"])
+def faulted(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Faulted:
+    """The scene of a manager standing in each phase that met a fault on its next poll, each driven once for the
+    module."""
+    return asyncio.run(drive_faulted(tmp_path_factory.mktemp("faulted"), request.param))
 
 
-def taken_down(scenes: Scenes) -> TakenDown:
-    """The scene of HQPTuner taking a Ready manager's control connection down, driven once for the process."""
-    return scenes.of((Path(__file__).name, "taken_down"), TakenDown, lambda root: asyncio.run(drive_taken_down(root)))
+@pytest.fixture(scope="module")
+def taken_down(tmp_path_factory: pytest.TempPathFactory) -> TakenDown:
+    """The scene of HQPTuner taking a Ready manager's control connection down, driven once for the module."""
+    return asyncio.run(drive_taken_down(tmp_path_factory.mktemp("taken-down")))
 
 
 # --- a fault that ends the connect loop -----------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("before", [Phase.READY, Phase.REACHABLE], ids=["from_ready", "from_reachable"])
-def test_a_fault_that_ends_the_connect_loop_puts_the_phase_down(scenes: Scenes, before: Phase) -> None:
-    assert faulted(scenes, before).phase is Phase.DOWN
+def test_a_fault_that_ends_the_connect_loop_puts_the_phase_down(faulted: Faulted) -> None:
+    assert faulted.phase is Phase.DOWN
 
 
-@pytest.mark.parametrize("before", [Phase.READY, Phase.REACHABLE], ids=["from_ready", "from_reachable"])
 def test_a_fault_that_ends_the_connect_loop_is_no_departure_and_leaves_the_generation_unchanged(
-    scenes: Scenes, before: Phase
+    faulted: Faulted,
 ) -> None:
-    assert faulted(scenes, before).generation == NO_DEPARTURE
+    assert faulted.generation == NO_DEPARTURE
 
 
+@pytest.mark.parametrize("faulted", [Phase.READY], indirect=True, ids=["from_ready"])
 def test_a_fault_that_ends_the_connect_loop_leaves_no_engine_reading_from_the_connection_it_ended(
-    scenes: Scenes,
+    faulted: Faulted,
 ) -> None:
-    observed = faulted(scenes, Phase.READY)
-    assert (observed.calm, observed.reading) == (READ_ON_THE_CONNECTION, None)
+    assert (faulted.calm, faulted.reading) == (READ_ON_THE_CONNECTION, None)
 
 
 # --- HQPTuner taking the control connection down --------------------------------------------------------------------
 
 
 def test_taking_the_control_connection_down_leaves_no_engine_reading_from_the_connection_it_ended(
-    scenes: Scenes,
+    taken_down: TakenDown,
 ) -> None:
-    observed = taken_down(scenes)
-    assert (observed.reading_before, observed.reading_after) == (READ_ON_THE_CONNECTION, None)
+    assert (taken_down.reading_before, taken_down.reading_after) == (READ_ON_THE_CONNECTION, None)
 
 
-def test_taking_the_control_connection_down_leaves_the_phase_down_and_no_control_client(scenes: Scenes) -> None:
-    observed = taken_down(scenes)
-    assert (observed.standing_before, observed.standing_after) == ((Phase.READY, True), (Phase.DOWN, False))
+def test_taking_the_control_connection_down_leaves_the_phase_down_and_no_control_client(
+    taken_down: TakenDown,
+) -> None:
+    assert (taken_down.standing_before, taken_down.standing_after) == ((Phase.READY, True), (Phase.DOWN, False))
 
 
-def test_taking_the_control_connection_down_is_followed_at_once_by_a_redial(scenes: Scenes) -> None:
-    assert taken_down(scenes).redialed == (True, Phase.READY)
+def test_taking_the_control_connection_down_is_followed_at_once_by_a_redial(taken_down: TakenDown) -> None:
+    assert taken_down.redialed == (True, Phase.READY)
