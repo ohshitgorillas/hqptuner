@@ -4,6 +4,7 @@ on the manager's clock since it became Reachable, and ``null`` while no connecti
 The age grows with the clock while the connection stands, starts again from zero on the next Reachable after a
 departure, and is ``null`` once the daemon has gone away."""
 
+import contextlib
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -37,8 +38,8 @@ class SeverableApp:
     state: dict[str, str]
 
 
-@pytest.fixture
-def severable_app() -> Iterator[SeverableApp]:
+@contextlib.contextmanager
+def _severable() -> Iterator[SeverableApp]:
     """The app connected to a control fake on one shared State, so the test can sever the connection."""
     state = dict(fake_control.DEFAULTS)
     daemon = spawn_threaded_daemon(state=state)
@@ -48,6 +49,22 @@ def severable_app() -> Iterator[SeverableApp]:
         wait_for_api(client, connection_stands)
         yield SeverableApp(client, clock, state)
     next(daemon, None)
+
+
+@pytest.fixture
+def severable_app() -> Iterator[SeverableApp]:
+    """An app of the case's own, for the one that takes the daemon away for good."""
+    with _severable() as app:
+        yield app
+
+
+@pytest.fixture(scope="module")
+def standing_app() -> Iterator[SeverableApp]:
+    """One app for the cases that leave a connection standing when they are done: a connection's age is read as a
+    gain over the clock, or from the moment a new one stands, so neither reads what an earlier case did to the
+    clock or to the connection."""
+    with _severable() as app:
+        yield app
 
 
 def _health(client: TestClient) -> dict[str, object]:
@@ -71,8 +88,8 @@ def _age_gained_while_standing(app: SeverableApp) -> float | None:
     return after - before
 
 
-def test_connected_at_grows_with_the_clock_while_the_connection_stands(severable_app: SeverableApp) -> None:
-    assert _age_gained_while_standing(severable_app) == pytest.approx(STOOD_FOR)
+def test_connected_at_grows_with_the_clock_while_the_connection_stands(standing_app: SeverableApp) -> None:
+    assert _age_gained_while_standing(standing_app) == pytest.approx(STOOD_FOR)
 
 
 @dataclass(frozen=True)
@@ -96,9 +113,9 @@ def _reconnected(app: SeverableApp) -> Reconnected:
 
 
 def test_connected_at_starts_again_from_zero_at_the_next_reachable_after_a_departure(
-    severable_app: SeverableApp,
+    standing_app: SeverableApp,
 ) -> None:
-    reconnected = _reconnected(severable_app)
+    reconnected = _reconnected(standing_app)
     assert reconnected.age == pytest.approx(0.0, abs=reconnected.since_severed)
 
 
