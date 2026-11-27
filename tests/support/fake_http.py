@@ -25,7 +25,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 from fake_config_xml import adopt_cfg, cfg_xml, elem_attr
-from realforms import config_form, real_config_html
+from realforms import config_form, real_config_html, real_matrix_html
 
 #: Guards every read-modify-write of a served state dict. Handlers run on their
 #: own threads (see `_Server`), and the read lane mutates state too — it counts
@@ -151,21 +151,27 @@ def _fill(page: str, name: str, value: str) -> str:
     return re.sub(rf'(<input type="number" name="{name}" value=")[^"]*(")', lambda m: m[1] + value + m[2], page)
 
 
-#: The captured form's selects the config file carries on ``<engine>`` under another name: form name -> attribute.
+#: The captured form's settings the config file carries on ``<engine>``, some under another name: form name ->
+#: attribute.
 _REAL_FORM_ENGINE_ATTRS = {
     "sdm_conversion": "sdm_conversion",
     "integrator": "sdm_integrator",
     "pcm_conversion": "pdm_conv",
+    "noise_filter": "pdm_filt",
+    "gain_comp": "gain_comp",
 }
 
 
 def _real_form_file(st: dict[str, Any], xml: bytes) -> bytes:
     """``xml`` with the ``<engine>`` attributes the release ``_real_file`` names holds its current choices in.
 
-    A state key named like a form field overrides the capture's own, so the file the app reads agrees with the form."""
+    A state key named like a form field overrides the capture's own, so the file the app reads agrees with the form.
+    A file with no fixed-volume level of its own parks the form's level in the comment, as the daemon that served
+    that form remembers it."""
     current = {field["name"]: field["value"] for field in config_form(real_config_html(st["_real_file"]))["fields"]}
     attrs = "".join(f'{attr}="{st.get(name, current[name])}" ' for name, attr in _REAL_FORM_ENGINE_ATTRS.items())
-    return xml.replace(b"<engine ", f"<engine {attrs}".encode(), 1)
+    parked = f'<!--<fixed volume="{current["fixed_volume"]}"/>-->'
+    return xml.replace(b"<engine ", f"<engine {attrs}".encode(), 1).replace(b"<!--<fixed/>-->", parked.encode(), 1)
 
 
 def _http_render(st: dict[str, Any]) -> str:
@@ -331,7 +337,9 @@ def _http_get_response(st: dict[str, Any], path: str) -> tuple[int, bytes]:
             st["_config_reads"] = st.get("_config_reads", 0) + 1
         return 200, _http_render(st).encode()
     if path == "/matrix":
-        return 200, _matrix_render(st).encode()
+        # the captured page goes with the captured form, as one daemon serves both
+        page = real_matrix_html(st["_real_form"]) if st.get("_real_form") else _matrix_render(st)
+        return 200, page.encode()
     if path == "/speakers":
         return 200, _speakers_render(st).encode()
     if path == "/backup/settings.zip":

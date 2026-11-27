@@ -55,7 +55,8 @@ in that fixture too.
 `real_form` — module-scoped, yields nothing
 --------------------------------------------
 Name it in a test's arguments (or `usefixtures`) to have the HTTP fake serve HQPlayer's own 6.2.1 `/config` form,
-read from `tests/support/fixtures/config-form-6.2.1.html`, instead of its small hand-made one. The form's `backend` and
+read from `tests/support/fixtures/config-form-6.2.1.html`, instead of its small hand-made one, and the 6.2.1 `/matrix`
+page captured with it. The form's `backend` and
 `channels` follow `stack.http_state`; the rest is as HQPlayer served it. The default form returns after the module.
 
 `staged_changes` — function-scoped, yields a call
