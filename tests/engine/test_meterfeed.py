@@ -492,8 +492,13 @@ async def test_the_first_frame_item_after_a_change_starts_past_the_partial_strid
     assert _gap_at_change(stamps) == dropped * hop
 
 
+#: Frames fed to a subscriber left undrained: a hundred fold into at least sixteen events at the slowest rate here,
+#: where a queue holds eight, so every geometry overflows it with room to spare.
+OVERFLOW_ADDS = 100
+
+
 async def _overflowed(geometry: tuple[int, int]) -> list[Stamp]:
-    """One subscriber drained once at its first frame item, then left full while ``MAX_ADDS`` frames
+    """One subscriber drained once at its first frame item, then left full while ``OVERFLOW_ADDS`` frames
     queue behind it, then drained; every frame item it read, oldest first."""
     feed = MeterFeed()
     queue = await _resolved(feed.subscribe())
@@ -504,7 +509,7 @@ async def _overflowed(geometry: tuple[int, int]) -> list[Stamp]:
         stamps.extend(_stamp(dict(data), 0) for event, data in await _drain(queue) if event == "frame")
         if stamps:
             break
-    for _ in range(MAX_ADDS):
+    for _ in range(OVERFLOW_ADDS):
         feed.add(header, reduce_frame(body, int(header[1]), int(header[2])))
     stamps.extend(_stamp(dict(data), 0) for event, data in await _drain(queue) if event == "frame")
     return stamps
