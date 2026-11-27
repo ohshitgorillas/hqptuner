@@ -6,20 +6,26 @@ stands is not a departure either: a Ready daemon steps back to Reachable on the 
 A frame on the control socket that will not parse makes HQPTuner close that socket itself: a taken Down at the
 generation it stood at, which the dial that follows moves on from.
 
-Each case runs ``ConnectionManager.run`` on a virtual clock against the Control API fake and the 8088 fake, the 8088
+Each scene runs ``ConnectionManager.run`` on a virtual clock against the Control API fake and the 8088 fake, the 8088
 client riding a transport that, once armed, raises one transport fault on every request, lets poll intervals pass, and
-reads the phase, the generation or the handshakes the daemon answered.
+keeps the phase, the generation or the handshakes the daemon answered. Two cases read each scene, so a scene is driven
+once for the process and both read what it kept.
 """
 
-from collections.abc import Awaitable, Callable
+import asyncio
+import contextlib
+import functools
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
+from pathlib import Path
+from typing import NamedTuple
 
 import fake_http
 import httpx
 import pytest
 from apps import advanced, settled
-from conftest import DaemonFactory
-from fake_control import CommandLog
+from audit_scenes import Scenes
+from fake_control import DEFAULTS, CommandLog, serve_shared
 from fixtures_daemons import FaultingTransport, ManagerRig, handshakes
 from narrow import FixtureError
 from virtual_clock import VirtualClock
@@ -78,117 +84,141 @@ class Running:
     wire: FaultingTransport
 
 
-Start = Callable[..., Awaitable[Running]]
+class Seen(NamedTuple):
+    """What a scene kept once the observed span had passed: the phase and generation the manager stands at, the
+    generation it stood at before the fault, and the handshakes the daemon answered."""
+
+    phase: Phase
+    generation: int
+    before: int
+    handshakes: int
 
 
-@pytest.fixture
-def start(daemon: DaemonFactory, clock: VirtualClock, manager_rig: ManagerRig) -> Start:
-    """Spawn ``run`` on a manager over both fakes, the 8088 fake answering its form, handed over once it idles on the
-    clock; keyword arguments are the control fake's State overrides."""
-
-    async def begin(**engine_overrides: str) -> Running:
-        port, commands, engine = await daemon(**engine_overrides)
+@contextlib.asynccontextmanager
+async def stands(clock: VirtualClock, root: Path, **engine_overrides: str) -> AsyncIterator[Running]:
+    """A manager running over both fakes, the 8088 fake answering its form, handed over once it idles on the clock;
+    keyword arguments are the control fake's State overrides. Everything is closed on exit."""
+    commands: CommandLog = []
+    engine = {**DEFAULTS, **engine_overrides}
+    server = await asyncio.start_server(functools.partial(serve_shared, log=commands, state=engine), "127.0.0.1", 0)
+    rig = ManagerRig(clock, root)
+    try:
         wire = FaultingTransport()
-        lane = manager_rig.serve(fake_http.state())
-        manager = manager_rig.start(port, lane, wire=wire, poll_interval=POLL, alarm_threshold=WINDOW)
+        lane = rig.serve(fake_http.state())
+        manager = rig.start(
+            int(server.sockets[0].getsockname()[1]), lane, wire=wire, poll_interval=POLL, alarm_threshold=WINDOW
+        )
         await settled(clock)
-        return Running(manager, engine, commands, wire)
-
-    return begin
-
-
-async def _ready(start: Start) -> Running:
-    """A running manager standing Ready on a daemon that refuses nothing; one that does not is a broken fixture."""
-    running = await start()
-    if running.manager.phase.standing.phase is not Phase.READY:
-        raise FixtureError(reason=f"the manager stands {running.manager.phase.standing.phase}, not Ready")
-    return running
+        yield Running(manager, engine, commands, wire)
+    finally:
+        await rig.close()
+        server.close()
+        await server.wait_closed()
 
 
-async def _refusing(start: Start, clock: VirtualClock, when: str) -> Running:
-    """A running manager on a daemon refusing every read: from the first connect, or from a heartbeat on a connection
-    that already stood Ready. Either way the observed span has passed since the first refusal could land."""
+#: What a scene does to the running manager's fakes once it stands, before the observed span passes.
+Act = Callable[[Running], None]
+
+
+def refuse_every_read(running: Running) -> None:
+    running.engine["_error"] = REFUSED_READS
+
+
+def answer_status_with_a_frame_that_is_not_xml(running: Running) -> None:
+    running.engine["_not_xml"] = UNPARSED_READ
+
+
+def fault_the_lane(fault: type[httpx.TransportError]) -> Act:
+    def arm(running: Running) -> None:
+        running.wire.fault = lambda request: fault(request.url.path, request=request)
+
+    return arm
+
+
+def seen(
+    scenes: Scenes, key: object, act: Act, *, refusing_from_the_start: bool = False, **engine_overrides: str
+) -> Seen:
+    """The scene ``key``: a manager that stands Ready (not so where ``refusing_from_the_start``, the daemon refusing
+    every read from the first connect), then ``act``, then the observed span. Driven the first time it is asked for in
+    the process."""
+
+    async def drive(root: Path) -> Seen:
+        clock = VirtualClock()
+        async with stands(clock, root, **engine_overrides) as running:
+            standing = running.manager.phase.standing
+            if not refusing_from_the_start and standing.phase is not Phase.READY:
+                raise FixtureError(reason=f"the manager stands {standing.phase}, not Ready")
+            before = standing.generation
+            act(running)
+            await advanced(clock, OBSERVED_SPAN)
+            after = running.manager.phase.standing
+            return Seen(after.phase, after.generation, before, handshakes(running.commands))
+
+    return scenes.of((Path(__file__).name, key), Seen, lambda root: asyncio.run(drive(root)))
+
+
+def refused_at(scenes: Scenes, when: str) -> Seen:
+    """The scene of a daemon refusing every read: from the first connect, or from a heartbeat on a connection that
+    already stood Ready."""
     if when == AT_CONNECT:
-        running = await start(_error=REFUSED_READS)
-    else:
-        running = await _ready(start)
-        running.engine["_error"] = REFUSED_READS
-    await advanced(clock, OBSERVED_SPAN)
-    return running
+        return seen(scenes, when, lambda _running: None, refusing_from_the_start=True, _error=REFUSED_READS)
+    return seen(scenes, when, refuse_every_read)
 
 
-async def _lane_faulted(start: Start, clock: VirtualClock, fault: type[httpx.TransportError]) -> Running:
-    """A manager that stood Ready, after the observed span with the configuration lane raising ``fault``."""
-    running = await _ready(start)
-    running.wire.fault = lambda request: fault(request.url.path, request=request)
-    await advanced(clock, OBSERVED_SPAN)
-    return running
+def unparsed_heartbeat(scenes: Scenes) -> Seen:
+    """The scene of a Ready manager whose ``Status`` heartbeat read is answered once with a frame that is not XML."""
+    return seen(scenes, "not_xml", answer_status_with_a_frame_that_is_not_xml)
+
+
+def faulted_lane(scenes: Scenes, fault: type[httpx.TransportError]) -> Seen:
+    """The scene of a Ready manager whose configuration lane raises ``fault`` on every request."""
+    return seen(scenes, fault.__name__, fault_the_lane(fault))
 
 
 # --- an Error reply on the control socket ---------------------------------------------------------------------------
 
 
-async def test_an_error_reply_to_a_connect_read_leaves_the_control_connection_standing(
-    start: Start, clock: VirtualClock
-) -> None:
-    running = await _refusing(start, clock, AT_CONNECT)
-    assert running.manager.phase.standing.phase in STANDING
+def test_an_error_reply_to_a_connect_read_leaves_the_control_connection_standing(scenes: Scenes) -> None:
+    assert refused_at(scenes, AT_CONNECT).phase in STANDING
 
 
-async def test_an_error_reply_to_a_heartbeat_read_leaves_a_ready_daemon_ready(
-    start: Start, clock: VirtualClock
-) -> None:
-    running = await _refusing(start, clock, AT_HEARTBEAT)
-    assert running.manager.phase.standing.phase is Phase.READY
+def test_an_error_reply_to_a_heartbeat_read_leaves_a_ready_daemon_ready(scenes: Scenes) -> None:
+    assert refused_at(scenes, AT_HEARTBEAT).phase is Phase.READY
 
 
 @pytest.mark.parametrize("when", [AT_CONNECT, AT_HEARTBEAT])
-async def test_an_error_reply_keeps_the_control_socket_it_came_on(start: Start, clock: VirtualClock, when: str) -> None:
-    running = await _refusing(start, clock, when)
-    assert handshakes(running.commands) == 1
+def test_an_error_reply_keeps_the_control_socket_it_came_on(scenes: Scenes, when: str) -> None:
+    assert refused_at(scenes, when).handshakes == 1
 
 
 # --- a frame that will not parse on the control socket --------------------------------------------------------------
 
 
-async def _answered_once_with_a_frame_that_is_not_xml(start: Start, clock: VirtualClock) -> tuple[Running, int]:
-    """A manager that stood Ready at the generation returned, after the observed span from a heartbeat whose
-    ``Status`` read the daemon answered once with a whole frame that is not XML."""
-    running = await _ready(start)
-    before = running.manager.phase.standing.generation
-    running.engine["_not_xml"] = UNPARSED_READ
-    await advanced(clock, OBSERVED_SPAN)
-    return running, before
-
-
-async def test_a_heartbeat_frame_that_is_not_xml_is_no_departure_and_leaves_the_generation_unchanged(
-    start: Start, clock: VirtualClock
+def test_a_heartbeat_frame_that_is_not_xml_is_no_departure_and_leaves_the_generation_unchanged(
+    scenes: Scenes,
 ) -> None:
-    running, before = await _answered_once_with_a_frame_that_is_not_xml(start, clock)
-    assert running.manager.phase.standing.generation == before
+    observed = unparsed_heartbeat(scenes)
+    assert observed.generation == observed.before
 
 
-async def test_a_heartbeat_frame_that_is_not_xml_closes_the_control_socket_and_the_next_dial_handshakes_anew(
-    start: Start, clock: VirtualClock
+def test_a_heartbeat_frame_that_is_not_xml_closes_the_control_socket_and_the_next_dial_handshakes_anew(
+    scenes: Scenes,
 ) -> None:
-    running, _before = await _answered_once_with_a_frame_that_is_not_xml(start, clock)
-    assert handshakes(running.commands) == 2
+    assert unparsed_heartbeat(scenes).handshakes == 2
 
 
 # --- a fault on the configuration lane ------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("fault", LANE_FAULTS, ids=LANE_FAULT_IDS)
-async def test_a_configuration_lane_fault_on_a_poll_steps_a_ready_daemon_back_to_reachable(
-    start: Start, clock: VirtualClock, fault: type[httpx.TransportError]
+def test_a_configuration_lane_fault_on_a_poll_steps_a_ready_daemon_back_to_reachable(
+    scenes: Scenes, fault: type[httpx.TransportError]
 ) -> None:
-    running = await _lane_faulted(start, clock, fault)
-    assert running.manager.phase.standing.phase is Phase.REACHABLE
+    assert faulted_lane(scenes, fault).phase is Phase.REACHABLE
 
 
 @pytest.mark.parametrize("fault", LANE_FAULTS, ids=LANE_FAULT_IDS)
-async def test_a_configuration_lane_fault_on_a_poll_keeps_the_control_socket(
-    start: Start, clock: VirtualClock, fault: type[httpx.TransportError]
+def test_a_configuration_lane_fault_on_a_poll_keeps_the_control_socket(
+    scenes: Scenes, fault: type[httpx.TransportError]
 ) -> None:
-    running = await _lane_faulted(start, clock, fault)
-    assert handshakes(running.commands) == 1
+    assert faulted_lane(scenes, fault).handshakes == 1
