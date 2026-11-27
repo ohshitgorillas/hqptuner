@@ -44,8 +44,8 @@ PLAYING = "2"
 #: Frames the fake sends: a block and a quarter, so a block closes.
 PAST_A_BLOCK = 5
 
-#: Poll passes the capture lets go by: past the 15 s row cadence at the default poll interval.
-POLLS = 20
+#: Poll passes the capture lets go by: past the 15 s row cadence at the default 2 s poll interval, so a row is written.
+POLLS = 8
 
 SPUR_FRAME = fake_metering.spur_frame(source_rate=SOURCE_RATE, spur_khz=SPUR_KHZ, transform_time=TRANSFORM_TIME)
 
