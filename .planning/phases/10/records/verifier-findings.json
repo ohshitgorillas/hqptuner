@@ -1,0 +1,106 @@
+{
+  "status": "delivered",
+  "score": "8/8",
+  "truths": [
+    {
+      "n": 1,
+      "truth": "With a served /config form, Backend, Rate conversion, Remodulator structure and PCM rate conversion each list exactly the form's choices for backend, sdm_conversion, integrator and pcm_conversion, in the form's order, with the form's current one picked.",
+      "status": "VERIFIED",
+      "uat_item": 1,
+      "evidence": "Server: hqptuner/core/fieldvalues.py:94-102 choices_of reads the config form select by row name in form order; hqptuner/core/fieldreadings.py:118 puts it on every FieldReading. Page: grammar/options read served choices (9295f12e). Behavior: tests/e2e/test_settings_list_the_forms_choices.py (4 cases, expectation parsed from tests/support/fixtures/config-form-6.2.1.html via config_form, compares (value-or-label, picked) pairs) run by name at HEAD 7d0026a9: `scripts/gate.sh .venv/bin/pytest -m e2e --no-cov -q <3 phase e2e files>` -> `exit=0`, `16 passed`. Store lane: tests/core/test_field_choices.py and JS served-choices tests (`ok 3951 - test_sdm_conversion_lists_exactly_the_served_choices_in_their_order`) pass in the make check log /tmp/gate-make-80RxgAOa.log."
+    },
+    {
+      "n": 2,
+      "truth": "GET /api/config over the committed 6.0.4 and 6.2.1 forms serves limits for every number input on /config and /matrix, with step 1 for channels, alsa_offset, alsa_bits, alsa_period, net_bits, net_period; step 0.1 for fixed_volume, volume_max, volume_min, defaults_volume; 0.1 to 10 step 0.1 for both steepness settings.",
+      "status": "VERIFIED",
+      "uat_item": 2,
+      "evidence": "hqptuner/core/fieldvalues.py:121-131 _stood_in lets the form's own limit win and falls back to the stated one. tests/api/test_config_reading.py:135-142 test_config_serves_every_number_input_of_the_real_forms_with_limits (release x kind, through GET /api/config, every type=number input of the real form must carry bounds); tests/core/test_field_bounds.py:285-308 pins the twelve named settings' exact min/max/step over both releases; :312-321 the form's own step beats the stated one. All pass in make check: `3754 passed, 175 deselected` and `exit=0 log=/tmp/gate-make-80RxgAOa.log`."
+    },
+    {
+      "n": 3,
+      "truth": "Channels switches between Stereo, 5.1, 7.1 and Manual (layout stages one change; Manual shows the count in force and stages nothing; a typed count stages one change); DAC bits shows its value, a value inside 0 to 32 stages one change, a typed 64 stages exactly one change of 32.",
+      "status": "VERIFIED",
+      "uat_item": 3,
+      "evidence": "hqptuner/static/components/faceplate/drawer/controls.js takes min/max/step from field(key).value.bounds and commits through committed() in hqptuner/static/model/store/bounds.js (clamps to nearest bound). tests/e2e/test_channels_and_dac_bits_stage.py: 3 layout cases assert staged == {channels: layout}; Manual cases assert box holds '6' and staged == {}; typed '4' stages {channels: '4'}; DAC bits box shows '15'; '16' stages {net_bits: '16'}; '64' stages {net_bits: '32'} alone. Run by name at HEAD: 16 passed, exit=0 (log /tmp/gate-pytest-8S3gRFha.log). JS: `ok 685 - test_typing_64_in_dac_bits_stages_one_change_of_the_top_bound` in /tmp/gate-make-80RxgAOa.log."
+    },
+    {
+      "n": 4,
+      "truth": "With SDM in force, Output mode shows SDM picked; picking SDM leaves nothing to apply; picking PCM stages one change.",
+      "status": "VERIFIED",
+      "uat_item": 4,
+      "evidence": "Mode row lists engine indexes (5f5b14eb, hqptuner/static/store/schema/options.js); stagedSlot in hqptuner/static/store/schema.js stages under the real liveKey (286e4273); PendingStore._without_held in hqptuner/core/pending.py drops a live bucket the Engine already holds (c9f7d4c8). tests/e2e/test_output_mode_in_force.py: lit button == '2' with SDM in force; PCM then SDM leaves staged {} and apply refused with code nothing_staged; PCM pick stages {mode.value: '1'}. Run by name at HEAD: 16 passed, exit=0. JS `ok 342 - test_the_mode_row_lights_sdm_while_the_served_mode_is_the_sdm_index` in make check log."
+    },
+    {
+      "n": 5,
+      "truth": "For every setting the page shows, /api/config either serves the field or names it in its unread list with a reason; with a form that carries no ALSA backend, no ALSA row shows and no ALSA setting is in the unread list.",
+      "status": "VERIFIED",
+      "uat_item": 5,
+      "evidence": "hqptuner/core/fieldreadings.py:154-163 skips rows of an absent backend, serves the field or appends Unread(name, reason) for a listed one; hqptuner/core/fieldvalues.py:172-201 unread_reason and backend_standing. tests/api/test_config_reading.py:183-194 sweeps every drawer row key from the control catalog (check_control_catalog.load_tables) over both real forms and asserts shown <= served | unread. tests/core/test_field_unread.py:73-78 no alsa_ name in fields or unread once the form drops ALSA. Page: hqptuner/static/store/faceplate/drawer/grammar.js groupShown requires the served backend choices to list the group; JS `ok 383 - test_a_daemon_without_alsa_shows_no_alsa_group_under_combo`. All pass in make check exit=0."
+    },
+    {
+      "n": 6,
+      "truth": "The limit and choice tests parse config-form-6.0.4.html, matrix-6.0.4.html and the captured 6.2.1 pair through parse_config_form and parse_matrix_form, and scripts/gate.sh make check prints exit=0.",
+      "status": "VERIFIED",
+      "uat_item": 6,
+      "evidence": "tests/support/fixtures/ holds config-form-6.0.4.html, config-form-6.2.1.html, matrix-6.0.4.html, matrix-6.2.1.html; tests/support/realforms.py serves them to tests/core/test_field_bounds.py, test_field_choices.py, test_field_unread.py, test_field_readings.py and tests/api/test_config_reading.py (take_real_form parses via config_form/matrix_form). This verification's one full run: `scripts/gate.sh make check` -> `exit=0 log=/tmp/gate-make-80RxgAOa.log`; pytest `3754 passed`, JS `# pass 5582` `# fail 0`, `[ok] suite 42.2s, bar 37.7s (+4.5s)`."
+    },
+    {
+      "n": 7,
+      "truth": "At the hand-back URL against the live daemon, Channels, Output mode, Rate conversion, Remodulator structure, PCM rate conversion and DAC bits each show the daemon's current value.",
+      "status": "VERIFIED",
+      "uat_item": 7,
+      "evidence": "Owner's own look, recorded at .planning/phases/10/records/reports/plan-5.md:13: first look failed on Dither and the PCM 1x and Nx filters, and after repair 701f6596 and the hqptuner:dev rebuild the owner answered verbatim \"looks good\" for the six controls plus the three repaired ones. The same six controls show the current value against HQPlayer's real 6.2.1 form in the browser tests of truths 1, 3 and 4 (16 passed at HEAD). Not re-observed by this verifier: the dispatch forbids contacting the live daemon or the running service. The Startup volume tenth-dB read-back is an open item in the SUMMARY and is not part of this AC as stated."
+    },
+    {
+      "n": 8,
+      "truth": "A setting off the loaded chain shows its File value: while SDM is loaded, /api/config serves filter1x, filter and dither with show: file, lane: restore, restarts: true and their file values, and the page shows those values instead of blanks.",
+      "status": "VERIFIED",
+      "uat_item": 8,
+      "evidence": "hqptuner/core/fieldvalues.py:34-41 off_chain; hqptuner/core/fieldreadings.py:101-104 replaces lane/show/restarts with restore/file/true; hqptuner/fields/register.py gives filter1x, filter and dither chain=Chain.PCM (and the SDM three Chain.SDM), so all three take the same path. tests/core/test_field_readings.py (701f6596): test_a_setting_off_the_loaded_chain_shows_its_file_value (filter -> file under SDM), ..._writes_through_the_restore_lane (restore, True), test_an_off_chain_pick_is_staged_in_the_file_domain; all pass in make check exit=0. Page: hqptuner/static/model/store/reading.js:49 shownOf reads reading[reading.show].value, tested in tests/js/model/store/reading.test.js. Owner's look after the repair: \"looks good\" (records/reports/plan-5.md:13)."
+    }
+  ],
+  "passes": [
+    {
+      "k": 1,
+      "name": "Lists show the form's choices",
+      "evidence": "tests/e2e/test_settings_list_the_forms_choices.py 4 cases pass at HEAD (16 passed across the three phase e2e files, exit=0); choices_of in hqptuner/core/fieldvalues.py:94-102; store-lane served-choices JS tests pass in make check."
+    },
+    {
+      "k": 2,
+      "name": "/api/config serves limits for every number input",
+      "evidence": "tests/api/test_config_reading.py:135-142 and tests/core/test_field_bounds.py:285-321 pass over both real forms; make check exit=0 (/tmp/gate-make-80RxgAOa.log)."
+    },
+    {
+      "k": 3,
+      "name": "Channels and DAC bits stage real changes",
+      "evidence": "tests/e2e/test_channels_and_dac_bits_stage.py 9 cases pass at HEAD, including 64 staging {net_bits: '32'} alone; committed() clamp in hqptuner/static/model/store/bounds.js."
+    },
+    {
+      "k": 4,
+      "name": "Output mode shows and stages the mode in force",
+      "evidence": "tests/e2e/test_output_mode_in_force.py 3 cases pass at HEAD: SDM lit, PCM-then-SDM leaves {} and apply refused nothing_staged, PCM stages {mode.value: '1'}."
+    },
+    {
+      "k": 5,
+      "name": "Every shown setting is served or named unread",
+      "evidence": "tests/api/test_config_reading.py:183-194 catalog sweep and tests/core/test_field_unread.py:73-98 backend gating pass; JS test_a_daemon_without_alsa_shows_no_alsa_group_under_combo passes; make check exit=0."
+    },
+    {
+      "k": 6,
+      "name": "Limit and choice tests read the real forms",
+      "evidence": "Four committed real forms read through tests/support/realforms.py; `scripts/gate.sh make check` -> exit=0 log=/tmp/gate-make-80RxgAOa.log."
+    },
+    {
+      "k": 7,
+      "name": "Six debug-note controls show the daemon's values on the live page",
+      "evidence": "Owner's verbatim \"looks good\" after repair 701f6596, recorded at .planning/phases/10/records/reports/plan-5.md:13; the same controls show current values against the real 6.2.1 form in 16 passing browser tests."
+    },
+    {
+      "k": 8,
+      "name": "A setting off the loaded chain shows its File value",
+      "evidence": "off_chain in hqptuner/core/fieldvalues.py:34-41 applied at hqptuner/core/fieldreadings.py:101-104; tests/core/test_field_readings.py off-chain cases pass in make check; filter1x, filter and dither all carry chain=Chain.PCM in hqptuner/fields/register.py."
+    }
+  ],
+  "gaps": [],
+  "human_checks": []
+}

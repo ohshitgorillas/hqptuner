@@ -3,9 +3,9 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 10,
-    "status": "executed",
-    "next": "/cad-verify 10",
-    "updated": "2026-11-26"
+    "status": "phase complete",
+    "next": "/cad-context 11",
+    "updated": "2026-11-27"
   },
   "phases": [
     {
@@ -275,7 +275,7 @@
       "n": 10,
       "name": "Settings show their values and choices",
       "description": "every setting shows its current value and its full list of choices, and a pick stages a real change",
-      "status": "executed",
+      "status": "complete",
       "plans": [
         {
           "file": "PLAN-1.md",

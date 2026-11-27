@@ -15,7 +15,7 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 - [x] **Phase 7: One time base** - a single time base, shared core structures everywhere, no duplicated code
 - [x] **Phase 8: Visuals stay in sync after a track starts** - the gap between what you see and what you hear holds steady after a track starts and does not change with the sample rate
 - [x] **Phase 9: No trace on the other visualizer effects** - the trace shows on the spectrum only, not on Borealis or any other effect
-- [ ] **Phase 10: Settings show their values and choices** - every setting shows its current value and its full list of choices, and a pick stages a real change
+- [x] **Phase 10: Settings show their values and choices** - every setting shows its current value and its full list of choices, and a pick stages a real change
 - [ ] **Phase 11: Spectrum options above the spectrum** - some of the Spectrum options sit above the spectrum, in line with SOURCE, as on the spectrogram page
 - [ ] **Phase 12: Station builder** - a station can be built from scratch through the Station builder's Overview and ten steps, and a station can be deleted there
 - [ ] **Phase 13: Filter list fits in Compact** - the filter list shows whole at the Compact display format
