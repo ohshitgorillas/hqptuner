@@ -7,8 +7,12 @@ taken, so it is the same on any machine and needs no record and no list.
 
 Each test file is run alone, in a pytest process of its own, one file after
 another, given to pytest twice with ``--keep-duplicates``. The first pass pays
-the setup that happens once, the first test of a file's share of it, and the
-gate reads the last pass, so that setup is charged to no test. A test over
+what the process does once, an import or a cache the code under test keeps,
+and the gate reads the last pass, so that is charged to no test. A fixture of
+any scope wider than one test is built again for the last pass and counted
+apart from the test it was built in; each test that asks for it is charged an
+equal share of it, rounded up, so a fixture one test asks for is that test's
+in full. A test whose own count and shares together are over
 ``LIMIT`` is refused by node id; a test at exactly ``LIMIT`` passes. A file
 whose run is red fails the gate and is not judged; a file with no offline test
 selected passes. The gate exits 1 when any test is refused or any run is red,
@@ -61,18 +65,28 @@ SKIPPED = ("e2e", "js")
 TAIL = 15
 
 
+class Shared(NamedTuple):
+    """A fixture the tests of one file share: its name, the calls it cost, the tests that ask for it."""
+
+    fixture: str
+    calls: int
+    tests: list[str]
+
+
 class Report(NamedTuple):
-    """What the plugin wrote for one file: pytest's exit status and the readings of each pass."""
+    """What the plugin wrote for one file: pytest's exit status, the readings of each pass, the shared fixtures."""
 
     exitstatus: int
     passes: list[dict[str, int]]
+    shared: Sequence[Shared] = ()
 
 
 class Refusal(NamedTuple):
-    """A test over the limit, and the calls it made."""
+    """A test over the limit, the calls it is charged, and how many of them are its shares of fixtures."""
 
     node: str
     calls: int
+    shares: int = 0
 
 
 class Verdict(NamedTuple):
@@ -108,9 +122,23 @@ def last_readings(passes: list[dict[str, int]]) -> dict[str, int]:
     return readings
 
 
+def shares(shared: Sequence[Shared]) -> dict[str, int]:
+    """Return, per test, the sum of its equal shares of the fixtures it asks for, each share rounded up."""
+    owed: dict[str, int] = {}
+    for one in shared:
+        for node in one.tests:
+            owed[node] = owed.get(node, 0) - (-one.calls // len(one.tests))
+    return owed
+
+
 def refusals(report: Report) -> list[Refusal]:
-    """Return the tests of one green report that are over ``LIMIT``."""
-    return [Refusal(node, calls) for node, calls in last_readings(report.passes).items() if calls > LIMIT]
+    """Return the tests of one green report whose own count and shares together are over ``LIMIT``."""
+    owed = shares(report.shared)
+    charged = [
+        Refusal(node, calls + owed.get(node, 0), owed.get(node, 0))
+        for node, calls in last_readings(report.passes).items()
+    ]
+    return [one for one in charged if one.calls > LIMIT]
 
 
 def judge(paths: Sequence[str], runner: Runner) -> Verdict:
@@ -132,7 +160,11 @@ def judge(paths: Sequence[str], runner: Runner) -> Verdict:
 def lines(verdict: Verdict) -> list[str]:
     """Return what the gate prints: each red file, each refusal costliest first, then the totals."""
     out = [f"{path}: run red, not judged" for path in verdict.red]
-    out.extend(f"{one.node}: {one.calls} calls, over {LIMIT}" for one in verdict.refused)
+    out.extend(
+        f"{one.node}: {one.calls} calls, over {LIMIT}"
+        + (f" ({one.shares} its share of fixtures)" if one.shares else "")
+        for one in verdict.refused
+    )
     out.append(f"{len(verdict.refused)} refused, {verdict.judged} files judged, {len(verdict.red)} red")
     return out
 
@@ -176,7 +208,10 @@ def run_file(path: str) -> Report | None:
         written = json.loads(report.read_text(encoding="utf-8")) if report.is_file() else None
     if written is None or int(written["exitstatus"]) not in (GREEN, NO_TESTS):
         print("\n".join(done.stdout.splitlines()[-TAIL:] + done.stderr.splitlines()[-TAIL:]))
-    return None if written is None else Report(int(written["exitstatus"]), written["passes"])
+    if written is None:
+        return None
+    shared = [Shared(one["fixture"], int(one["calls"]), list(one["tests"])) for one in written.get("shared", [])]
+    return Report(int(written["exitstatus"]), written["passes"], shared)
 
 
 def changed_files() -> list[str]:

@@ -13,6 +13,11 @@ A test over 36,000 calls is refused and a test at exactly 36,000 passes. A red
 run fails the gate and is not judged; a run that selected no test passes. When
 the passes differ the last one is read. A path that is not an offline test file
 is not run.
+
+A report also lists the fixtures the file's tests share, each with the calls it
+cost and the tests that ask for it. A test is judged on its own count plus an
+equal share of each fixture it asks for, the share rounded up; a fixture one
+test asks for is that test's in full.
 """
 
 import importlib.util
@@ -66,7 +71,13 @@ class Report(Protocol):
     """What one file's run reported."""
 
 
+class Shared(Protocol):
+    """A fixture the tests of one file share."""
+
+
 MAKE_REPORT: Callable[[int, Passes], Report] = GATE.Report
+MAKE_SHARING_REPORT: Callable[[int, Passes, list[Shared]], Report] = GATE.Report
+MAKE_SHARED: Callable[[str, int, list[str]], Shared] = GATE.Shared
 JUDGE: Callable[[Sequence[str], Callable[[str], Report | None]], Verdict] = GATE.judge
 OFFLINE_TEST_FILE: Callable[[str], bool] = GATE.offline_test_file
 
@@ -132,6 +143,30 @@ def test_a_refusal_names_the_test_and_its_count() -> None:
 )
 def test_a_test_is_judged_on_its_last_pass(passes: Passes, refused: list[str]) -> None:
     assert [r.node for r in judged({FILE: (GREEN, passes)}).refused] == refused
+
+
+def judged_sharing(passes: Passes, calls: int, tests: list[str]) -> Verdict:
+    """Return the verdict over one green file whose tests in ``tests`` share a fixture that cost ``calls``."""
+    report = MAKE_SHARING_REPORT(GREEN, passes, [MAKE_SHARED("standing_app", calls, tests)])
+    return JUDGE([FILE], lambda _path: report)
+
+
+@pytest.mark.parametrize(
+    ("own", "calls", "tests", "refused"),
+    [
+        (10_000, 40_000, [NODE], [(NODE, 50_000)]),
+        (10_000, 40_000, [NODE, OTHER_NODE], []),
+        (10_000, 60_000, [NODE, OTHER_NODE], [(NODE, 40_000), (OTHER_NODE, 40_000)]),
+        (35_999, 3, [NODE, OTHER_NODE], [(NODE, 36_001), (OTHER_NODE, 36_001)]),
+        (35_999, 2, [NODE, OTHER_NODE], []),
+    ],
+    ids=["one asker", "two askers", "two askers of a dearer one", "a share rounded up", "a share that divides"],
+)
+def test_a_test_is_charged_an_equal_share_of_a_fixture_it_asks_for(
+    own: int, calls: int, tests: list[str], refused: list[tuple[str, int]]
+) -> None:
+    verdict = judged_sharing([{NODE: own, OTHER_NODE: own}], calls, tests)
+    assert [(r.node, r.calls) for r in verdict.refused] == refused
 
 
 def test_refusals_are_listed_costliest_first_across_files() -> None:

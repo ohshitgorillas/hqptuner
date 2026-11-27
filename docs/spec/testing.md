@@ -94,7 +94,9 @@ Violations rejected in review even if tests pass.
 
 19. **A test makes at most 36,000 Python function calls, its setup and teardown included.** What one test builds and another builds identically is built once and shared: an app, a client, a fake daemon, a parsed fixture. A test builds its own copy only of what it changes.
 
-    `scripts/gates/testing/check_test_calls.py` refuses any test over the limit, by node id. The reading counts every function the interpreter starts, in any thread, across the test: work done, not time taken. The gate runs each test file a commit touches alone, twice in one process, and reads the second pass, so setup that happens once is charged to no test; `make test-calls` runs it over every test file.
+    `scripts/gates/testing/check_test_calls.py` refuses any test over the limit, by node id. The reading counts every function the interpreter starts, in any thread, across the test: work done, not time taken. The gate runs each test file a commit touches alone, twice in one process, and reads the second pass, so what the process does once, an import or a cache the code under test keeps, is charged to no test; `make test-calls` runs it over every test file.
+
+    Sharing is done with a pytest fixture of a scope wider than one test, and it is not free. The gate builds every such fixture again for the second pass, counts its build and its teardown apart from the test they ran in, and charges each test that asks for it an equal share, rounded up, among the tests of the file being judged. A fixture one test asks for is that test's in full. Test code keeps nothing from one test to the next by any other means: a cache inside a fixture is rebuilt with it and lands whole on the first test to fill it, and a cache at module level is a defect.
 
 ## Speed is a correctness property
 
