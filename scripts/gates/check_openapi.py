@@ -30,10 +30,15 @@ import difflib
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from hqptuner.api.factory import create_app
 from hqptuner.config import Config
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from fastapi import FastAPI
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -49,14 +54,23 @@ def render(spec: dict[str, Any]) -> str:
     return json.dumps(spec, indent=2, sort_keys=True) + "\n"
 
 
-def current_spec() -> str:
-    """Render the live app's OpenAPI document as stable JSON text.
+def surface_config() -> Config:
+    """Return the configuration of the app whose surface is pinned, the same whatever the environment says.
 
     ``debug_log`` is set so the audit router is part of the pinned surface. The
     path is never opened: enabling the log creates no file.
     """
-    app = create_app(Config(debug_log=Path("audit.jsonl")))
+    return Config(debug_log=Path("audit.jsonl"))
+
+
+def surface_of(app: FastAPI) -> str:
+    """Render ``app``'s OpenAPI document as stable JSON text."""
     return render(app.openapi())
+
+
+def current_spec() -> str:
+    """Render the live app's OpenAPI document as stable JSON text."""
+    return surface_of(create_app(surface_config()))
 
 
 def compare(committed: str, current: str) -> list[str]:
@@ -98,10 +112,10 @@ def check(snapshot: Path = SNAPSHOT, current: str | None = None, *, write: bool 
     return 0
 
 
-def main(argv: list[str] | None = None, snapshot: Path = SNAPSHOT) -> int:
-    """Check ``snapshot``, or rewrite it when handed ``--write``."""
+def main(argv: list[str] | None = None, snapshot: Path = SNAPSHOT, current: Callable[[], str] = current_spec) -> int:
+    """Check ``snapshot`` against the surface ``current`` renders, or rewrite it when handed ``--write``."""
     args = sys.argv[1:] if argv is None else argv
-    return check(snapshot, current_spec(), write="--write" in args)
+    return check(snapshot, current(), write="--write" in args)
 
 
 if __name__ == "__main__":

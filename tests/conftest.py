@@ -41,7 +41,6 @@ pytest_plugins = [
     "fixtures_daemons",
     "fixtures_clients",
     "state_import",
-    "openapi_surface",
     "junkcal_capture",
     "audit_scenes",
 ]

@@ -10,23 +10,29 @@ snapshot path.
 
 Everything up to and including the write path is pure text and disk work, so
 those cases use synthetic mappings and ``tmp_path`` and never build the app.
-The cases that are *about* the live surface read what a real ``current_spec()``
-rendered: one render costs the pydantic schema generation of every route, so each
-distinct render the cases need is built once per process by a session fixture in
-``tests/support/openapi_surface.py`` and shared, never again per case. Nothing here reads the gate's internals.
+``main`` takes the function that renders the surface, so its cases hand it one
+that returns a known text. No case renders the real app's document: one render
+is the pydantic schema generation of every route, several times what a test may
+cost, and the gate itself renders it on every run. What the render is made of
+is pinned a piece at a time instead: ``surface_of`` on an app with one route,
+and what the app ``surface_config`` builds serves, whatever the environment
+says about the audit log and the credentials.
 
-The seams are ``render``, ``compare``, ``check``, ``main``, ``current_spec``
-and the module-level ``SNAPSHOT`` path.
+The seams are ``render``, ``compare``, ``check``, ``main``, ``surface_of``,
+``surface_config`` and the module-level ``SNAPSHOT`` path.
 """
 
 import importlib.util
 import json
 from collections.abc import Callable
+from http import HTTPStatus
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+from fastapi import FastAPI
 from narrow import FixtureError
+from state_import import bare_client
 
 #: The checkout this test file sits in.
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -75,6 +81,13 @@ AUDIT_ROUTE = "/api/audit"
 
 #: A route that needs no daemon and no credentials, so it is on every build.
 HEALTH_ROUTE = "/api/health"
+
+#: The one route of the probe app.
+PROBE_ROUTE = "/probe"
+
+#: The variable that enables the audit log, and the two that carry the daemon credentials.
+AUDIT_ENV = "HQPTUNER_DEBUG_LOG"
+CREDENTIAL_ENVS = ("HQPTUNER_HQP_USERNAME", "HQPTUNER_HQP_PASSWORD")
 
 
 def changed_entries(diff: list[str]) -> list[tuple[str, dict[str, object]]]:
@@ -210,39 +223,75 @@ def test_writing_over_a_differing_snapshot_leaves_exactly_the_current_text(tmp_p
 # --- main ----------------------------------------------------------------------
 
 
-def test_the_write_flag_regenerates_the_committed_snapshot_from_the_live_surface(
-    openapi_written_snapshot: Path, openapi_surface: str
+def stand_in_surface() -> str:
+    """Hand ``main`` the current text in place of a render of the app."""
+    return CURRENT
+
+
+def test_the_write_flag_regenerates_the_snapshot_from_the_surface_main_renders(tmp_path: Path) -> None:
+    snapshot = tmp_path / "openapi.json"
+    GATE.main(["--write"], snapshot=snapshot, current=stand_in_surface)
+    assert snapshot.read_text(encoding="utf-8") == CURRENT
+
+
+@pytest.mark.parametrize(("prepare", "code"), [(matching, 0), (differing, 1)], ids=["regenerated", "stale"])
+def test_without_the_write_flag_main_compares_the_surface_it_renders_with_the_snapshot(
+    tmp_path: Path, prepare: Callable[[Path], None], code: int
 ) -> None:
-    assert openapi_written_snapshot.read_text(encoding="utf-8") == openapi_surface
+    snapshot = tmp_path / "openapi.json"
+    prepare(snapshot)
+    assert GATE.main([], snapshot=snapshot, current=stand_in_surface) == code
 
 
-@pytest.mark.parametrize(("case", "code"), [("regenerated", 0), ("stale", 1)], ids=["regenerated", "stale"])
-def test_a_freshly_regenerated_snapshot_then_compares_clean(
-    openapi_compared_exit_codes: dict[str, int], case: str, code: int
-) -> None:
-    assert openapi_compared_exit_codes[case] == code
+# --- the surface of an app -----------------------------------------------------
 
 
-# --- the live surface ----------------------------------------------------------
+def probe_app() -> FastAPI:
+    """An app serving one route, so its surface is small and wholly the fixture's."""
+    app = FastAPI()
+
+    @app.get(PROBE_ROUTE)
+    def probe() -> dict[str, int]:
+        return {}
+
+    return app
 
 
-def test_the_rendered_surface_carries_the_audit_route_with_the_audit_log_disabled(openapi_surface: str) -> None:
-    """The audit router mounts on ``debug_log``; the snapshot must not care."""
-    assert AUDIT_ROUTE in json.loads(openapi_surface)["paths"]
+def test_the_surface_of_an_app_carries_the_routes_it_serves() -> None:
+    assert list(json.loads(GATE.surface_of(probe_app()))["paths"]) == [PROBE_ROUTE]
 
 
-def test_the_rendered_surface_does_not_depend_on_whether_the_audit_log_is_enabled(
-    openapi_surface: str, openapi_surface_with_audit_log: str
-) -> None:
-    """One environment sets the audit log and one does not; the snapshot is one text."""
-    assert openapi_surface_with_audit_log == openapi_surface
-
-
-def test_the_surface_renders_with_no_hqplayerd_credentials_in_the_environment(openapi_surface: str) -> None:
-    """A credential-free build still carries the routes that need no daemon."""
-    assert HEALTH_ROUTE in json.loads(openapi_surface)["paths"]
-
-
-def test_the_rendered_surface_is_already_in_the_stable_rendering(openapi_surface: str) -> None:
+def test_the_surface_of_an_app_is_already_in_the_stable_rendering() -> None:
     """Re-rendering the parsed document changes nothing, so the file on disk is canonical."""
-    assert GATE.render(json.loads(openapi_surface)) == openapi_surface
+    surface = GATE.surface_of(probe_app())
+    assert GATE.render(json.loads(surface)) == surface
+
+
+# --- the app the gate builds ---------------------------------------------------
+
+
+def gate_status(route: str) -> int:
+    """The status the app the gate builds answers a GET of ``route`` with, in the environment as it stands."""
+    status: int = bare_client(GATE.surface_config()).get(route).status_code
+    return status
+
+
+@pytest.mark.parametrize("audit_log", [None, "audit.jsonl"], ids=["audit log disabled", "audit log enabled"])
+def test_the_gates_app_serves_the_audit_route_whatever_the_environment_says_about_the_audit_log(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, audit_log: str | None
+) -> None:
+    """The audit router mounts on ``debug_log``; the snapshot must not care."""
+    if audit_log is None:
+        monkeypatch.delenv(AUDIT_ENV, raising=False)
+    else:
+        monkeypatch.setenv(AUDIT_ENV, str(tmp_path / audit_log))
+    assert gate_status(AUDIT_ROUTE) == HTTPStatus.OK
+
+
+def test_the_gates_app_builds_with_no_hqplayerd_credentials_in_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A credential-free build still serves the routes that need no daemon."""
+    for name in CREDENTIAL_ENVS:
+        monkeypatch.delenv(name, raising=False)
+    assert gate_status(HEALTH_ROUTE) == HTTPStatus.OK
