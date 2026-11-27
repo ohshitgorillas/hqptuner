@@ -210,7 +210,7 @@ class ManagerRig:
         """Hold the clock the managers pace on and the directory their backups and presets land in."""
         self._clock = clock
         self._tmp_path = tmp_path
-        self._running: list[tuple[ConnectionManager, asyncio.Task[None], HttpConfigClient]] = []
+        self._running: list[tuple[ConnectionManager, asyncio.Task[None], HttpConfigClient | None]] = []
         self._served: list[Iterator[dict[str, Any]]] = []
 
     def serve(self, state: dict[str, Any], handler: type[BaseHTTPRequestHandler] | None = None) -> dict[str, Any]:
@@ -221,11 +221,21 @@ class ManagerRig:
         return next(spawned)
 
     def start(
-        self, control_port: int, lane: dict[str, Any], *, wire: httpx.AsyncBaseTransport | None = None, **config: object
+        self,
+        control_port: int,
+        lane: dict[str, Any] | None,
+        *,
+        wire: httpx.AsyncBaseTransport | None = None,
+        **config: object,
     ) -> ConnectionManager:
         """Spawn ``run`` on a manager dialing ``control_port`` whose 8088 client reads the fake ``lane``, over ``wire``
-        where one is given. ``config`` replaces Config fields."""
-        http = HttpConfigClient("127.0.0.1", int(lane["_port"]), "u", "p", HttpOptions(transport=wire))
+        where one is given; with no ``lane`` the manager holds no management credentials and no 8088 client.
+        ``config`` replaces Config fields."""
+        http = (
+            None
+            if lane is None
+            else HttpConfigClient("127.0.0.1", int(lane["_port"]), "u", "p", HttpOptions(transport=wire))
+        )
         defaults: dict[str, Any] = {
             "hqp_host": "127.0.0.1",
             "hqp_control_port": control_port,
@@ -242,7 +252,8 @@ class ManagerRig:
             manager.stop()
             await asyncio.wait_for(task, READY_CEILING)
             await manager.aclose()
-            await http.aclose()
+            if http is not None:
+                await http.aclose()
         for spawned in self._served:
             next(spawned, None)
 

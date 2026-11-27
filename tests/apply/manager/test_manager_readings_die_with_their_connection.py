@@ -1,14 +1,13 @@
 """Readings taken on a connection die with it, even when the connection ends while the connect body is still filling.
 
-The connect body reads the Engine on a fresh control connection and awaits the configuration lane. When HQPTuner takes
-that connection down while the body still awaits the lane, what the body read on it is no Engine reading once the lane
-answers: the Engine view stays empty until a later connection reads its own.
+The connect body reads the Engine on a fresh control connection and awaits the release lookup. When HQPTuner takes
+that connection down while the body still awaits the lookup, what the body read on it is no Engine reading once the
+lookup answers: the Engine view stays empty until a later connection reads its own.
 
-Each case runs ``ConnectionManager.run`` on a virtual clock against the Control API fake and two 8088 fakes: the
-stock one behind the manager's configuration client, and one at the configured 8088 port that holds the first
-``/about`` release lookup until the test releases it. A manager whose connection stood through the held lookup is
-read beside one whose connection was taken down during it, the control lane then refusing every dial, so no later
-connection reads anything.
+Each case runs ``ConnectionManager.run`` on a virtual clock, with no management credentials, against the Control API
+fake and an 8088 fake at the configured 8088 port that holds the first ``/about`` release lookup until the test
+releases it. A manager whose connection stood through the held lookup is read beside one whose connection was taken
+down during it, the control lane then refusing every dial, so no later connection reads anything.
 """
 
 import asyncio
@@ -18,7 +17,6 @@ from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler
 
-import fake_http
 import pytest
 from apps import READY_CEILING, advanced, settled
 from conftest import DaemonFactory
@@ -105,12 +103,11 @@ def begin(daemon: DaemonFactory, clock: VirtualClock, manager_rig: ManagerRig) -
 
     async def start() -> Held:
         port, _commands, engine = await daemon()
-        lane = manager_rig.serve(fake_http.state())
         lookup = Lookup(threading.Event(), threading.Event())
         lookups.append(lookup)
         about = manager_rig.serve({}, handler=_holding_about(lookup))
         manager = manager_rig.start(
-            port, lane, hqp_http_port=int(about["_port"]), poll_interval=POLL, alarm_threshold=WINDOW
+            port, None, hqp_http_port=int(about["_port"]), poll_interval=POLL, alarm_threshold=WINDOW
         )
         await _until_held(clock, lookup)
         return Held(manager, lookup, engine)
@@ -150,7 +147,7 @@ def _engine_reading(manager: ConnectionManager) -> Stamp | None:
     return None if snapshot is None else snapshot.stamp
 
 
-async def test_readings_taken_on_a_connection_taken_down_while_the_connect_body_awaits_the_lane_are_not_kept(
+async def test_readings_taken_on_a_connection_taken_down_while_the_connect_body_awaits_the_release_lookup_are_not_kept(
     begin: Begin, clock: VirtualClock
 ) -> None:
     calm = await begin()
