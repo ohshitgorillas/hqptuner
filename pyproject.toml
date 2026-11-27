@@ -4,7 +4,8 @@ version = "1.19.2"
 description = "Web configurator for HQPlayer Embedded — backend"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi",
+    # pinned: create_app shares included routers across apps (api/factory.py), which leans on how this release builds them
+    "fastapi==0.162.0",
     "uvicorn",
     "httpx",
     # httpcore imports it on every lock; absent, each import re-searches the whole module path

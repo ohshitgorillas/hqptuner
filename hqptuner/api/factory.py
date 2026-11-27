@@ -2,7 +2,7 @@
 
 import logging
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 
 from hqptuner.api import errors, push
 from hqptuner.api.lifespan import make_lifespan
@@ -37,6 +37,32 @@ from hqptuner.presets.store.jsonfile import StoreCorruptError
 from hqptuner.presets.store.narrowing import NarrowingStore
 
 log = logging.getLogger(__name__)
+
+
+# Every route module's router, included once for the life of the process. FastAPI builds a router's request and
+# response validators on its first request and keeps them on the included router, so an app that takes these
+# included routers as they are, rather than including the route modules again, builds no validator a previous app
+# in the process already built.
+_ROUTES = APIRouter()
+for _router in (
+    status.router,
+    config.router,
+    apply.router,
+    volume.router,
+    pending.router,
+    matrix.router,
+    livepreset.router,
+    favorites.router,
+    descriptions.router,
+    narrowing.router,
+    matrixmodes.router,
+    autopilot.router,
+    discovery.router,
+    connection.router,
+    meter.router,
+    push.router,
+):
+    _ROUTES.include_router(_router)
 
 
 def _staging(manager: ConnectionManager, static: StaticMetadata) -> tuple[PendingStore, PushFeed]:
@@ -97,21 +123,7 @@ def create_app(cfg: Config | None = None, clock: Clock | None = None) -> FastAPI
     # One instance, not two: the prune on preset delete lives with the preset
     # operations, so the routes read the store that delete writes.
     app.state.matrix_modes = manager.presetops.matrix_modes
-    app.include_router(status.router)
-    app.include_router(config.router)
-    app.include_router(apply.router)
-    app.include_router(volume.router)
-    app.include_router(pending.router)
-    app.include_router(matrix.router)
-    app.include_router(livepreset.router)
-    app.include_router(favorites.router)
-    app.include_router(descriptions.router)
-    app.include_router(narrowing.router)
-    app.include_router(matrixmodes.router)
-    app.include_router(autopilot.router)
-    app.include_router(discovery.router)
-    app.include_router(connection.router)
-    app.include_router(meter.router)
-    app.include_router(push.router)
+    # The routers as included on the shared parent, not included again: see _ROUTES.
+    app.router.routes.extend(_ROUTES.routes)
     mount_spa(app, cfg)
     return app
