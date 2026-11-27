@@ -178,7 +178,7 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 
 **Success Criteria:**
 
-1. The Spectrum options the owner names, fixed before planning, show above the spectrum on the same line as SOURCE.
+1. Range and Frequency span show above the spectrum on the same line as SOURCE at every size; Meters, Levels floor and VU reference join them where the line holds them and sit in Display where it does not.
 2. Each moved option does what it did where it was, and shows in one place only.
 3. The options not named stay where they are today.
 4. The line fits at Compact, Normal and Expanded without wrapping or clipping.

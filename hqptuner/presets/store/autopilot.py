@@ -161,3 +161,14 @@ class AutopilotStore:
         presets = dict(state.presets)
         presets[name] = enabled
         self._write(AutopilotState(enabled=state.enabled, presets=presets))
+
+    def remove_preset(self, name: str) -> None:
+        """Drop the record the config preset ``name`` carries, so ``for_preset`` reads it as never saved.
+
+        The switch and every other preset's record stay; a name with no record changes nothing.
+        """
+        state = self.read()
+        if name not in state.presets:
+            return
+        presets = {preset: on for preset, on in state.presets.items() if preset != name}
+        self._write(AutopilotState(enabled=state.enabled, presets=presets))

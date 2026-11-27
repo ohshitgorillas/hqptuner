@@ -3079,6 +3079,18 @@
         "title": "StaticDb",
         "type": "object"
       },
+      "StationDeleted": {
+        "description": "``DELETE /api/preset/{name}``: the name the store held the station under.",
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "string"
+          }
+        },
+        "required": ["deleted"],
+        "title": "StationDeleted",
+        "type": "object"
+      },
       "StatusReport": {
         "description": "``GET /api/status`` data: the Status frame, its track metadata, the advisor's note, and auto-pilot.",
         "properties": {
@@ -4520,6 +4532,44 @@
       }
     },
     "/api/preset/{name}": {
+      "delete": {
+        "description": "Delete a station and every record kept under its name; 404 when no station holds the name.\n\nThe daemon's mirror goes first, so a daemon failure answers and changes nothing local.",
+        "operationId": "delete_station_api_preset__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationDeleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Station"
+      },
       "get": {
         "description": "Read a preset's saved settings from its snapshot without loading it.\n\nThe editor previews these when the user picks a preset, before any apply. The empty name is \"(no preset)\" and\npreviews the running config.",
         "operationId": "preset_api_preset__name__get",

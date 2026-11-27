@@ -1,11 +1,9 @@
-// The page's Source section body: the spectrum with the Range control in its corner, and one level bar per channel,
-// stretched to the section's height. At 13″ each half carries its title and the bars lie across a strip at the levels
-// column's top with the VU pair (VuMeter.js) under it; the slim layout has no titles, and with the VU pick on it shows
-// the VU pair where the bars stand. Where there is no stream to draw, the line saying why sits in an empty glass well
-// in the meter's place.
-// The Range is a view, not a setting: it writes the page's own preference and nothing stages. What it renders holds
-// still (store/faceplate/page/meter.js); the trace, the bars and the needles are painted into it each animation frame
-// (sourcepaint.js), and the picked spectrum style onto the canvases over the trace (spectrumfx.js, aurora.js).
+// The page's Source section body: the spectrum and one level bar per channel, stretched to the section's height. At 13″
+// each half carries its title and the bars lie across a strip at the levels column's top with the VU pair (VuMeter.js)
+// under it; the slim layout has no titles, and with the VU pick on it shows the VU pair where the bars stand. Where
+// there is no stream to draw, the line saying why sits in an empty glass well in the meter's place. What it renders
+// holds still (store/faceplate/page/meter.js); the trace, the bars and the needles are painted into it each animation
+// frame (sourcepaint.js), and the picked spectrum style onto the canvases over the trace (spectrumfx.js, aurora.js).
 
 import { useEffect, useRef } from "preact/hooks";
 import { classNames, html, makeCanvas, observeSize, pixelRatio, styleOf } from "../../../lib/dom.js";
@@ -14,7 +12,7 @@ import { minusText } from "../../../model/shell/format.js";
 import { METER_NOTES as NOTES } from "../../../store/faceplate/drawers/source.js";
 import { pageMeter } from "../../../store/faceplate/page/meter.js";
 import { onMeterPaint } from "../../../store/meter/loop.js";
-import { rangeButtons, setPageRange, spectrumColors, spectrumStyle } from "../../../store/ui/prefs.js";
+import { spectrumColors, spectrumStyle } from "../../../store/ui/prefs.js";
 import { accentInForce } from "../../../store/ui/theme.js";
 import { withXref } from "../Xref.js";
 import { auroraPainter } from "./aurora.js";
@@ -97,41 +95,6 @@ function FreqScale({ freq, edgeIsNyquist }) {
 }
 
 /**
- * One of the Range control's step buttons: it writes the Range `to`, and where there is none it shows dimmed and a tap
- * does nothing.
- *
- * @param {{ to: string | null, glyph: string, label: string, testid: string }} props
- */
-function RangeStep({ to, glyph, label, testid }) {
-  return html`
-    <button
-      class="round vbtn"
-      type="button"
-      aria-label=${label}
-      aria-disabled=${to ? undefined : "true"}
-      data-testid=${testid}
-      onClick=${() => to && setPageRange(to)}
-    >
-      ${glyph}
-    </button>
-  `;
-}
-
-/**
- * The Range control in the spectrum's corner: a narrower and a wider step of the page's Range.
- *
- * @param {{ view: PageMeterView }} props
- */
-function RangeControl({ view }) {
-  return html`
-    <div class="mzoom">
-      <${RangeStep} to=${view.narrower} glyph="−" label="Narrower range" testid="range-narrower" />
-      <${RangeStep} to=${view.wider} glyph="+" label="Wider range" testid="range-wider" />
-    </div>
-  `;
-}
-
-/**
  * The trace's filled area, its slower-falling shadow and its line, all drawn through one gradient up the plot: colored
  * by level under a color suite, solid in the accent in force under Accent.
  *
@@ -153,8 +116,7 @@ function TraceInk({ suite }) {
 
 /**
  * The spectrum: its title at 13″, the dB scale beside a glass well holding the grid, the filled trace and its shadow
- * under the effects canvas and the shader canvas the picked style draws on, the Range control in its corner while the
- * Range buttons are shown, the frequency axis under it.
+ * under the effects canvas and the shader canvas the picked style draws on, the frequency axis under it.
  *
  * @param {{ view: PageMeterView, plot: BoxRef, fx: CanvasRef, sgl: CanvasRef }} props
  */
@@ -174,7 +136,6 @@ function Spectrum({ view, plot, fx, sgl }) {
           </svg>
           <canvas class="sfx" ref=${fx}></canvas>
           <canvas class="sgl" ref=${sgl}></canvas>
-          ${rangeButtons.value && html`<${RangeControl} view=${view} />`}
         </div>
         <span></span>
         <${FreqScale} freq=${view.freq} edgeIsNyquist=${view.edgeIsNyquist} />

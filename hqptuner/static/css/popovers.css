@@ -126,10 +126,9 @@ button.srow:hover,.prow button.pn:hover{background:var(--hover)}
 .lmk .lpw.r{margin-left:0}
 .lmk .lp{display:block}
 .lmk .lp path{fill:none;stroke:var(--ink-2);stroke-width:2;stroke-linecap:round}
-/* Fixed volume: the slider and ± gray; the window shows the fixed level and opens nothing. A ± key at its end stop
-   (the page meter's Range) reads dead the same way. */
+/* Fixed volume: the slider and ± gray; the window shows the fixed level and opens nothing. */
 .vpop input[type=range]:disabled,.vbsl input[type=range]:disabled{accent-color:var(--ink-4);cursor:default}
-.round.vbtn:disabled,.round.vbtn[aria-disabled="true"]{color:var(--ink-4);background:var(--plate-2);box-shadow:none;cursor:default}
+.round.vbtn:disabled{color:var(--ink-4);background:var(--plate-2);box-shadow:none;cursor:default}
 .volrd.fixed{cursor:default}
 .vbar.fixed .vbsl{opacity:var(--op-1)}
 /* The rows' host; a flagship opened over its two nested rows joins them. */

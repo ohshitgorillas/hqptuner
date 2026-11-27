@@ -31,7 +31,7 @@ Committed scope. Each maps to exactly one roadmap phase.
 
 ### Station builder
 
-- **STAT-01**: User can build a station from scratch through the Station builder's Overview and ten steps, backed by NAA bring-up, IPv6 detection, USB listing, Connection check and 48k-family DSD probes that each idle-gate, restore and verify by readback.
+- **STAT-01**: User can build a station from scratch through the Station builder's Overview and ten steps, backed by NAA bring-up, IPv6 detection, USB listing, Connection check and 48k-family DSD probes that each run when tapped, say what they cost, restore what they change and verify by readback.
 - **STAT-02**: User can delete a preset from the Station builder.
 
 ### Features
@@ -92,6 +92,8 @@ Deferred. Tracked, not in the current roadmap.
 | BUG-05 | Phase 4 | Complete |
 | TEST-01 | Phase 5 | Complete |
 | SPEC-02 | Phase 9 | Complete |
+| STAT-02 | Phase 12 | Pending |
+| STAT-01 | Phase 12 | Pending |
 
 Bare headers - `/cad-plan` seeds a row per requirement when its phase is planned (`references/req-traceability.md`).
 

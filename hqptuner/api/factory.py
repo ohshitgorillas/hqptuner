@@ -20,6 +20,7 @@ from hqptuner.api.routes import (
     meter,
     narrowing,
     pending,
+    stations,
     status,
     volume,
 )
@@ -47,6 +48,7 @@ _ROUTES = APIRouter()
 for _router in (
     status.router,
     config.router,
+    stations.router,
     apply.router,
     volume.router,
     pending.router,

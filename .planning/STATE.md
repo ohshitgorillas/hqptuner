@@ -1,7 +1,7 @@
 # State
 
-Phase: 11 of 21 (Spectrum options above the spectrum)
-Plan: 1 of 1 (Spectrum options on the Source header)
+Phase: 12 of 21 (Station builder)
+Plan: 1 of 8 (Delete a station)
 Status: planned
-Next: /cad-execute 11
+Next: /cad-execute 12
 Updated: 2026-11-27

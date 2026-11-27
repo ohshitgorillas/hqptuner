@@ -1,15 +1,19 @@
 // Rendered suite for the options the page's Source section carries on its header line, in the frame the entry composes
 // (hqptuner/static/app.js): after the hairline, inline view switches for the page's Range, the spectrum's Frequency
 // span, the Meters pick, the Levels floor and the VU reference, and the Display trigger last. Range and Frequency span
-// show at every format; Meters shows where the Source meter is slim (Compact and Normal) and offers the pick; the
-// Levels floor shows while the level bars show and the VU reference while the VU meters show, so at Expanded both and
-// at Compact and Normal the one the Meters pick names. They show with a stream playing and with none. A pick on a
-// switch writes the setting the Display popover's row wrote before the move, and the switch lights the value in force.
-// What each setting does to the spectrum is the store's and SourceMeter's suites'.
+// show at every plate size. The meter switches move as one group: they sit on the header where the header's one row
+// holds them, and in the Display popover (tests/js/components/faceplate/display.test.js) where it does not, which is
+// the plate narrower than 1268 CSS px where the Source meter is slim and than 1356 where it is full. Within the group,
+// Meters shows where the Source meter is slim and offers the pick; the Levels floor shows while the level bars show and
+// the VU reference while the VU meters show, so with the full meter both and with the slim meter the one the Meters
+// pick names. They show with a stream playing and with none. A pick on a switch writes the setting the Display
+// popover's row wrote before the move, and the switch lights the value in force. What each setting does to the spectrum
+// is the store's and SourceMeter's suites'.
 //
 // Each switch is found by its machine identity in `data-testid`, inside the Source section's header line (the `sh`
 // element); its options by their values in `data-v`, the preferences' own identifiers; a lit option carries the `on`
-// class. The format is chosen through the prefs module's setter in a window larger than every format. A pick is fired
+// class. The format is chosen through the prefs module's setter, in a window larger than every format unless the case
+// names its window. A pick is fired
 // through the vnode seam (tests/js/support/vnodeseam.js), since server rendering fires no events; a component among a
 // switch's children is rendered on its own so its buttons are reached too.
 //
@@ -64,9 +68,23 @@ const DISPLAY = "display";
 
 const SLIM_FORMATS = ["compact", "normal"];
 const EXPANDED = "expanded";
+const AUTO = "auto";
 
 //: A window larger than every format, so a chosen format is laid out as itself.
 const LARGE = { w: 1500, h: 1100 };
+
+//: Auto's slim layout in the widest window it stretches to, and its full layout in the narrowest window it takes.
+const AUTO_SLIM_WIDEST = { w: 1366, h: 819 };
+
+//: The plate widths from which the header's row holds the meter switches: the slim meter's, the full meter's.
+const SLIM_HOLDS_FROM = 1268;
+const FULL_HOLDS_FROM = 1356;
+
+//: Auto windows one CSS px either side of those widths, in the layout each belongs to.
+const SLIM_AT = { w: SLIM_HOLDS_FROM, h: 819 };
+const SLIM_UNDER = { w: SLIM_HOLDS_FROM - 1, h: 819 };
+const FULL_AT = { w: FULL_HOLDS_FROM, h: 916 };
+const FULL_UNDER = { w: FULL_HOLDS_FROM - 1, h: 916 };
 
 // The two meters, as the store holds them.
 const LEVELS = "levels";
@@ -88,17 +106,18 @@ const QUARTER = "quarter";
 const PLAYING = { status: { state: "2" }, metering: true, metadata: { samplerate: "44100" } };
 
 /**
- * Lay the plate out at `format`, with a stream playing or none.
+ * Lay the plate out at `format` in a window of `win`, with a stream playing or none.
  *
  * @param {string} format
  * @param {boolean} playing
+ * @param {{ w: number, h: number }} [win]
  */
-function setup(format, playing) {
+function setup(format, playing, win = LARGE) {
   useStorage();
   body.value = "chain";
   openStage.value = null;
   openPopover.value = null;
-  viewport.value = LARGE;
+  viewport.value = win;
   engineStatus.value = playing ? PLAYING : null;
   setDisplayFormat(format);
   setMeters(LEVELS);
@@ -206,18 +225,46 @@ for (const playing of [false, true]) {
   });
 
   for (const format of SLIM_FORMATS) {
-    test(`test_${stream}_at_${format}_with_levels_picked_the_header_carries_range_span_meters_and_floor`, () => {
-      setup(format, playing);
-      assert.deepEqual(carried(), header([RANGE, SPAN, METERS, FLOOR]));
-    });
-
-    test(`test_${stream}_at_${format}_with_vu_picked_the_header_carries_range_span_meters_and_vu_reference`, () => {
-      setup(format, playing);
-      setMeters(VU);
-      assert.deepEqual(carried(), header([RANGE, SPAN, METERS, VU_REF]));
-    });
+    for (const picked of [LEVELS, VU]) {
+      test(`test_${stream}_at_${format}_with_${picked}_picked_the_source_header_carries_range_and_span_only`, () => {
+        setup(format, playing);
+        setMeters(picked);
+        assert.deepEqual(carried(), header([RANGE, SPAN]));
+      });
+    }
   }
+
+  test(`test_${stream}_at_auto_in_the_widest_window_with_levels_picked_the_header_carries_range_span_meters_and_floor`, () => {
+    setup(AUTO, playing, AUTO_SLIM_WIDEST);
+    assert.deepEqual(carried(), header([RANGE, SPAN, METERS, FLOOR]));
+  });
+
+  test(`test_${stream}_at_auto_in_the_widest_window_with_vu_picked_the_header_carries_range_span_meters_and_vu_reference`, () => {
+    setup(AUTO, playing, AUTO_SLIM_WIDEST);
+    setMeters(VU);
+    assert.deepEqual(carried(), header([RANGE, SPAN, METERS, VU_REF]));
+  });
 }
+
+test("test_the_slim_meters_switches_sit_on_the_header_at_the_plate_width_its_row_holds_them", () => {
+  setup(AUTO, false, SLIM_AT);
+  assert.deepEqual(carried(), header([RANGE, SPAN, METERS, FLOOR]));
+});
+
+test("test_the_slim_meters_switches_leave_the_header_one_css_px_under_that_width", () => {
+  setup(AUTO, false, SLIM_UNDER);
+  assert.deepEqual(carried(), header([RANGE, SPAN]));
+});
+
+test("test_the_full_meters_switches_sit_on_the_header_at_the_plate_width_its_row_holds_them", () => {
+  setup(AUTO, false, FULL_AT);
+  assert.deepEqual(carried(), header([RANGE, SPAN, FLOOR, VU_REF]));
+});
+
+test("test_the_full_meters_switches_leave_the_header_one_css_px_under_that_width", () => {
+  setup(AUTO, false, FULL_UNDER);
+  assert.deepEqual(carried(), header([RANGE, SPAN]));
+});
 
 test("test_picking_a_range_on_the_source_header_sets_it", () => {
   pick(RANGE, LAST_RANGE);
@@ -259,16 +306,14 @@ test("test_the_source_header_lights_only_the_vu_reference_in_force", () => {
   assert.deepEqual(lit(VU_REF), [LAST_REF]);
 });
 
-for (const format of SLIM_FORMATS) {
-  test(`test_at_${format}_picking_vu_on_the_source_header_sets_the_meters_pick`, () => {
-    setup(format, false);
-    pick(METERS, VU);
-    assert.equal(meters.value, VU);
-  });
+test("test_picking_vu_on_the_source_header_sets_the_meters_pick", () => {
+  setup(AUTO, false, AUTO_SLIM_WIDEST);
+  pick(METERS, VU);
+  assert.equal(meters.value, VU);
+});
 
-  test(`test_at_${format}_the_source_header_lights_only_the_meters_pick_in_force`, () => {
-    setup(format, false);
-    setMeters(VU);
-    assert.deepEqual(lit(METERS), [VU]);
-  });
-}
+test("test_the_source_header_lights_only_the_meters_pick_in_force", () => {
+  setup(AUTO, false, AUTO_SLIM_WIDEST);
+  setMeters(VU);
+  assert.deepEqual(lit(METERS), [VU]);
+});

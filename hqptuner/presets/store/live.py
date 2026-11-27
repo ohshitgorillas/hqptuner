@@ -347,3 +347,14 @@ class LivePresetStore:
             raise SnapshotNotFoundError(name=name)
         del shelf[key]
         self._write(book)
+
+    def drop_station(self, station: str) -> None:
+        """Remove every snapshot ``station`` holds in one write, leaving every other station's.
+
+        A station holding none changes nothing, and the file is not rewritten.
+        """
+        book = self._book()
+        if station not in book:
+            return
+        del book[station]
+        self._write(book)

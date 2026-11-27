@@ -1,18 +1,18 @@
 // The page's Source section, store half: the parts of its meter that hold still between animation frames. Whether the
-// meter or a no-stream line shows (the Source drawer's rule), the page's own Range, the Ranges a step wider and
-// narrower, and the spectrum's dB scale, the Levels floor and the level bars' dB scale, the frequency axis to the top
-// of the frequency span's view, how many level bars, whether the section is slim, and which meters it shows. The
-// moving parts, the trace and the bars, are painted each animation frame from the meter loop (store/meter/loop.js) by
-// components/faceplate/page/sourcepaint.js; the DOM half is components/faceplate/page/SourceMeter.js.
+// meter or a no-stream line shows (the Source drawer's rule), the page's own Range, and the spectrum's dB scale, the
+// Levels floor and the level bars' dB scale, the frequency axis to the top of the frequency span's view, how many
+// level bars, whether the section is slim, and which meters it shows. The moving parts, the trace and the bars, are
+// painted each animation frame from the meter loop (store/meter/loop.js) by components/faceplate/page/sourcepaint.js;
+// the DOM half is components/faceplate/page/SourceMeter.js.
 //
 // The Range sets the spectrum's span only: the spectrum spans full scale down to it. The level bars run from the
 // Levels floor up to full scale, whatever the Range.
 
 import { spanShare } from "../../../model/gauges/meter/meter.js";
-import { freqTicks, levelTicks, rangeSteps, spectrumAxes } from "../../../model/gauges/meter/meter-plot.js";
-import { metersShown } from "../../../model/gauges/meter/meters.js";
+import { freqTicks, levelTicks, spectrumAxes } from "../../../model/gauges/meter/meter-plot.js";
+import { headerHoldsMeters, metersShown } from "../../../model/gauges/meter/meters.js";
 import { meterGeometry } from "../../meter/feed.js";
-import { METER_RANGES, meterFloor, meters, pageRange } from "../../ui/prefs.js";
+import { meterFloor, meters, pageRange } from "../../ui/prefs.js";
 import { meterState } from "../drawers/source.js";
 import { plate } from "../plate.js";
 import { freqSpan } from "../view.js";
@@ -31,8 +31,6 @@ const STEREO = 2;
  * @typedef {object} PageMeterView
  * @property {MeterState} state
  * @property {number} range  dB
- * @property {string | null} wider  the Range one step wider, null at the widest
- * @property {string | null} narrower  the Range one step narrower, null at the narrowest
  * @property {boolean} slim
  * @property {MetersShown} shown  which meters the levels column shows, and whether the Meters pick is offered
  * @property {{ db: number, at: number }[]} db  the spectrum's dB scale, full scale first, `at` down from the top
@@ -60,6 +58,9 @@ const isSlim = () => plate.value.meter === "slim";
  */
 export const sourceMeters = () => metersShown(isSlim(), meters.value);
 
+/** Whether the Source header carries the meter switches, as the plate's width lets its one row hold them; else Display does. */
+export const metersOnHeader = () => headerHoldsMeters(isSlim(), plate.value.w);
+
 /**
  * What the page's Source section shows now, apart from what moves.
  *
@@ -75,7 +76,6 @@ export function pageMeter() {
   return {
     state: meterState(),
     range,
-    ...rangeSteps(METER_RANGES, pageRange.value),
     slim: isSlim(),
     shown: sourceMeters(),
     db: spectrumAxes(plot).db.map((t) => ({ db: t.db, at: t.y })),
