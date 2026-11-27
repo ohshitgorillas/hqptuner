@@ -2,23 +2,26 @@
 
 Reachable moves to Ready only once the configuration lane's read has
 answered on this connection, and an unreadable archive is not that answer. The control connection stands meanwhile.
-Each case runs ``ConnectionManager.run`` on a virtual clock against the Control API fake and an 8088 fake whose backup
-archive is an error page, lets poll intervals pass, and reads the phase or the handshakes the daemon received.
+The scene runs ``ConnectionManager.run`` on a virtual clock against the Control API fake and an 8088 fake whose backup
+archive is an error page, lets poll intervals pass, and keeps the phase and the handshakes the daemon received. Both
+cases read the one scene, driven once for the process.
 """
 
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+import asyncio
+import contextlib
+import functools
+from collections.abc import AsyncIterator
+from pathlib import Path
+from typing import NamedTuple
 
 import fake_http
-import pytest
 from apps import advanced, settled
-from conftest import DaemonFactory
-from fake_control import CommandLog
+from audit_scenes import Scenes
+from fake_control import DEFAULTS, CommandLog, serve_shared
 from fixtures_daemons import ManagerRig, handshakes
 from virtual_clock import VirtualClock
 
 from hqptuner.core.lifecycle import Phase
-from hqptuner.core.manager import ConnectionManager
 
 #: The manager's poll interval: every span below is counted in these.
 POLL = 2.0
@@ -28,46 +31,49 @@ WINDOW = 20 * POLL
 SPAN = 3 * POLL
 
 
-@dataclass
-class Rig:
-    """A running manager over an 8088 fake serving an unreadable backup, and the control fake's received commands."""
+class Seen(NamedTuple):
+    """What the scene kept: the phase the manager stands in and the handshakes the daemon received."""
 
-    manager: ConnectionManager
-    commands: CommandLog
-
-
-Start = Callable[[], Awaitable[Rig]]
+    phase: Phase
+    handshakes: int
 
 
-@pytest.fixture
-def start(daemon: DaemonFactory, clock: VirtualClock, manager_rig: ManagerRig) -> Start:
-    """Spawn ``run`` on a manager holding an 8088 client on a fake whose backup archive is an error page.
+@contextlib.asynccontextmanager
+async def control_fake(commands: CommandLog) -> AsyncIterator[int]:
+    """A Control API fake with a State of its own, served on this loop and logging into ``commands``; its port."""
+    handler = functools.partial(serve_shared, state={**DEFAULTS}, log=commands)
+    server = await asyncio.start_server(handler, "127.0.0.1", 0)
+    try:
+        yield int(server.sockets[0].getsockname()[1])
+    finally:
+        server.close()
+        await server.wait_closed()
 
-    Handed over once the manager idles on the clock after its first connect.
-    """
 
-    async def begin() -> Rig:
-        port, commands, _engine = await daemon()
-        lane = manager_rig.serve(fake_http.state(_corrupt_backup=True))
-        http_port = int(lane["_port"])
-        manager = manager_rig.start(port, lane, hqp_http_port=http_port, poll_interval=POLL, alarm_threshold=WINDOW)
+async def drive(root: Path) -> Seen:
+    """A manager holding an 8088 client on a fake whose backup archive is an error page, after the connect and the
+    span."""
+    clock = VirtualClock()
+    rig = ManagerRig(clock, root)
+    commands: CommandLog = []
+    async with contextlib.AsyncExitStack() as stack:
+        port = await stack.enter_async_context(control_fake(commands))
+        stack.push_async_callback(rig.close)
+        lane = rig.serve(fake_http.state(_corrupt_backup=True))
+        manager = rig.start(port, lane, hqp_http_port=int(lane["_port"]), poll_interval=POLL, alarm_threshold=WINDOW)
         await settled(clock)
-        return Rig(manager, commands)
-
-    return begin
-
-
-async def test_an_unreadable_backup_on_connect_leaves_the_daemon_standing_reachable(
-    start: Start, clock: VirtualClock
-) -> None:
-    rig = await start()
-    await advanced(clock, SPAN)
-    assert rig.manager.phase.standing.phase is Phase.REACHABLE
+        await advanced(clock, SPAN)
+        return Seen(manager.phase.standing.phase, handshakes(commands))
 
 
-async def test_an_unreadable_backup_on_connect_keeps_the_control_connection_it_arrived_on(
-    start: Start, clock: VirtualClock
-) -> None:
-    rig = await start()
-    await advanced(clock, SPAN)
-    assert handshakes(rig.commands) == 1
+def unreadable_backup(scenes: Scenes) -> Seen:
+    """The scene of a connect whose backup is unreadable, driven the first time it is asked for in the process."""
+    return scenes.of((Path(__file__).name, "unreadable_backup"), Seen, lambda root: asyncio.run(drive(root)))
+
+
+def test_an_unreadable_backup_on_connect_leaves_the_daemon_standing_reachable(scenes: Scenes) -> None:
+    assert unreadable_backup(scenes).phase is Phase.REACHABLE
+
+
+def test_an_unreadable_backup_on_connect_keeps_the_control_connection_it_arrived_on(scenes: Scenes) -> None:
+    assert unreadable_backup(scenes).handshakes == 1
