@@ -10,10 +10,11 @@ from dataclasses import dataclass
 
 import fake_control
 import pytest
-from apps import advance_app, connection_stands, wait_for_api
+from apps import advance_app, app_manager, connection_stands, settle_app, wait_for_api
 from conftest import spawn_threaded_daemon
 from fake_control import take_lane_down
 from fastapi.testclient import TestClient
+from narrow import FixtureError
 from virtual_clock import VirtualClock
 
 from hqptuner.api.factory import create_app
@@ -24,6 +25,9 @@ STOOD_FOR = 7.25
 
 #: Seconds the first connection stands before the daemon severs it.
 FIRST_STOOD = 4.5
+
+#: A bound on the poll passes the new connection may take to stand; reached only by an app that never reconnects.
+PASSES = 20
 
 #: What ``connected_at`` reads as when health carries no such key at all, distinct from ``null``.
 ABSENT = "absent"
@@ -94,29 +98,36 @@ def test_connected_at_grows_with_the_clock_while_the_connection_stands(standing_
 
 @dataclass(frozen=True)
 class Reconnected:
-    """``connected_at`` read once the new connection stands, and the seconds on the clock since the old one was
-    severed."""
+    """``connected_at`` read once the new connection stands, and the seconds the clock moved in the last step before
+    that, the one the new connection was made in."""
 
     age: object
-    since_severed: float
+    last_step: float
 
 
 def _reconnected(app: SeverableApp) -> Reconnected:
-    """Let the first connection stand ``FIRST_STOOD``, sever it, and read health once the app has made a new one."""
+    """Let the first connection stand ``FIRST_STOOD``, sever it, and read health once the app has made a new one,
+    advancing the clock one poll interval at a time."""
     advance_app(app.client, FIRST_STOOD)
     generation = _health(app.client)["generation"]
-    severed_at = app.clock.monotonic()
     # every open control connection is severed on its next use, its command unanswered
     app.state["_generation"] = str(int(app.state.get("_generation", "0")) + 1)
-    wait_for_api(app.client, lambda c: _health(c)["generation"] != generation and connection_stands(c))
-    return Reconnected(_age(app.client), app.clock.monotonic() - severed_at)
+    settle_app(app.client)
+    interval = app_manager(app.client).cfg.poll_interval
+    before = app.clock.monotonic()
+    for _ in range(PASSES):
+        if _health(app.client)["generation"] != generation and connection_stands(app.client):
+            return Reconnected(_age(app.client), app.clock.monotonic() - before)
+        before = app.clock.monotonic()
+        advance_app(app.client, interval)
+    raise FixtureError(reason="the app never made a new connection")
 
 
 def test_connected_at_starts_again_from_zero_at_the_next_reachable_after_a_departure(
     standing_app: SeverableApp,
 ) -> None:
     reconnected = _reconnected(standing_app)
-    assert reconnected.age == pytest.approx(0.0, abs=reconnected.since_severed)
+    assert reconnected.age == pytest.approx(0.0, abs=reconnected.last_step)
 
 
 def _null_while_standing_then_gone(app: SeverableApp) -> list[bool]:
