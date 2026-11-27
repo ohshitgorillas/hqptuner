@@ -358,3 +358,15 @@ class LivePresetStore:
             return
         del book[station]
         self._write(book)
+
+    def move_station(self, station: str, new_name: str) -> None:
+        """Give every snapshot ``station`` holds to ``new_name`` in one write, leaving every other station's.
+
+        ``new_name`` is not checked against the preset store's names: a rename calls this after the preset store has
+        moved, and before that the new name is not yet a station. A station holding none changes nothing.
+        """
+        book = self._book()
+        if station not in book:
+            return
+        book[new_name] = book.pop(station)
+        self._write(book)
