@@ -7,6 +7,8 @@ dependencies = [
     "fastapi",
     "uvicorn",
     "httpx",
+    # httpcore imports it on every lock; absent, each import re-searches the whole module path
+    "sniffio",
     "beautifulsoup4",
     "defusedxml",
     "python-multipart",
