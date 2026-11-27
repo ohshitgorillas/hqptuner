@@ -87,8 +87,10 @@ def test_an_engine_override_still_lands_beside_the_stored_engine_attribute(
 
 FOLDED = {"mode": "pcm", "modulator": "3", "filter": "25"}
 
-#: The restore rows ``FOLDED`` needs: the restore verify reads every folded
-#: field back, and modulator is the one the fake does not re-read unasked.
+#: The restore rows ``FOLDED`` needs: modulator is the one folded field the fake
+#: does not re-read from an uploaded config unasked. The restore verify reads back
+#: only the fields the apply wrote (``restore.verified_keys``), and no folded field
+#: is among them, so the verdict does not read this row.
 FOLDED_ADOPTED = ADOPTED_BY_FIELD["modulator"]
 
 
