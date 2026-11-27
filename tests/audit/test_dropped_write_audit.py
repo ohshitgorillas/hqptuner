@@ -10,16 +10,15 @@ write is answered normally). The rows are read back over ``GET /api/audit``,
 whose ``fields`` bag is the event vocabulary's public shape.
 """
 
-import contextlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
 
 import pytest
+from audit_scenes import Scenes, audit_rig
 from conftest import spawn_threaded_daemon
 from fake_control import DEFAULTS, CommandHooks, CommandLog, OnNextArrival
 from fastapi.testclient import TestClient
-from fixtures_clients import app_on_daemon
 
 #: The command a write is read back by, which the fake drops the connection on.
 READBACK = "State"
@@ -63,30 +62,45 @@ def staged_apply_volume(client: TestClient) -> None:
     client.post("/api/config/apply")
 
 
-#: Build the app on a fresh threaded fake 4321 daemon and return the client and
-#: the daemon's command log. With ``drop`` the connection dies on the first
-#: ``State`` after ``setter`` arrives; without it every command is answered, the
-#: same write with its readback arriving.
-Factory = Callable[..., tuple[TestClient, CommandLog]]
+class Played(NamedTuple):
+    """What one write left behind: the commands the daemon received, in order, and the records ``GET /api/audit``
+    returned once the write was made."""
+
+    commands: list[str]
+    audit: list[dict[str, Any]]
+
+
+def play(root: Path, drive: Drive, *, drop: bool) -> Played:
+    """Make ``drive``'s write on an app and a fresh threaded fake 4321 daemon, and read what it left behind. With
+    ``drop`` the connection dies on the first ``State`` after the setter arrives; without it every command is
+    answered, the same write with its readback arriving."""
+    engine = dict(DEFAULTS)
+    log: CommandLog = []
+
+    def arm() -> None:
+        engine["_close"] = READBACK
+
+    hooks: CommandHooks = {drive.setter: OnNextArrival(arm)} if drop else {}
+    with audit_rig(root, spawn_threaded_daemon(state=engine, log=log, hooks=hooks)) as rig:
+        drive.run(rig.client)
+        commands = [name for name, _attrs in list(log)]
+        return Played(commands, rig.client.get("/api/audit").json()["records"])
+
+
+#: The play of a write on a drive, driven once for the whole process and handed to every case that reads it.
+SceneOf = Callable[..., Played]
 
 
 @pytest.fixture
-def control_client(http_daemon: dict[str, Any], tmp_path: Path, audit_log: Path) -> Iterator[Factory]:
-    stack = contextlib.ExitStack()
+def scene_of(scenes: Scenes) -> SceneOf:
+    def of(drive: Drive, *, drop: bool) -> Played:
+        return scenes.of(
+            (Path(__file__).name, drive.setter, drive.run.__name__, drop),
+            Played,
+            lambda root: play(root, drive, drop=drop),
+        )
 
-    def build(setter: str, *, drop: bool) -> tuple[TestClient, CommandLog]:
-        engine = dict(DEFAULTS)
-        log: CommandLog = []
-
-        def arm() -> None:
-            engine["_close"] = READBACK
-
-        hooks: CommandHooks = {setter: OnNextArrival(arm)} if drop else {}
-        ports = spawn_threaded_daemon(state=engine, log=log, hooks=hooks)
-        return app_on_daemon(stack, http_daemon, tmp_path, ports, audit_log), log
-
-    yield build
-    stack.close()
+    return of
 
 
 #: Whether the connection dies on the write's readback, and the id that says so.
@@ -97,43 +111,43 @@ DROPPED, ANSWERED = True, False
 NO_ROW = "no row"
 
 
-def rows_of_a_write(factory: Factory, drive: Drive, event: str, *, drop: bool = DROPPED) -> list[dict[str, Any]] | None:
-    """The ``fields`` of every ``event`` row ``GET /api/audit`` returns after the
+def rows_of_a_write(
+    scene_of: SceneOf, drive: Drive, event: str, *, drop: bool = DROPPED
+) -> list[dict[str, Any]] | None:
+    """The ``fields`` of every ``event`` row ``GET /api/audit`` returned after the
     write, or None when the setter never went out or no ``State`` followed it,
     so a drop would not have been the readback's."""
-    client, log = factory(drive.setter, drop=drop)
-    drive.run(client)
-    names = [name for name, _attrs in list(log)]
+    played = scene_of(drive, drop=drop)
+    names = played.commands
     if drive.setter not in names or READBACK not in names[names.index(drive.setter) :]:
         return None
-    audit = client.get("/api/audit").json()["records"]
-    return [dict(record["fields"]) for record in audit if record["event"] == event]
+    return [dict(record["fields"]) for record in played.audit if record["event"] == event]
 
 
-def count_of_rows(factory: Factory, drive: Drive, event: str) -> int | None:
-    rows = rows_of_a_write(factory, drive, event)
+def count_of_rows(scene_of: SceneOf, drive: Drive, event: str) -> int | None:
+    rows = rows_of_a_write(scene_of, drive, event)
     return None if rows is None else len(rows)
 
 
-def recorded(factory: Factory, drive: Drive, event: str, key: str, *, drop: bool) -> object:
+def recorded(scene_of: SceneOf, drive: Drive, event: str, key: str, *, drop: bool) -> object:
     """What the write's newest ``event`` row carries under ``key``; ``NO_ROW``
     when there is no such row, or the key is absent from it."""
-    rows = rows_of_a_write(factory, drive, event, drop=drop)
+    rows = rows_of_a_write(scene_of, drive, event, drop=drop)
     return rows[-1].get(key, NO_ROW) if rows else NO_ROW
 
 
-def readback_is_null(factory: Factory, drive: Drive, event: str, *, drop: bool) -> bool | None:
+def readback_is_null(scene_of: SceneOf, drive: Drive, event: str, *, drop: bool) -> bool | None:
     """Whether the write's newest ``event`` row carries a null ``readback``; None
     when there is no such row or it has no ``readback`` key at all."""
-    value = recorded(factory, drive, event, "readback", drop=drop)
+    value = recorded(scene_of, drive, event, "readback", drop=drop)
     return None if value == NO_ROW else value is None
 
 
-def readback_level(factory: Factory, drive: Drive, *, drop: bool) -> float | str | None:
+def readback_level(scene_of: SceneOf, drive: Drive, *, drop: bool) -> float | str | None:
     """The newest ``volume.write`` row's ``readback`` as a number, since the
     string form of a level is formatting rather than contract; ``NO_ROW`` when
     there is none, None when it is null."""
-    value = recorded(factory, drive, VOLUME_WRITE, "readback", drop=drop)
+    value = recorded(scene_of, drive, VOLUME_WRITE, "readback", drop=drop)
     return value if value is None or value == NO_ROW else float(str(value))
 
 
@@ -160,26 +174,26 @@ LIVE_SCENES = [
 
 @pytest.mark.parametrize("drive", LIVE_LANE_SETTER_WRITES.values(), ids=LIVE_LANE_SETTER_WRITES.keys())
 def test_a_live_setter_write_whose_connection_died_before_readback_leaves_its_live_write_row(
-    control_client: Factory, drive: Drive
+    scene_of: SceneOf, drive: Drive
 ) -> None:
-    assert count_of_rows(control_client, drive, LIVE_WRITE) == 1
+    assert count_of_rows(scene_of, drive, LIVE_WRITE) == 1
 
 
 @pytest.mark.parametrize(("drive", "drop"), LIVE_SCENES)
 def test_a_live_setter_write_is_recorded_as_verified_only_when_its_readback_arrived(
-    control_client: Factory, *, drive: Drive, drop: bool
+    scene_of: SceneOf, *, drive: Drive, drop: bool
 ) -> None:
     # a row written as if the readback had confirmed the write is the wrong fix
     # this case exists to catch: the engine never said what it holds
-    assert recorded(control_client, drive, LIVE_WRITE, "ok", drop=drop) is (not drop)
+    assert recorded(scene_of, drive, LIVE_WRITE, "ok", drop=drop) is (not drop)
 
 
 @pytest.mark.parametrize(("drive", "drop"), LIVE_SCENES)
 def test_a_live_setter_write_carries_a_null_readback_only_when_its_connection_died_before_it(
-    control_client: Factory, *, drive: Drive, drop: bool
+    scene_of: SceneOf, *, drive: Drive, drop: bool
 ) -> None:
     # a readback filled in from the value sent would read as the engine's answer
-    assert readback_is_null(control_client, drive, LIVE_WRITE, drop=drop) is drop
+    assert readback_is_null(scene_of, drive, LIVE_WRITE, drop=drop) is drop
 
 
 # --- the volume writes --------------------------------------------------------
@@ -187,9 +201,9 @@ def test_a_live_setter_write_carries_a_null_readback_only_when_its_connection_di
 
 @pytest.mark.parametrize("drive", VOLUME_WRITES.values(), ids=VOLUME_WRITES.keys())
 def test_a_volume_write_whose_connection_died_before_readback_leaves_its_volume_trace_row(
-    control_client: Factory, drive: Drive
+    scene_of: SceneOf, drive: Drive
 ) -> None:
-    assert count_of_rows(control_client, drive, VOLUME_WRITE) == 1
+    assert count_of_rows(scene_of, drive, VOLUME_WRITE) == 1
 
 
 #: The level the fake reports after an answered ``Volume`` write is the one sent.
@@ -204,11 +218,11 @@ VOLUME_SCENES = [
 
 @pytest.mark.parametrize(("drive", "drop", "expected"), VOLUME_SCENES)
 def test_a_volume_write_carries_the_level_read_back_and_none_when_its_connection_died_before_it(
-    control_client: Factory, *, drive: Drive, drop: bool, expected: float | None
+    scene_of: SceneOf, *, drive: Drive, drop: bool, expected: float | None
 ) -> None:
     # the trace tells a write from an observation by the readback it carries; a
     # readback filled in from the level sent would claim the engine confirmed it
-    assert readback_level(control_client, drive, drop=drop) == expected
+    assert readback_level(scene_of, drive, drop=drop) == expected
 
 
 # --- a volume write that was never attempted ------------------------------------
@@ -224,26 +238,27 @@ def staged_apply_shaper_beside_volume(client: TestClient) -> None:
     client.post("/api/config/apply")
 
 
-def volume_rows_beside_an_earlier_setting(factory: Factory, *, drop: bool) -> int | None:
+BESIDE_VOLUME = Drive(EARLIER_SETTER, staged_apply_shaper_beside_volume)
+
+
+def volume_rows_beside_an_earlier_setting(scene_of: SceneOf, *, drop: bool) -> int | None:
     """How many ``volume.write`` rows the apply left, or None when the scene did
     not happen as named: the earlier setter never went out, no ``State``
     followed it, or ``Volume`` was sent when the drop should have stopped it, or
     not sent when nothing did."""
-    client, log = factory(EARLIER_SETTER, drop=drop)
-    staged_apply_shaper_beside_volume(client)
-    names = [name for name, _attrs in list(log)]
+    played = scene_of(BESIDE_VOLUME, drop=drop)
+    names = played.commands
     if EARLIER_SETTER not in names or READBACK not in names[names.index(EARLIER_SETTER) :]:
         return None
     if (VOLUME_SETTER in names) is drop:
         return None
-    audit = client.get("/api/audit").json()["records"]
-    return sum(1 for record in audit if record["event"] == VOLUME_WRITE)
+    return sum(1 for record in played.audit if record["event"] == VOLUME_WRITE)
 
 
 @pytest.mark.parametrize(("drop", "expected"), [(DROPPED, 0), (ANSWERED, 1)], ids=["never-sent", "sent"])
 def test_a_staged_volume_is_traced_only_when_it_was_sent_beside_an_earlier_setting(
-    control_client: Factory, *, drop: bool, expected: int
+    scene_of: SceneOf, *, drop: bool, expected: int
 ) -> None:
     # only an attempted volume write is traced: a row for the never-sent volume
     # would claim a level went to the engine when the connection died first
-    assert volume_rows_beside_an_earlier_setting(control_client, drop=drop) == expected
+    assert volume_rows_beside_an_earlier_setting(scene_of, drop=drop) == expected
