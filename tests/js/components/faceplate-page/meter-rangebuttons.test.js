@@ -1,10 +1,11 @@
-// Rendered suite for the Range buttons preference on hqptuner/static/components/faceplate/page/SourceMeter.js: with a
-// stream, the page's spectrum draws its −/+ Range buttons while the preference shows them and none while it hides
-// them. How the buttons step the Range is tests/js/components/faceplate-page/meter.test.js's.
+// Rendered suite for the page's spectrum on hqptuner/static/components/faceplate/page/SourceMeter.js: it draws no −/+
+// Range keys in its corner at any display format, not even in a browser whose stored choice was to show them. The Range
+// is the Source header's switch alone (tests/js/components/faceplate/source-head.test.js).
 //
 // Renders through preact-render-to-string. The stream reaches the store at the wire, as in meter.test.js: meter feed
-// events through the EventSource fake, playback through a fresh /api/status object. The preference is driven by
-// assigning its exported signal; the buttons are found by `data-testid`.
+// events through the EventSource fake, playback through a fresh /api/status object. The stored choice is the one the
+// browser held when the preferences module was first imported, so it is seeded at file scope in the preferences' own
+// storage encoding for shown and only then are the modules pulled in. The keys are found by `data-testid`.
 // The engine plays only while /api/health reports the connection Ready, so every case starts on a Ready connection.
 //
 // Run: node --import ./tests/js/support/vendor-resolve.js --test tests/js/components/faceplate-page/meter-rangebuttons.test.js
@@ -13,85 +14,38 @@ import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { render } from "preact-render-to-string";
 
-import { html } from "../../../../hqptuner/static/lib/dom.js";
-import { SourceMeter } from "../../../../hqptuner/static/components/faceplate/page/SourceMeter.js";
-import { health } from "../../../../hqptuner/static/store/signals.js";
-import { METER_RANGES, rangeButtons, setPageRange } from "../../../../hqptuner/static/store/ui/prefs.js";
-import { viewport } from "../../../../hqptuner/static/store/faceplate/plate.js";
 import { useStorage } from "../../support/storage.js";
-import { stream } from "../../support/rendered/pagefixtures.js";
 import { attr, elements } from "../../support/markup.js";
 
-const FULL = { w: 1366, h: 1024 };
+// The stored choice a browser that had switched the keys on holds, in the boolean preferences' encoding of shown.
+useStorage().setItem("hqptuner.rangeButtons", "1");
+
+const { html } = await import("../../../../hqptuner/static/lib/dom.js");
+const { SourceMeter } = await import("../../../../hqptuner/static/components/faceplate/page/SourceMeter.js");
+const { health } = await import("../../../../hqptuner/static/store/signals.js");
+const { setDisplayFormat } = await import("../../../../hqptuner/static/store/ui/prefs.js");
+const { viewport } = await import("../../../../hqptuner/static/store/faceplate/plate.js");
+const { stream } = await import("../../support/rendered/pagefixtures.js");
+
+//: A window larger than every format, so a chosen format is laid out as itself.
+const LARGE = { w: 1500, h: 1100 };
 
 /** The lifecycle generation of the Ready connection every case starts on. */
 const GEN = 3;
 
-// The Ranges the page offers are the owner's: the case starts from the second, so neither button sits at an end stop.
-const [, MIDDLE = ""] = METER_RANGES;
-
-// The Range control's buttons, by `data-testid`.
-const BUTTONS = ["range-wider", "range-narrower"];
-
-/** How many −/+ Range buttons the section draws. */
-const rangeButtonCount = () =>
-  elements(render(html`<${SourceMeter} />`)).filter((e) => BUTTONS.includes(attr(e, "data-testid") ?? "")).length;
+// The keys the corner once held, by `data-testid`.
+const KEYS = ["range-wider", "range-narrower"];
 
 beforeEach(() => {
   health.value = { phase: "Ready", generation: GEN };
-  useStorage();
-  rangeButtons.value = true;
-  setPageRange(MIDDLE);
-  viewport.value = FULL;
+  viewport.value = LARGE;
   stream();
 });
 
-test("test_shown_range_buttons_draw_both", () => {
-  const shown = rangeButtonCount();
-  assert.equal(shown, BUTTONS.length);
-});
-
-test("test_hidden_range_buttons_draw_none", () => {
-  rangeButtons.value = false;
-  const hidden = rangeButtonCount();
-  assert.equal(hidden, 0);
-});
-
-// The Ranges the page offers by span, narrowest first, and the two ends the dimming turns on.
-const SPANS = [...METER_RANGES].sort((a, b) => Number(a) - Number(b));
-const NARROWEST = SPANS[0] ?? "";
-const WIDEST = SPANS[SPANS.length - 1] ?? "";
-
-/**
- * Whether the Range control's `testid` button shows dimmed, once per button the section draws, with the page at `range`.
- *
- * @param {string} range
- * @param {string} testid
- * @returns {boolean[]}
- */
-function dimmedAt(range, testid) {
-  setPageRange(range);
-  return elements(render(html`<${SourceMeter} />`))
-    .filter((e) => attr(e, "data-testid") === testid)
-    .map((e) => attr(e, "aria-disabled") === "true");
-}
-
-test("test_wider_is_dimmed_at_the_widest_range", () => {
-  assert.deepEqual(dimmedAt(WIDEST, "range-wider"), [true]);
-});
-
-test("test_narrower_is_dimmed_at_the_narrowest_range", () => {
-  assert.deepEqual(dimmedAt(NARROWEST, "range-narrower"), [true]);
-});
-
-for (const range of SPANS.filter((r) => r !== WIDEST)) {
-  test(`test_wider_is_not_dimmed_at_the_${range}_range_below_the_widest`, () => {
-    assert.deepEqual(dimmedAt(range, "range-wider"), [false]);
-  });
-}
-
-for (const range of SPANS.filter((r) => r !== NARROWEST)) {
-  test(`test_narrower_is_not_dimmed_at_the_${range}_range_above_the_narrowest`, () => {
-    assert.deepEqual(dimmedAt(range, "range-narrower"), [false]);
+for (const format of ["compact", "normal", "expanded"]) {
+  test(`test_at_${format}_with_the_keys_stored_shown_the_spectrum_draws_no_range_keys`, () => {
+    setDisplayFormat(format);
+    const keys = elements(render(html`<${SourceMeter} />`)).filter((e) => KEYS.includes(attr(e, "data-testid") ?? ""));
+    assert.equal(keys.length, 0);
   });
 }

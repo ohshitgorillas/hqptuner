@@ -1,5 +1,5 @@
 // Source meter plots: where the spectrum and the spectrogram put their axes, free of the DOM. The spectrum's axes, the
-// Ranges a step wider and narrower, the level bars' dB scale, the frequency and time axes' ticks, and the color ramps.
+// level bars' dB scale, the frequency and time axes' ticks, and the color ramps.
 
 import { clamp } from "../../../lib/coerce.js";
 
@@ -76,21 +76,6 @@ const dbSteps = (span) => Array.from({ length: DB_STEPS + 1 }, (_, i) => 0 - (i 
 export function spectrumAxes(plot) {
   const db = dbSteps(plot.range).map((d) => ({ db: d, y: levelY(d, plot) }));
   return { db, hz: khzTicks(plot.nyq).map((hz) => ({ hz, x: freqX(hz, plot) })) };
-}
-
-/**
- * The Ranges one step either side of `range` among `ranges`, by span: the next wider and the next narrower, each null
- * where `range` is already the widest or the narrowest, both null where `ranges` does not hold it.
- *
- * @param {readonly string[]} ranges  dB
- * @param {string} range  dB
- * @returns {{ wider: string | null, narrower: string | null }}
- */
-export function rangeSteps(ranges, range) {
-  const spans = [...ranges].sort((a, b) => Number(a) - Number(b));
-  const i = spans.indexOf(range);
-  if (i < 0) return { wider: null, narrower: null };
-  return { wider: spans[i + 1] ?? null, narrower: spans[i - 1] ?? null };
 }
 
 /**

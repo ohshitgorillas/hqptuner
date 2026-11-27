@@ -140,9 +140,3 @@
 .vun{stroke:var(--meter);stroke-width:1.5}
 .vupair[data-palette="accent"] .vun{stroke:var(--acc)}
 
-/* Page meter's Range control: two bare round ± keys (.round.vbtn) in the spectrum's top-right corner, over the
-   canvases. Each draws at --ctl-h-sm and takes taps over an invisible --tap square centered on it, which reaches the
-   plot's corner and meets its neighbor's at the gap's middle; one at its end stop reads dead (popovers.css). */
-.mzoom{position:absolute;top:calc((var(--tap) - var(--ctl-h-sm)) / 2);right:calc((var(--tap) - var(--ctl-h-sm)) / 2);display:flex;gap:calc(var(--tap) - var(--ctl-h-sm))}
-.mzoom .round{position:relative;width:var(--ctl-h-sm);height:var(--ctl-h-sm);font-size:var(--fs-glyph-sm)}
-.mzoom .round::before{content:"";position:absolute;inset:calc((var(--ctl-h-sm) - var(--tap)) / 2 - var(--hair))}   /* from the padding edge, inside the key's border */
