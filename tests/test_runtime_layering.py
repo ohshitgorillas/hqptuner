@@ -15,7 +15,10 @@ caller as an argument instead.
 """
 
 import ast
-from collections.abc import AsyncIterator
+import re
+from bisect import bisect_left
+from collections.abc import AsyncIterator, Iterator
+from itertools import chain
 from pathlib import Path
 
 import pytest
@@ -79,28 +82,63 @@ def _attribute_read(node: ast.AST) -> str | None:
     return None
 
 
-def reads_of(names: frozenset[str], layers: tuple[str, ...]) -> list[str]:
-    """Every read of one of ``names`` in a module under ``layers``, as ``path:line attr``, sorted."""
-    sites: list[str] = []
-    for layer in layers:
-        for path in (PACKAGE_ROOT / layer).rglob("*.py"):
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-            for node in ast.walk(tree):
-                attr = _attribute_read(node)
-                if attr in names:
-                    sites.append(f"{path.relative_to(PACKAGE_ROOT)}:{getattr(node, 'lineno', 0)} {attr}")
-    return sorted(sites)
+def _reads_near(node: ast.AST, names: frozenset[str], lines: list[int]) -> Iterator[ast.AST]:
+    """The reads of ``names`` at or under ``node``, looking only into nodes that span one of the sorted ``lines``.
+
+    A node whose span holds no such line cannot hold a read of a name that the
+    text spells only on those lines; a node with no position is looked into.
+    """
+    if _attribute_read(node) in names:
+        yield node
+    for child in ast.iter_child_nodes(node):
+        start = getattr(child, "lineno", None)
+        if start is not None:
+            at = bisect_left(lines, start)
+            if at == len(lines) or lines[at] > getattr(child, "end_lineno", start):
+                continue
+        yield from _reads_near(child, names, lines)
+
+
+def reads_in(path: Path, names: frozenset[str], spelled: re.Pattern[str]) -> list[str]:
+    """Every read of one of ``names`` in the module at ``path``, as ``path:line attr``.
+
+    A read of a name sits on a line that spells it, so only the nodes spanning
+    such a line are looked into, and a module that never spells one is not parsed.
+    """
+    source = path.read_text(encoding="utf-8")
+    lines = [number for number, line in enumerate(source.splitlines(), 1) if spelled.search(line)]
+    if not lines:
+        return []
+    shown = path.relative_to(PACKAGE_ROOT)
+    reads = _reads_near(ast.parse(source, filename=str(path)), names, lines)
+    return [f"{shown}:{getattr(node, 'lineno', 0)} {_attribute_read(node)}" for node in reads]
+
+
+def reads_by_layer(names: frozenset[str]) -> dict[str, list[str]]:
+    """Every read of one of ``names`` in each layer, as ``path:line attr``, sorted, one scan of the package."""
+    spelled = re.compile("|".join(map(re.escape, names)))
+    return {
+        layer: sorted(
+            chain.from_iterable(reads_in(path, names, spelled) for path in (PACKAGE_ROOT / layer).rglob("*.py"))
+        )
+        for layer in LAYERS
+    }
+
+
+def reads_under(found: dict[str, list[str]], layers: tuple[str, ...]) -> list[str]:
+    """The reads ``found`` holds for the modules under ``layers``, sorted."""
+    return sorted(chain.from_iterable(found[layer] for layer in layers))
 
 
 def test_every_read_of_a_preset_store_object_off_the_manager_sits_at_or_above_presets(
     manager: ConnectionManager,
 ) -> None:
-    held = attributes_from_layer(manager, "presets")
-    assert reads_of(held, LAYERS) == reads_of(held, AT_OR_ABOVE_PRESETS)
+    found = reads_by_layer(attributes_from_layer(manager, "presets"))
+    assert reads_under(found, LAYERS) == reads_under(found, AT_OR_ABOVE_PRESETS)
 
 
 def test_every_read_of_connection_state_off_the_manager_sits_above_conf(
     manager: ConnectionManager,
 ) -> None:
-    held = attributes_from_layer(manager, "core")
-    assert reads_of(held, LAYERS) == reads_of(held, ABOVE_CONF)
+    found = reads_by_layer(attributes_from_layer(manager, "core"))
+    assert reads_under(found, LAYERS) == reads_under(found, ABOVE_CONF)
