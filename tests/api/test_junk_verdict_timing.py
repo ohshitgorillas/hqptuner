@@ -6,9 +6,10 @@ reports the engine playing and whose `Status` carries a 96 kHz source, and a
 `<4I3fI` header, four `f32` levels in dBFS, then the reals and the
 imaginaries) and then holding the socket open. The frame's transform carries a
 -60 dB floor and one 0 dB bin at ``SPUR_KHZ``, a persistent tone the spur rule
-reads, and each frame covers a quarter of ``BLOCK_SECONDS``. A case reads the
-recommendation across a bounded number of poll passes, so every frame the fake
-sent has been read by the time it concludes there is none.
+reads, and each frame covers a quarter of ``BLOCK_SECONDS``. A case advances
+the clock one poll pass at a time until the reader has taken in every frame
+the fake sent, then reads the recommendation once, so it concludes there is
+none only after the whole stream has been read.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from typing import TYPE_CHECKING
 
 import fake_metering
 import pytest
-from apps import live_app, served_ceiling
+from apps import live_app, served_ceiling_once_read
 from conftest import spawn_threaded_daemon
 
 from hqptuner.engine.metering import BLOCK_SECONDS
@@ -39,7 +40,7 @@ PLAYING = "2"
 SHORT_OF_A_BLOCK = 3
 PAST_A_BLOCK = 5
 
-#: Poll passes a case reads the recommendation across before it concludes there is none.
+#: Poll passes a case waits for the reader to take in every frame before the fixture fails.
 POLLS = 20
 
 
@@ -78,4 +79,4 @@ def streaming(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Calla
 def test_status_serves_a_junk_verdict_only_once_a_block_has_closed(
     streaming: Callable[[int], TestClient], frames: int, ceiling: float | None
 ) -> None:
-    assert served_ceiling(streaming(frames), POLLS) == ceiling
+    assert served_ceiling_once_read(streaming(frames), frames, POLLS) == ceiling

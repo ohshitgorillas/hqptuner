@@ -222,6 +222,32 @@ def served_ceiling(client: TestClient, polls: int) -> float | None:
     return None
 
 
+def _frames_read(client: TestClient) -> int:
+    """How many metering frames the app's reader has taken in so far."""
+    metering = app_manager(client).metering
+    aggregate = metering.aggregate() if metering is not None else None
+    return aggregate.frames if aggregate is not None else 0
+
+
+def served_ceiling_once_read(client: TestClient, frames: int, polls: int) -> float | None:
+    """The ceiling of the junk recommendation `/api/status` serves once the reader has taken in ``frames`` frames,
+    or None. The clock advances one poll interval at a time until the count is reached, so the answer is read only
+    after every frame the stream sent has been ingested; ``polls`` bounds the wait and a stream that never delivers
+    them fails loudly."""
+    interval = app_manager(client).cfg.poll_interval
+    for _ in range(polls):
+        if _frames_read(client) >= frames:
+            break
+        advance_app(client, interval)
+    else:
+        raise FixtureError(reason="the metering reader never took in the frames the stream sent")
+    junk = client.get("/api/status").json()["data"]["junk"]
+    if junk is None:
+        return None
+    ceiling: float = junk["ceiling_khz"]
+    return ceiling
+
+
 def live_app(
     control_port: int,
     tmp_path: Path,
