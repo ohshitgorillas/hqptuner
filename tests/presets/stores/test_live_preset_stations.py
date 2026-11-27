@@ -81,3 +81,28 @@ def test_the_book_holds_each_stations_records(tmp_path: Path) -> None:
     store = store_at(tmp_path)
     store.save("alpha", RECORD, ["Office"])
     assert store.book().get("Office") == {"alpha": RECORD}
+
+
+@pytest.mark.parametrize(
+    ("station", "expected"),
+    [
+        pytest.param("Den", {}, id="dropped"),
+        pytest.param("Office", {"alpha": RECORD}, id="other-station-kept"),
+        pytest.param("", {"alpha": RECORD}, id="default-station-kept"),
+    ],
+)
+def test_dropping_a_station_removes_every_snapshot_it_holds_and_no_other(
+    tmp_path: Path, station: str, expected: dict[str, LiveRecord]
+) -> None:
+    store = store_at(tmp_path)
+    store.save("alpha", RECORD, ["", "Den", "Office"])
+    store.save("beta", RECORD, ["Den"])
+    store.drop_station("Den")
+    assert store.all(station) == expected
+
+
+def test_dropping_a_station_that_holds_no_snapshot_changes_nothing(tmp_path: Path) -> None:
+    store = store_at(tmp_path)
+    store.save("alpha", RECORD, ["Office"])
+    store.drop_station("Den")
+    assert store.book() == {"": {}, "Den": {}, "Office": {"alpha": RECORD}}
