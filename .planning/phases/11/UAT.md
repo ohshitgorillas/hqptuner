@@ -45,10 +45,10 @@ expected: At 1133x744, 1180x820, 1180x916 and 1366x1024, with the most header sw
 criterion: AC5
 status: pending_ci
 job: e2e
-commit: 1ed4ab29c066997060371da3fcb3d91dc9849dc2
+commit: 640c9d091ec97d4ed565242a702ae9ab7c87b6fd
 first_pass: fail
 source: model
-evidence: The criterion names the required CI job e2e, which has not run on this commit; `make check` deselects e2e-marked tests. Run locally in the walk: `scripts/gate.sh .venv/bin/pytest -m e2e tests/e2e/fit/test_source_header_holds_one_row.py -q` -> `exit=0`, `13 passed, 1 warning in 19.73s` (log /tmp/gate-pytest-8mUE3M5T.log). HEAD has since moved to 1ed4ab29c066997060371da3fcb3d91dc9849dc2 by a one-line .planning/ROADMAP.md commit; no code changed.
+evidence: The criterion names the required CI job e2e, which has not run on this commit; `make check` deselects e2e-marked tests. HEAD moved from 1ed4ab29 to 640c9d091ec97d4ed565242a702ae9ab7c87b6fd by a docs commit touching only .planning/phases/11 (UAT.md and records); no code changed. This session's suite run: `scripts/gate.sh make check` -> `exit=0` (log /tmp/gate-make-RpN1MffB.log). Earlier local run of the test itself: `scripts/gate.sh .venv/bin/pytest -m e2e tests/e2e/fit/test_source_header_holds_one_row.py -q` -> `exit=0`, `13 passed`.
 reported: behavior unobserved: no check run in this verification exercises it. The test that does is e2e-marked, so the suite command deselects it, and it needs a spawned server, which the verifier may not start. The CI e2e job has not run on this commit.
 severity: major
 
