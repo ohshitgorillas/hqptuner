@@ -172,3 +172,15 @@ class AutopilotStore:
             return
         presets = {preset: on for preset, on in state.presets.items() if preset != name}
         self._write(AutopilotState(enabled=state.enabled, presets=presets))
+
+    def move_preset(self, name: str, new_name: str) -> None:
+        """Give the record the config preset ``name`` carries to ``new_name``, so ``name`` reads as never saved.
+
+        The switch and every other preset's record stay; a name with no record changes nothing.
+        """
+        state = self.read()
+        if name not in state.presets:
+            return
+        presets = {preset: on for preset, on in state.presets.items() if preset != name}
+        presets[new_name] = state.presets[name]
+        self._write(AutopilotState(enabled=state.enabled, presets=presets))

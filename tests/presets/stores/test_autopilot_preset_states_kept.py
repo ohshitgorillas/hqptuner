@@ -69,3 +69,24 @@ def test_removing_a_record_the_store_does_not_hold_changes_nothing(tmp_path: Pat
     store.set_for_preset(PRESET_OFF, enabled=True)
     store.remove_preset(PRESET_ON)
     assert store.read().presets == {PRESET_OFF: True}
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_moving_a_presets_record_gives_it_to_the_new_name_and_keeps_the_switch_and_other_records(
+    tmp_path: Path, *, enabled: bool
+) -> None:
+    store = store_at(tmp_path)
+    if enabled:
+        store.enable()
+    store.set_for_preset(PRESET_ON, enabled=True)
+    store.set_for_preset(PRESET_OFF, enabled=False)
+    store.move_preset(PRESET_ON, "Day")
+    after = store_at(tmp_path).read()
+    assert (after.enabled, after.presets) == (enabled, {"Day": True, PRESET_OFF: False})
+
+
+def test_moving_a_record_the_store_does_not_hold_changes_nothing(tmp_path: Path) -> None:
+    store = store_at(tmp_path)
+    store.set_for_preset(PRESET_OFF, enabled=True)
+    store.move_preset(PRESET_ON, "Day")
+    assert store.read().presets == {PRESET_OFF: True}
