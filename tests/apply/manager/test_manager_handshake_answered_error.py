@@ -5,16 +5,15 @@ the daemon is Reachable on the socket the answer came on, and the dial is not a 
 
 The scene runs ``ConnectionManager.run`` on a virtual clock against the Control API fake with no configuration lane,
 so Reachable is the only phase a standing connection can take, lets the clock run past the window, and keeps the phase
-and the handshakes the daemon answered. Both cases read the one scene, driven once for the process.
+and the handshakes the daemon answered. Both cases read the one scene, a module-scoped fixture driven once.
 """
 
 import asyncio
 import functools
-from pathlib import Path
 from typing import NamedTuple
 
+import pytest
 from apps import READY_CEILING, advanced, settled
-from audit_scenes import Scenes
 from fake_control import DEFAULTS, CommandLog, serve_shared
 from fixtures_daemons import handshakes
 from virtual_clock import VirtualClock
@@ -62,14 +61,17 @@ async def drive() -> Seen:
         await server.wait_closed()
 
 
-def refused_handshake(scenes: Scenes) -> Seen:
-    """The scene of a handshake answered ``result="Error"``, driven the first time it is asked for in the process."""
-    return scenes.of((Path(__file__).name, "handshake_error"), Seen, lambda _root: asyncio.run(drive()))
+@pytest.fixture(scope="module")
+def refused_handshake() -> Seen:
+    """The scene of a handshake answered ``result="Error"``, driven once for the module."""
+    return asyncio.run(drive())
 
 
-def test_a_handshake_answered_with_an_error_stands_the_daemon_reachable(scenes: Scenes) -> None:
-    assert refused_handshake(scenes).phase is Phase.REACHABLE
+def test_a_handshake_answered_with_an_error_stands_the_daemon_reachable(refused_handshake: Seen) -> None:
+    assert refused_handshake.phase is Phase.REACHABLE
 
 
-def test_a_handshake_answered_with_an_error_is_no_refused_dial_and_keeps_the_socket_it_came_on(scenes: Scenes) -> None:
-    assert refused_handshake(scenes).handshakes == 1
+def test_a_handshake_answered_with_an_error_is_no_refused_dial_and_keeps_the_socket_it_came_on(
+    refused_handshake: Seen,
+) -> None:
+    assert refused_handshake.handshakes == 1
