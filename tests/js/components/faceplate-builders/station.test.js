@@ -1,7 +1,9 @@
 // Rendered suite for hqptuner/static/components/faceplate/builders/StationBuilder.js and StationOverview.js: the Station
 // builder's body. The body named for the station, its rail's Overview entry reading the shown station's name, and the
 // overview page: the title row and its close, the Station picker with every saved station then New station, the Name
-// window, the confirm line, and Delete only where the store says it is deletable.
+// window, the confirm line, and Delete only where the store says it is deletable. The foot: the state line with the
+// restart mark while saving restarts the engine, Discard and Save after Delete switched as the store says, the overwrite
+// question and a save on Confirm, and the refusal under the state line for a Save with no name.
 //
 // Driven at the wire, as tests/js/store/faceplate-builders/station.test.js is: the stations and the loaded one as
 // readings, each station's saved settings on /api/preset/{name}. The station picked is the store's `picked`, the confirm
@@ -23,9 +25,9 @@ import { StationOverview } from "../../../../hqptuner/static/components/faceplat
 import { NEW, OVERVIEW } from "../../../../hqptuner/static/model/builders/builder.js";
 import { ask } from "../../../../hqptuner/static/store/faceplate/builders/shell.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
-import { picked, pick } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import { picked, pick, typed, stateNow } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
 import { body } from "../../../../hqptuner/static/store/faceplate/view.js";
-import { elements, attr, text } from "../../support/markup.js";
+import { elements, attr, text, hasAttr, classes } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
 import { seedReadings } from "../../support/readings.js";
@@ -44,10 +46,20 @@ const STATIONS = [LOADED, OTHER, "Spare"];
 
 /** @type {StagingWire} */
 let w;
+/** The stations the wire was asked to save, in arrival order. @type {string[]} */
+let puts = [];
 
 beforeEach(async () => {
+  puts = [];
   w = stagingWire({
-    routes: (path) => (path.startsWith("/api/preset/") ? ok({ name: path, config: {} }) : undefined),
+    routes: (path, opts) => {
+      if (path === "/api/engine") return ok({ engine: {}, active_config: LOADED });
+      if (!path.startsWith("/api/preset/")) return undefined;
+      const name = decodeURIComponent(path.slice("/api/preset/".length));
+      if (opts.method !== "PUT") return ok({ name: path, config: {} });
+      puts.push(name);
+      return ok({ name, restarted: false });
+    },
   });
   await seedReadings({
     active_preset: { value: LOADED, readonly: true },
@@ -155,7 +167,13 @@ test("Delete is not drawn for the loaded station and is drawn for another", asyn
   const labels = () => footButtons().map(said);
   const loaded = labels();
   await onStation(OTHER);
-  assert.deepEqual([loaded, labels()], [[], [STATION_COPY.remove]]);
+  assert.deepEqual(
+    [loaded, labels()],
+    [
+      [STATION_COPY.discard, STATION_COPY.save],
+      [STATION_COPY.remove, STATION_COPY.discard, STATION_COPY.save],
+    ],
+  );
 });
 
 test("tapping Delete puts the question for the picked station on the confirm line", async () => {
@@ -166,4 +184,85 @@ test("tapping Delete puts the question for the picked station on the confirm lin
     [picked.value, said(first(line, "span")), every(inside(line), "button").map(said)],
     [OTHER, STATION_COPY.deleteQuestion(OTHER), [STATION_COPY.confirm, STATION_COPY.cancel]],
   );
+});
+
+/** The Name window's input vnode. */
+const vname = () => descend(seen().find((v) => isV(v, "label", "vfd", "bname"))).find((v) => isV(v, "input", "bnin"));
+
+/** Type `value` into the Name window. @param {string} value */
+async function typeName(value) {
+  const target = { value };
+  await fireNow(vname(), "onInput", { target, currentTarget: target });
+}
+
+/** The foot's Discard and Save vnodes. */
+const vswitches = () =>
+  descend(seen().find((v) => isV(v, "div", "pbfoot")))
+    .filter((v) => v.type === "button")
+    .slice(-2);
+
+/** The foot's restart marks. */
+const marks = () => every(inside(one("div", "pbfoot")), "span", "rs");
+
+/** Whether the foot's Discard and Save are disabled, in that order. */
+const switchedOff = () =>
+  footButtons()
+    .slice(-2)
+    .map((b) => hasAttr(b, "disabled"));
+
+test("typing in the Name window reaches the builder's copy", async () => {
+  await typeName("Evening");
+  assert.equal(typed.value, "Evening");
+});
+
+test("the foot's state line follows the store's state", async () => {
+  const line = () => said(first(one("div", "pbfoot"), "div", "pbstate"));
+  await onStation(OTHER);
+  const clean = line();
+  await typeName("Evening");
+  assert.deepEqual([clean, line()], [STATION_COPY.state.saved, STATION_COPY.state[stateNow().line]]);
+});
+
+test("the restart mark is drawn for the loaded station once changed and not for another", async () => {
+  await typeName("Evening");
+  const loaded = marks().length;
+  await onStation(OTHER);
+  await typeName("Evening");
+  assert.deepEqual([loaded, marks().length], [1, 0]);
+});
+
+test("Discard and Save are switched off while clean and on once the copy differs", async () => {
+  const clean = switchedOff();
+  await typeName("Evening");
+  assert.deepEqual(
+    [clean, switchedOff()],
+    [
+      [true, true],
+      [false, false],
+    ],
+  );
+});
+
+test("Discard puts the Name back and switches itself off", async () => {
+  await typeName("Evening");
+  await tap(vswitches()[0]);
+  assert.deepEqual([typed.value, switchedOff()], [LOADED, [true, true]]);
+});
+
+test("Save over the name of another station asks first, and Confirm then saves", async () => {
+  await onStation(OTHER);
+  await typeName("Spare");
+  await tap(vswitches()[1]);
+  const line = one("div", "bask");
+  const asked = said(first(line, "span"));
+  const before = puts.length;
+  await tap(descend(seen().find((v) => isV(v, "div", "bask"))).find((v) => v.type === "button"));
+  assert.deepEqual([asked, before, puts], [STATION_COPY.overwrite("Spare"), 0, ["Spare"]]);
+});
+
+test("Save with no name says so under the state line and saves nothing", async () => {
+  await onStation(NEW);
+  await tap(vswitches()[1]);
+  const caption = first(one("div", "pbfoot"), "div", "pbcap");
+  assert.deepEqual([said(caption), classes(first(caption, "span"))], [STATION_COPY.noName, ["bref"]]);
 });

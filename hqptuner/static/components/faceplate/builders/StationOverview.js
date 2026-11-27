@@ -1,12 +1,25 @@
 // The Station builder's overview page: the title row with ×, the Station picker, the name window, the confirm line and
-// the foot with Delete, offered only for a saved station other than the loaded one.
+// the foot with the state line, Delete (offered only for a saved station other than the loaded one), Discard and Save.
 
 import { html } from "../../../lib/dom.js";
 import { NEW } from "../../../model/builders/builder.js";
-import { ask, answerAsk, cancelAsk } from "../../../store/faceplate/builders/shell.js";
+import { ask, answerAsk, cancelAsk, refused } from "../../../store/faceplate/builders/shell.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
-import { askDelete, choices, deletable, pick, picked } from "../../../store/faceplate/builders/station.js";
+import {
+  askDelete,
+  choices,
+  deletable,
+  discardCopy,
+  pick,
+  picked,
+  save,
+  setName,
+  stateNow,
+  stationError,
+  typed,
+} from "../../../store/faceplate/builders/station.js";
 import { showBody } from "../../../store/faceplate/view.js";
+import { restartMark } from "../drawer/controls.js";
 
 const SHUT = "×";
 
@@ -42,7 +55,7 @@ function picker() {
   `;
 }
 
-/** The name window, read only: it shows the station's name. */
+/** The name window: it holds the Name typed, which opens as the station's name. */
 function nameWindow() {
   return html`
     <label class="vfd bname">
@@ -51,9 +64,10 @@ function nameWindow() {
         type="text"
         class="bnin"
         aria-label=${`${STATION_COPY.noun} ${STATION_COPY.name.toLowerCase()}`}
-        value=${shownName()}
-        readonly
+        value=${typed.value}
+        maxlength="60"
         spellcheck="false"
+        onInput=${(/** @type {Event} */ ev) => setName(/** @type {HTMLInputElement} */ (ev.currentTarget).value)}
       />
     </label>
   `;
@@ -72,12 +86,27 @@ function askLine() {
   `;
 }
 
-/** The foot: Delete while the station picked can be deleted. */
+/**
+ * The foot: the state line, the restart mark in front of it while saving restarts the engine, and under it the refusal
+ * for a missing name or the failure line; then Delete while the station picked can be deleted, Discard and Save as the
+ * state says.
+ */
 function foot() {
+  const s = stateNow();
   return html`
     <div class="pbfoot">
+      <div class="pbstw">
+        <div class=${s.pending ? "pbstate dirty" : "pbstate"}>
+          ${s.line === "restarts" ? restartMark() : null}${STATION_COPY.state[s.line]}
+        </div>
+        <div class="pbcap">
+          ${refused.value ? html`<span class="bref">${STATION_COPY.noName}</span>` : stationError.value}
+        </div>
+      </div>
       <span class="grow"></span>
       ${deletable() ? html`<button type="button" class="btn sm" onClick=${askDelete}>${STATION_COPY.remove}</button>` : null}
+      <button type="button" class="btn sm" disabled=${s.discardOff} onClick=${discardCopy}>${STATION_COPY.discard}</button>
+      <button type="button" class="btn sm" disabled=${s.saveOff} onClick=${() => void save()}>${STATION_COPY.save}</button>
     </div>
   `;
 }

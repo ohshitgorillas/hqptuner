@@ -1,6 +1,8 @@
 // The Station builder's copy.
 // Plain data: no imports, no behavior beyond the string choices.
 
+/** @typedef {import("../../../model/builders/builder.js").Line} Line */
+
 /** The Station builder's titles, labels and questions. */
 export const STATION_COPY = {
   title: "Station builder",
@@ -10,11 +12,14 @@ export const STATION_COPY = {
   overview: "Overview",
   name: "Name",
   remove: "Delete",
+  discard: "Discard", // DRAFT
+  save: "Save", // DRAFT
   confirm: "Confirm",
   cancel: "Cancel",
   noName: "Enter a name first", // DRAFT
   /** @param {string} n */
   overwrite: (n) => `Station "${n}" already exists. Overwrite it?`, // DRAFT
+  /** @type {Record<Line, string>} */
   state: {
     restarts: "Unsaved changes. Saving restarts the engine.", // DRAFT
     dirty: "Unsaved changes.", // DRAFT

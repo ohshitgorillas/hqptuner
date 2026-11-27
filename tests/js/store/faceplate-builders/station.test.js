@@ -33,7 +33,7 @@ import {
   answers,
   hardware,
   dirty,
-  state,
+  stateNow,
   discardCopy,
   save,
 } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
@@ -234,7 +234,7 @@ test("the copy reads dirty when an answer is written and Discard puts the copy b
 /** The state line's `line` for the station picked, after `edit` changes the copy. @param {() => void} edit */
 const lineAfter = (edit) => {
   edit();
-  return state.value.line;
+  return stateNow().line;
 };
 
 test("saving the loaded station says it restarts the engine", () => {

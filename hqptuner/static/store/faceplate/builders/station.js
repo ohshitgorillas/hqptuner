@@ -60,16 +60,30 @@ export const dirty = computed(
 /** Whether the Hardware answers differ from what the engine runs. */
 const hardwareChanged = () => Object.entries(hardware.value).some(([key, value]) => running.value[key] !== value);
 
-/** The state line and the Discard and Save switches: saving restarts the engine for the loaded station or new Hardware. */
-export const state = computed(() =>
+/**
+ * The state line and the Discard and Save switches: saving restarts the engine for the loaded station or new Hardware.
+ *
+ * @returns {import("../../../model/builders/builder.js").State}
+ */
+export const stateNow = () =>
   stateOf({
     dirty: dirty.value,
     isNew: picked.value === NEW,
     ticked: true,
     restarts: picked.value === home() || hardwareChanged(),
     live: picked.value === home(),
-  }),
-);
+  });
+
+/**
+ * Type `name` into the copy's Name; the refusal for a missing name clears.
+ *
+ * @param {string} name
+ * @returns {void}
+ */
+export function setName(name) {
+  typed.value = name;
+  refused.value = false;
+}
 
 /**
  * Put the copy back to what the station shown was opened with; the refusal clears.
