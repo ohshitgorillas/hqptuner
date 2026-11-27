@@ -1,0 +1,50 @@
+{
+  "phase": "11",
+  "trigger": "plan",
+  "discriminator": "plan-753ffada",
+  "round": 1,
+  "base": "753ffada",
+  "head": "753ffada",
+  "base_id": "753ffada5d45579236f55b44d9a585c71b72bbc9",
+  "head_id": "753ffada5d45579236f55b44d9a585c71b72bbc9",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/11/PLAN.md",
+      "line": 77,
+      "severity": "medium",
+      "claim": "Task 3's Verify requires `grep -rn \"mzoom\\|rangeSteps\\|range-wider\\|range-narrower\\|var(--tap)\" hqptuner/static tests/js` to print nothing, but the same task has the test writer put a test into tests/js/components/faceplate-page/meter-rangebuttons.test.js that proves the keys are absent. That test has to name the keys somehow, and the file's existing identity for them is `const BUTTONS = [\"range-wider\", \"range-narrower\"]` (meter-rangebuttons.test.js:34).",
+      "failure_scenario": "The test writer retargets the existing file and keeps its testid lookup, for example asserting that no element carries data-testid range-wider or range-narrower at any format. The test passes, but the grep prints meter-rangebuttons.test.js lines, so Task 3's Verify cannot pass as written. Task 4's grep (PLAN.md:86) allows for its test's storage key string; Task 3's grep has no matching allowance.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_file": ".planning/phases/11/PLAN.md",
+      "citation_missing": true,
+      "base_id": "753ffada5d45579236f55b44d9a585c71b72bbc9",
+      "head_id": "753ffada5d45579236f55b44d9a585c71b72bbc9"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "hqptuner/static/model/gauges/meter/meters.js",
+      "line": 3,
+      "severity": "low",
+      "claim": "After Task 2, the header comment in meters.js is stale: it still says \"the Display popover offers the pick and the rows of the meters it returns\". No task lists this file. The plan does fix the same kind of stale comment in Page.js, DisplayOptions.js, SourceMeter.js, meter.js, meter-plot.js and prefs.js.",
+      "failure_scenario": "Tasks 1 and 2 move the Meters pick and the Levels floor and VU reference rows to the Source header. meters.js:3 then describes a popover that no longer holds them, which leaves a same-cause stale instance (rule 10.2) unfixed in the phase.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_file": ".planning/phases/11/PLAN.md",
+      "base_id": "753ffada5d45579236f55b44d9a585c71b72bbc9",
+      "head_id": "753ffada5d45579236f55b44d9a585c71b72bbc9"
+    }
+  ]
+}
