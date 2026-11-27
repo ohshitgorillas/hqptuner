@@ -18,10 +18,16 @@ The auto-save checkbox is deliberately absent from this file: it decides whether
 the store is UPDATED, never whether the store is HONORED.
 """
 
+import contextlib
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import fake_http
+import pytest
+from apps import closed_port
 from fastapi.testclient import TestClient
+from fixtures_clients import app
 
 from hqptuner.conf import presetconf
 from hqptuner.presets.store.presets import PresetStore
@@ -86,26 +92,45 @@ FOLDED = {"mode": "pcm", "modulator": "3", "filter": "25"}
 FOLDED_ADOPTED = ADOPTED_BY_FIELD["modulator"]
 
 
-def test_an_apply_that_folds_stored_settings_still_reports_applied(
-    http_client: TestClient, http_daemon: dict[str, Any], tmp_path: Path
-) -> None:
-    http_daemon["_adopts"] = FOLDED_ADOPTED
-    _active_preset_carrying(http_client, tmp_path / "presets", FOLDED)
-    http_client.post("/api/config/stage", json={"http": {"title": "Renamed"}})
-    report = http_client.post("/api/config/apply").json()["report"]
-    assert report["persistent"]["applied"] is True
+@dataclass(frozen=True)
+class FoldedApply:
+    """What the persistent lane reports of an apply that folded stored settings: whether it applied, and the passes
+    it took."""
+
+    applied: bool | None
+    attempts: int | None
 
 
-def test_an_apply_that_folds_stored_settings_converges_on_its_first_pass(
-    http_client: TestClient, http_daemon: dict[str, Any], tmp_path: Path
-) -> None:
+def drive_folded_apply(root: Path) -> FoldedApply:
+    """The app on the fake 8088 daemon, an active preset whose snapshot holds ``FOLDED`` that the running config does
+    not, one edit staged and applied."""
+    with contextlib.ExitStack() as stack:
+        serving = fake_http.spawn(fake_http.state(_adopts=FOLDED_ADOPTED))
+        daemon = next(serving)
+        stack.callback(next, serving, None)
+        clients = app(daemon, root, closed_port(), None)
+        client = next(clients)
+        stack.callback(next, clients, None)
+        _active_preset_carrying(client, root / "presets", FOLDED)
+        client.post("/api/config/stage", json={"http": {"title": "Renamed"}})
+        persistent = client.post("/api/config/apply").json()["report"]["persistent"]
+        return FoldedApply(persistent.get("applied"), persistent.get("attempts"))
+
+
+@pytest.fixture(scope="module")
+def folded_apply(tmp_path_factory: pytest.TempPathFactory) -> FoldedApply:
+    """The apply that folds stored settings, driven once for the module."""
+    return drive_folded_apply(tmp_path_factory.mktemp("folded-apply"))
+
+
+def test_an_apply_that_folds_stored_settings_still_reports_applied(folded_apply: FoldedApply) -> None:
+    assert folded_apply.applied is True
+
+
+def test_an_apply_that_folds_stored_settings_converges_on_its_first_pass(folded_apply: FoldedApply) -> None:
     # the fold changes what is pushed, never what the apply intends: the lane
     # must not read its own folded values back as divergence and re-apply to
     # correct them. `attempts` is the pass count the persistent report carries;
     # a clean apply with nothing to fold converges at 1, and folding must not
     # cost a second pass.
-    http_daemon["_adopts"] = FOLDED_ADOPTED
-    _active_preset_carrying(http_client, tmp_path / "presets", FOLDED)
-    http_client.post("/api/config/stage", json={"http": {"title": "Renamed"}})
-    report = http_client.post("/api/config/apply").json()["report"]
-    assert report["persistent"]["attempts"] == 1
+    assert folded_apply.attempts == 1
