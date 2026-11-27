@@ -4,7 +4,7 @@ Reachable moves to Ready only once the configuration lane's read has
 answered on this connection, and an unreadable archive is not that answer. The control connection stands meanwhile.
 The scene runs ``ConnectionManager.run`` on a virtual clock against the Control API fake and an 8088 fake whose backup
 archive is an error page, lets poll intervals pass, and keeps the phase and the handshakes the daemon received. Both
-cases read the one scene, driven once for the process.
+cases read the one scene, a module-scoped fixture driven once.
 """
 
 import asyncio
@@ -15,8 +15,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 import fake_http
+import pytest
 from apps import advanced, settled
-from audit_scenes import Scenes
 from fake_control import DEFAULTS, CommandLog, serve_shared
 from fixtures_daemons import ManagerRig, handshakes
 from virtual_clock import VirtualClock
@@ -66,14 +66,15 @@ async def drive(root: Path) -> Seen:
         return Seen(manager.phase.standing.phase, handshakes(commands))
 
 
-def unreadable_backup(scenes: Scenes) -> Seen:
-    """The scene of a connect whose backup is unreadable, driven the first time it is asked for in the process."""
-    return scenes.of((Path(__file__).name, "unreadable_backup"), Seen, lambda root: asyncio.run(drive(root)))
+@pytest.fixture(scope="module")
+def unreadable_backup(tmp_path_factory: pytest.TempPathFactory) -> Seen:
+    """The scene of a connect whose backup is unreadable, driven once for the module."""
+    return asyncio.run(drive(tmp_path_factory.mktemp("unreadable-backup")))
 
 
-def test_an_unreadable_backup_on_connect_leaves_the_daemon_standing_reachable(scenes: Scenes) -> None:
-    assert unreadable_backup(scenes).phase is Phase.REACHABLE
+def test_an_unreadable_backup_on_connect_leaves_the_daemon_standing_reachable(unreadable_backup: Seen) -> None:
+    assert unreadable_backup.phase is Phase.REACHABLE
 
 
-def test_an_unreadable_backup_on_connect_keeps_the_control_connection_it_arrived_on(scenes: Scenes) -> None:
-    assert unreadable_backup(scenes).handshakes == 1
+def test_an_unreadable_backup_on_connect_keeps_the_control_connection_it_arrived_on(unreadable_backup: Seen) -> None:
+    assert unreadable_backup.handshakes == 1
