@@ -10,8 +10,10 @@ snapshot path.
 
 Everything up to and including the write path is pure text and disk work, so
 those cases use synthetic mappings and ``tmp_path`` and never build the app.
-Only the cases that are *about* the live surface pay for a real
-``current_spec()``. Nothing here reads the gate's internals.
+The cases that are *about* the live surface read what a real ``current_spec()``
+rendered: one render costs the pydantic schema generation of every route, so each
+distinct render the cases need is built once per process by a session fixture in
+``tests/support/openapi_surface.py`` and shared, never again per case. Nothing here reads the gate's internals.
 
 The seams are ``render``, ``compare``, ``check``, ``main``, ``current_spec``
 and the module-level ``SNAPSHOT`` path.
@@ -208,56 +210,39 @@ def test_writing_over_a_differing_snapshot_leaves_exactly_the_current_text(tmp_p
 # --- main ----------------------------------------------------------------------
 
 
-def test_the_write_flag_regenerates_the_committed_snapshot_from_the_live_surface(tmp_path: Path) -> None:
-    snapshot = tmp_path / "openapi.json"
-    GATE.main(["--write"], snapshot=snapshot)
-    assert snapshot.read_text(encoding="utf-8") == GATE.current_spec()
-
-
-def regenerated(snapshot: Path) -> None:
-    """Lay ``snapshot`` down the way ``--write`` does, from the live surface."""
-    GATE.main(["--write"], snapshot=snapshot)
-
-
-@pytest.mark.parametrize(("prepare", "code"), [(regenerated, 0), (differing, 1)], ids=["regenerated", "stale"])
-def test_a_freshly_regenerated_snapshot_then_compares_clean(
-    tmp_path: Path, prepare: Callable[[Path], None], code: int
+def test_the_write_flag_regenerates_the_committed_snapshot_from_the_live_surface(
+    openapi_written_snapshot: Path, openapi_surface: str
 ) -> None:
-    snapshot = tmp_path / "openapi.json"
-    prepare(snapshot)
-    assert GATE.main([], snapshot=snapshot) == code
+    assert openapi_written_snapshot.read_text(encoding="utf-8") == openapi_surface
+
+
+@pytest.mark.parametrize(("case", "code"), [("regenerated", 0), ("stale", 1)], ids=["regenerated", "stale"])
+def test_a_freshly_regenerated_snapshot_then_compares_clean(
+    openapi_compared_exit_codes: dict[str, int], case: str, code: int
+) -> None:
+    assert openapi_compared_exit_codes[case] == code
 
 
 # --- the live surface ----------------------------------------------------------
 
 
-def test_the_rendered_surface_carries_the_audit_route_with_the_audit_log_disabled(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_rendered_surface_carries_the_audit_route_with_the_audit_log_disabled(openapi_surface: str) -> None:
     """The audit router mounts on ``debug_log``; the snapshot must not care."""
-    monkeypatch.delenv("HQPTUNER_DEBUG_LOG", raising=False)
-    assert AUDIT_ROUTE in json.loads(GATE.current_spec())["paths"]
+    assert AUDIT_ROUTE in json.loads(openapi_surface)["paths"]
 
 
 def test_the_rendered_surface_does_not_depend_on_whether_the_audit_log_is_enabled(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    openapi_surface: str, openapi_surface_with_audit_log: str
 ) -> None:
     """One environment sets the audit log and one does not; the snapshot is one text."""
-    monkeypatch.delenv("HQPTUNER_DEBUG_LOG", raising=False)
-    without = GATE.current_spec()
-    monkeypatch.setenv("HQPTUNER_DEBUG_LOG", str(tmp_path / "audit.jsonl"))
-    assert GATE.current_spec() == without
+    assert openapi_surface_with_audit_log == openapi_surface
 
 
-def test_the_surface_renders_with_no_hqplayerd_credentials_in_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_surface_renders_with_no_hqplayerd_credentials_in_the_environment(openapi_surface: str) -> None:
     """A credential-free build still carries the routes that need no daemon."""
-    monkeypatch.delenv("HQPTUNER_HQP_USERNAME", raising=False)
-    monkeypatch.delenv("HQPTUNER_HQP_PASSWORD", raising=False)
-    assert HEALTH_ROUTE in json.loads(GATE.current_spec())["paths"]
+    assert HEALTH_ROUTE in json.loads(openapi_surface)["paths"]
 
 
-def test_the_rendered_surface_is_already_in_the_stable_rendering(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_rendered_surface_is_already_in_the_stable_rendering(openapi_surface: str) -> None:
     """Re-rendering the parsed document changes nothing, so the file on disk is canonical."""
-    monkeypatch.delenv("HQPTUNER_DEBUG_LOG", raising=False)
-    current = GATE.current_spec()
-    assert GATE.render(json.loads(current)) == current
+    assert GATE.render(json.loads(openapi_surface)) == openapi_surface
