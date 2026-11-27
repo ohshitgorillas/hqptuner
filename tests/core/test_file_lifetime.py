@@ -76,21 +76,27 @@ def source_value(manager: ConnectionManager, payload: str) -> object:
 async def lifetime_stamps(
     manager: ConnectionManager, daemon: dict[str, Any], reading: Reading, *, event: str
 ) -> Lifetime:
+    """Three reads of ``reading`` around ``event``, all through one client whose wire holds the second.
+
+    That client turns away every form page but the one the reading is of (``only_held_form``), so a forms refresh
+    on it reads the page its payload comes from and no other: the other two pages of the refresh are never fetched.
+    The refresh's verdict reads only its own payload's stamp and value.
+    """
     payload, path, read = reading
     acquired = Stamp(Source.FILE, manager.phase.standing.generation)
-    wire_values(daemon, RETAINED, 2)
-    await read(manager)
     original = manager.require_http()
-    archive = await original.backup()
-    manager.phase.report(Fact.GETINFO_ANSWERED, manager.clock.monotonic())
-    manager.phase.report(Fact.SOCKET_LOST, manager.clock.monotonic())
-    manager.phase.report(Fact.GETINFO_ANSWERED, manager.clock.monotonic())
-    paused = PausedTransport(path, read_body=True)
+    paused = PausedTransport(path, response_number=2, read_body=True, only_held_form=True)
     client = HttpConfigClient("127.0.0.1", daemon["_port"], "u", "p", HttpOptions(transport=paused))
     manager.http_client = client
-    wire_values(daemon, STALE, 3)
-    pending = asyncio.create_task(read(manager))
+    pending: asyncio.Task[object] | None = None
     try:
+        wire_values(daemon, RETAINED, 2)
+        await read(manager)
+        manager.phase.report(Fact.GETINFO_ANSWERED, manager.clock.monotonic())
+        manager.phase.report(Fact.SOCKET_LOST, manager.clock.monotonic())
+        manager.phase.report(Fact.GETINFO_ANSWERED, manager.clock.monotonic())
+        wire_values(daemon, STALE, 3)
+        pending = asyncio.create_task(read(manager))
         await paused.arrived.wait()
         if event == "retarget":
             manager.http_client = original
@@ -98,6 +104,7 @@ async def lifetime_stamps(
         elif event == "speaker":
             await speakerprocessing.apply(manager, {"0": {"level": "-7"}}, enabled=True)
         else:
+            archive = await original.backup()
             daemon["_refuse_auth"] = event == "refused"
 
             async def request() -> None:
@@ -121,7 +128,8 @@ async def lifetime_stamps(
         )
     finally:
         paused.release.set()
-        await pending
+        if pending is not None:
+            await pending
         manager.http_client = original
         await client.aclose()
 
@@ -234,14 +242,13 @@ async def verification_race(
             await settle.restart(manager, request)
         daemon["_backups"] = []
         await read(manager)
-        daemon["_down"] = event == "later_probe"
+        paused.refusing = event == "later_probe"
         paused.release.set()
         await pending
         return source_value(manager, payload)
     finally:
         paused.release.set()
         await pending
-        daemon["_down"] = False
         manager.http_client = original
         await client.aclose()
 
