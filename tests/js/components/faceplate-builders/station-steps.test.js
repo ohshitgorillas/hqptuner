@@ -30,7 +30,7 @@ import {
   setField,
   typed,
 } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
-import { clearChecks } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
+import { clearChecks, include } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { body } from "../../../../hqptuner/static/store/faceplate/view.js";
 import { elements, attr, text, classes } from "../../support/markup.js";
@@ -416,4 +416,60 @@ test("No and Skip keep IPv4 without calling the check", async () => {
   await tap(vradio("ipv6", "unknown"));
   await tap(vtest("ipv6", "ipv6-skip"));
   assert.deepEqual([afterNo, fieldOf("net_ipv6"), checks], [IPV4, IPV4, []]);
+});
+
+const USB_ROUTE = "/api/station/checks/usb-listings";
+const FIRST = "hw:CARD=Dac,DEV=0";
+const SECOND = "hw:CARD=Dac,DEV=1";
+
+/** Put the copy on ALSA with both listings of one device included and open the USB listings step. */
+function withTwoListings() {
+  setField("backend", "alsa");
+  include(FIRST, true);
+  include(SECOND, true);
+  page.value = "usb";
+}
+
+test("the USB listings step shows the wizard's instruction and its button once two listings are included", () => {
+  withTwoListings();
+  const step = stepOf("usb");
+  assert.deepEqual(
+    [said(first(step, "p", "stinstr")), said(inside(step).find((e) => attr(e, "data-testid") === "usb-run"))],
+    [STATION_COPY.usb.instruction, STATION_COPY.usb.button],
+  );
+});
+
+test("a tap runs the USB listings check on the two listings and prints its lines before the verdict", async () => {
+  withTwoListings();
+  const during = await tapHeld(() => vtest("usb", "usb-run"), USB_ROUTE, { device: FIRST });
+  assert.deepEqual(
+    [checks, during, printed("usb"), said(first(stepOf("usb"), "p", "stcost"))],
+    [
+      [{ at: USB_ROUTE, body: { backend: "alsa", first: FIRST, second: SECOND } }],
+      [STATION_COPY.usb.running],
+      [STATION_COPY.usb.running, STATION_COPY.usb.found],
+      STATION_COPY.usb.cost,
+    ],
+  );
+});
+
+test("the device verdict writes the listing that went as the copy's device, and the step reads it", async () => {
+  withTwoListings();
+  await tapHeld(() => vtest("usb", "usb-run"), USB_ROUTE, { device: SECOND });
+  assert.deepEqual([fieldOf("alsa_device"), said(first(stepOf("usb"), "p", "stdevice"))], [SECOND, SECOND]);
+});
+
+test("each failure verdict prints the line naming which and writes no device", async () => {
+  const got = [];
+  for (const reason of ["both listings are gone", "neither listing is gone"]) {
+    checks = [];
+    withTwoListings();
+    const before = fieldOf("alsa_device");
+    await tapHeld(() => vtest("usb", "usb-run"), USB_ROUTE, { reason });
+    got.push([printed("usb").at(-1), fieldOf("alsa_device") === before]);
+  }
+  assert.deepEqual(got, [
+    [STATION_COPY.usb.failed(STATION_COPY.usb.bothGone), true],
+    [STATION_COPY.usb.failed(STATION_COPY.usb.neitherGone), true],
+  ]);
 });

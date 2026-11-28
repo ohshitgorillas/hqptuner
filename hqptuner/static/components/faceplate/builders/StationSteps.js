@@ -15,9 +15,12 @@ import {
   IPV6,
   ask,
   asked,
+  deviceField,
   facts,
   fieldOf,
+  included,
   openBringUp,
+  railReading,
   setField,
   setName,
   show,
@@ -163,8 +166,33 @@ function ipv6Row() {
   `;
 }
 
+/**
+ * The USB listings check run on the two listings included, its device verdict written as the copy's device: the listing
+ * that went. A failure verdict writes nothing.
+ *
+ * @returns {Promise<void>}
+ */
+const runUsb = () => {
+  const [first, second] = included.value;
+  return ran("usb", { backend: fieldOf("backend"), first, second }, (verdict) =>
+    "device" in verdict ? setField(deviceField(), verdict.device) : undefined,
+  );
+};
+
+/** The USB listings step's row: the wizard's instruction, its button, the check's lines and the device the copy holds. */
+const usbRow = () => html`
+  <div class="drow drow-full" data-field="usb">
+    <p class="stinstr">${STATION_COPY.usb.instruction}</p>
+    <div class="dact">
+      <button type="button" class="btn xs" data-testid="usb-run" onClick=${runUsb}>${STATION_COPY.usb.button}</button>
+    </div>
+    <${CheckLines} kind="usb" cost=${STATION_COPY.usb.cost} />
+    ${fieldOf(deviceField()) ? html`<p class="stdevice">${railReading("device")}</p>` : null}
+  </div>
+`;
+
 /** Each step's rows. @type {Record<string, () => unknown>} */
-const ROWS = { name: nameRow, backend: backendRow, device: () => html`<${DeviceStep} />`, ipv6: ipv6Row };
+const ROWS = { name: nameRow, backend: backendRow, device: () => html`<${DeviceStep} />`, ipv6: ipv6Row, usb: usbRow };
 
 /**
  * A page's title row in the section header grammar, its count after the name, the close at its end.
