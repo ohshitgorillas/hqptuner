@@ -13,20 +13,32 @@ runs when tapped, whatever is playing: none is refused and none waits for idle.
 from __future__ import annotations
 
 import re
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from hqptuner.core.checks import checkbracket
+from hqptuner.core.checks.checkbracket import Checked
 from hqptuner.engine import devicecaps
 from hqptuner.fields import query
 from hqptuner.fields.model import Attr
 
 if TYPE_CHECKING:
-    from hqptuner.core.checks.checkbracket import Checked
     from hqptuner.core.manager import ConnectionManager
     from hqptuner.engine.devicecaps import DeviceCaps
 
+#: A DSD rate in the 48 kHz family is a whole multiple of 48 kHz times 64 (DSD64 is 64 times the base rate).
+_DSD64_48K = 48000 * 64
+
 #: Characters a device name cannot carry into an attribute of the config file without breaking it.
 _UNWRITABLE = re.compile(r'["<>&\x00-\x1f]')
+
+
+class Dsd48(StrEnum):
+    """The 48k-family DSD check's answer: the device announces such a rate, announces none, or announced nothing."""
+
+    YES = "yes"
+    NO = "no"
+    NOTHING = "nothing"
 
 
 class DeviceNotCheckableError(ValueError):
@@ -63,3 +75,20 @@ async def connection(mgr: ConnectionManager, backend: str, device: str) -> Check
         return devicecaps.caps_for(text, device)
 
     return await checkbracket.run(mgr, {"backend": backend, field: device}, read)
+
+
+def dsd48_verdict(caps: DeviceCaps | None) -> Dsd48:
+    """Return whether the announced DSD rates hold one in the 48 kHz family, or that the device announced nothing."""
+    if caps is None:
+        return Dsd48.NOTHING
+    return Dsd48.YES if any(rate % _DSD64_48K == 0 for rate in caps.dsd_rates) else Dsd48.NO
+
+
+async def dsd48(mgr: ConnectionManager, backend: str, device: str) -> Checked[Dsd48]:
+    """Answer whether ``device`` announces a 48k-family DSD rate when the daemon connects to it.
+
+    The announcement is the Connection check's, read the same way and under the same restore: the daemon is left on
+    the backend and device it ran before, and the readback beside the answer says so.
+    """
+    checked = await connection(mgr, backend, device)
+    return Checked(dsd48_verdict(checked.answer), checked.readback)
