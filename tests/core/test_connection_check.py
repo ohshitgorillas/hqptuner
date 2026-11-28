@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from conftest import ManagerFactory
+from test_check_bracket import daemon_that_reads_the_naa_pair
 
 from hqptuner.core import engineread
 from hqptuner.core.checks import limitchecks
@@ -31,20 +32,21 @@ def announcement(device: str, formats: list[str]) -> str:
 
 
 def daemon_that_announces(daemon: dict[str, Any], opens: str | None, formats: list[str] = FORMATS) -> None:
-    """A fake that came up on the network backend with an old announcement for ``OTHER`` in its log.
+    """A fake that came up on the ALSA backend, its network device ``OTHER``, with an old announcement in its log.
 
-    Restarted on the ALSA backend it writes the announcement of ``opens`` (nothing when ``None``) into the log.
+    Restarted on the network backend it writes the announcement of ``opens`` (nothing when ``None``) into the log.
     """
-    daemon["backend"] = "network"
+    daemon["backend"] = "alsa"
     daemon["alsa_device"] = BEFORE_DEVICE
+    daemon["net_device"] = OTHER
     daemon["_adopts"] = {"backend": ("output", "type"), "alsa_device": ("alsa", "device")}
     daemon["_log"] = announcement(OTHER, formats)
 
     def restarted() -> None:
-        if daemon["backend"] == "alsa" and opens is not None:
+        if daemon["backend"] == "network" and opens is not None:
             daemon["_log"] += announcement(opens, formats)
 
-    daemon["_on_restore"] = restarted
+    daemon_that_reads_the_naa_pair(daemon, restarted)
 
 
 def manager_of(factory: ManagerFactory, daemon: dict[str, Any]) -> ConnectionManager:
@@ -52,18 +54,21 @@ def manager_of(factory: ManagerFactory, daemon: dict[str, Any]) -> ConnectionMan
     return factory(daemon, hqp_host="127.0.0.1", hqp_http_port=daemon["_port"])
 
 
+BEFORE = ("alsa", BEFORE_DEVICE, OTHER)
+
+
+def daemon_config(daemon: dict[str, Any]) -> tuple[str, str, str]:
+    """The backend, ALSA device and network device the fake daemon runs now."""
+    return daemon["backend"], daemon["alsa_device"], daemon["net_device"]
+
+
 async def test_the_announced_rates_are_answered_and_the_daemon_is_left_on_the_config_it_had(
     http_manager_factory: ManagerFactory, http_daemon: dict[str, Any]
 ) -> None:
     daemon_that_announces(http_daemon, STATION)
     mgr = manager_of(http_manager_factory, http_daemon)
-    checked = await limitchecks.connection(mgr, "alsa", STATION)
-    assert (checked.answer, checked.readback.restored, http_daemon["backend"], http_daemon["alsa_device"]) == (
-        ANNOUNCED,
-        True,
-        "network",
-        BEFORE_DEVICE,
-    )
+    checked = await limitchecks.connection(mgr, "network", STATION)
+    assert (checked.answer, checked.readback.restored, daemon_config(http_daemon)) == (ANNOUNCED, True, BEFORE)
 
 
 async def test_a_log_held_before_the_check_does_not_stand_for_the_log_after_it(
@@ -72,7 +77,7 @@ async def test_a_log_held_before_the_check_does_not_stand_for_the_log_after_it(
     daemon_that_announces(http_daemon, STATION)
     mgr = manager_of(http_manager_factory, http_daemon)
     await engineread.read_log_tail(mgr)  # holds the log as it is before the daemon connects to the station's device
-    checked = await limitchecks.connection(mgr, "alsa", STATION)
+    checked = await limitchecks.connection(mgr, "network", STATION)
     assert checked.answer == ANNOUNCED
 
 
@@ -82,13 +87,8 @@ async def test_a_device_that_announced_nothing_is_answered_as_nothing_and_the_da
 ) -> None:
     daemon_that_announces(http_daemon, opens)
     mgr = manager_of(http_manager_factory, http_daemon)
-    checked = await limitchecks.connection(mgr, "alsa", STATION)
-    assert (checked.answer, checked.readback.restored, http_daemon["backend"], http_daemon["alsa_device"]) == (
-        None,
-        True,
-        "network",
-        BEFORE_DEVICE,
-    )
+    checked = await limitchecks.connection(mgr, "network", STATION)
+    assert (checked.answer, checked.readback.restored, daemon_config(http_daemon)) == (None, True, BEFORE)
 
 
 async def refusal(mgr: ConnectionManager, daemon: dict[str, Any], backend: str, device: str) -> tuple[Any, int]:
@@ -103,14 +103,25 @@ async def refusal(mgr: ConnectionManager, daemon: dict[str, Any], backend: str, 
 @pytest.mark.parametrize(
     ("backend", "device"),
     [
-        ("network", STATION),
+        ("network", "S30"),
+        ("network", "/hw:CARD=Other,DEV=0"),
+        ("network", "S30/"),
         ("combo", STATION),
         ("nothing", STATION),
         ("alsa", ""),
         ("alsa", 'hw:CARD=X" evil="1'),
         ("alsa", "hw:CARD=X><"),
     ],
-    ids=["network", "combo", "unknown backend", "empty device", "quote", "angle bracket"],
+    ids=[
+        "network without a device",
+        "network without an endpoint",
+        "network with an empty device",
+        "combo",
+        "unknown backend",
+        "empty device",
+        "quote",
+        "angle bracket",
+    ],
 )
 async def test_a_backend_or_device_it_cannot_take_is_refused_before_the_daemon_is_touched(
     http_manager_factory: ManagerFactory, http_daemon: dict[str, Any], backend: str, device: str

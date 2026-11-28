@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 from hqptuner.conf import engineconf, presetconf, presetzip, xmledit
 from hqptuner.conf.presetconf import UnknownFieldError
 from hqptuner.fields import query
-from hqptuner.fields.model import Attr
+from hqptuner.fields.model import Attr, Codec
 from hqptuner.lanes import settle
 from hqptuner.presets.presetlane import NoRunningConfigToSaveError
 from hqptuner.presets.realized import realized_config
@@ -83,15 +83,19 @@ async def _restore(mgr: ConnectionManager, backup: bytes, working: bytes) -> boo
 def _values(xml: bytes, fields: list[str]) -> dict[str, str]:
     """Read each of ``fields`` off ``xml``, in form-field terms; a field the file does not set is absent.
 
-    A field the file keeps through a codec rather than at one attribute cannot be read this way: ``UnknownFieldError``.
+    The network device is the one codec field read: its two attributes joined as ``presetconf`` writes and reads them.
+    Any other field the file keeps through a codec rather than at one attribute raises ``UnknownFieldError``.
     """
     values: dict[str, str] = {}
     for field in fields:
         location = query.located().get(field)
-        if not isinstance(location, Attr):
+        if location is Codec.NET_DEVICE:
+            value = presetconf.read_config(xml).get(field)
+        elif isinstance(location, Attr):
+            element = xmledit.find_element(xml, location.tag)
+            value = None if element is None else xmledit.get_attr(element.group(0), location.attr)
+        else:
             raise UnknownFieldError(field=field)
-        element = xmledit.find_element(xml, location.tag)
-        value = None if element is None else xmledit.get_attr(element.group(0), location.attr)
         if value is not None:
             values[field] = value
     return values

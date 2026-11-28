@@ -20,6 +20,8 @@ from hqptuner.conf.presetconf import UnknownFieldError
 from hqptuner.core.checks import checkbracket
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from hqptuner.core.manager import ConnectionManager
 
 BEFORE = "Opal"
@@ -123,9 +125,67 @@ async def test_two_checks_started_together_run_one_after_the_other_and_the_daemo
     assert (first.answer, second.answer, http_daemon["title"]) == (ONE, TWO, BEFORE)
 
 
-async def test_a_field_the_file_keeps_through_a_codec_is_refused_before_the_daemon_is_restored(
+NAA_BEFORE = "S26/hw:CARD=Output,DEV=0"
+NAA_PROBE = "S30/hw:CARD=Other,DEV=0"
+NAA_MOVED = "S99/hw:CARD=Moved,DEV=0"
+
+
+def daemon_that_reads_the_naa_pair(daemon: dict[str, Any], then: Callable[[], None] = lambda: None) -> None:
+    """A fake whose restart adopts the ``<network>`` address and device and runs the pair as ``net_device`` joined.
+
+    ``then`` runs after each restart has taken the pair, for a test that has the restarted daemon do more.
+    """
+    daemon["_adopts"] = {
+        **daemon["_adopts"],
+        "_naa_address": ("network", "address"),
+        "_naa_device": ("network", "device"),
+    }
+
+    def restarted() -> None:
+        if "_naa_address" in daemon:
+            daemon["net_device"] = f"{daemon['_naa_address']}/{daemon['_naa_device']}"
+        then()
+
+    daemon["_on_restore"] = restarted
+
+
+async def net_device_seen(daemon: dict[str, Any]) -> str:
+    """The network device the fake daemon runs right now, as its own state holds it."""
+    await asyncio.sleep(0)
+    return str(daemon["net_device"])
+
+
+async def test_the_network_device_the_file_keeps_through_a_codec_is_probed_and_read_back(
+    http_manager: ConnectionManager, http_daemon: dict[str, Any]
+) -> None:
+    daemon_that_reads_the_naa_pair(http_daemon)
+    checked = await checkbracket.run(http_manager, {"net_device": NAA_PROBE}, lambda: net_device_seen(http_daemon))
+    assert (checked.answer, http_daemon["net_device"], checked.readback) == (
+        NAA_PROBE,
+        NAA_BEFORE,
+        checkbracket.Readback(restored=True, unrestored=[]),
+    )
+
+
+async def test_a_network_device_that_does_not_read_its_before_value_after_the_restore_back_is_named(
+    http_manager: ConnectionManager, http_daemon: dict[str, Any]
+) -> None:
+    async def daemon_drifts() -> str:
+        seen = await net_device_seen(http_daemon)
+        http_daemon["_on_restore"] = lambda: http_daemon.update(net_device=NAA_MOVED)  # every restart now comes up here
+        return seen
+
+    daemon_that_reads_the_naa_pair(http_daemon)
+    checked = await checkbracket.run(http_manager, {"net_device": NAA_PROBE}, daemon_drifts)
+    assert (checked.answer, checked.readback) == (
+        NAA_PROBE,
+        checkbracket.Readback(restored=False, unrestored=["net_device"]),
+    )
+
+
+async def test_any_other_field_the_file_keeps_through_a_codec_is_refused_before_the_daemon_is_restored(
     http_manager: ConnectionManager, http_daemon: dict[str, Any]
 ) -> None:
     with pytest.raises(UnknownFieldError):
-        await checkbracket.run(http_manager, {"net_device": "S30/hw:CARD=Other,DEV=0"}, lambda: title_seen(http_daemon))
+        await checkbracket.run(http_manager, {"fixed_volume": "-6"}, lambda: title_seen(http_daemon))
     assert http_daemon.get("_restore_attempts", 0) == 0

@@ -20,7 +20,7 @@ from hqptuner.core.checks import checkbracket
 from hqptuner.core.checks.checkbracket import Checked
 from hqptuner.engine import devicecaps
 from hqptuner.fields import query
-from hqptuner.fields.model import Attr
+from hqptuner.fields.model import Attr, Codec
 
 if TYPE_CHECKING:
     from hqptuner.core.manager import ConnectionManager
@@ -28,6 +28,9 @@ if TYPE_CHECKING:
 
 #: A DSD rate in the 48 kHz family is a whole multiple of 48 kHz times 64 (DSD64 is 64 times the base rate).
 _DSD64_48K = 48000 * 64
+
+#: The field naming the network backend's device.
+NET_DEVICE = query.kept_at(Codec.NET_DEVICE)
 
 #: Characters a device name cannot carry into an attribute of the config file without breaking it.
 _UNWRITABLE = re.compile(r'["<>&\x00-\x1f]')
@@ -54,11 +57,18 @@ class DeviceNotCheckableError(ValueError):
 def _device_field(backend: str, device: str) -> str:
     """Return the config field that names ``backend``'s device, or raise when the pair cannot be written as given.
 
-    A backend whose device the config keeps through a codec (network) is not one the bracket can read back, and a
-    USB or I2S station is never one.
+    The network device is the endpoint and the device joined with "/" (``net_device``), so one without both halves is
+    not one the config can take. A backend that names no device, or one the file keeps nowhere the bracket reads,
+    cannot be checked.
     """
     field = query.device_field(backend)
-    if field is None or not isinstance(query.located().get(field), Attr) or not device or _UNWRITABLE.search(device):
+    if (
+        field is None
+        or not (isinstance(query.located().get(field), Attr) or field == NET_DEVICE)
+        or not device
+        or _UNWRITABLE.search(device)
+        or (field == NET_DEVICE and not all(device.partition("/")[::2]))
+    ):
         raise DeviceNotCheckableError(backend, device)
     return field
 

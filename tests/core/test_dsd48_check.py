@@ -47,5 +47,5 @@ async def test_the_check_answers_yes_for_a_device_that_announces_a_48k_family_ds
     http_manager_factory: ManagerFactory, http_daemon: dict[str, Any]
 ) -> None:
     daemon_that_announces(http_daemon, STATION, ["44100/32/2 [pcm]", f"{DSD64_44}/1/2 [dsd]", f"{DSD64_48}/1/2 [dsd]"])
-    checked = await limitchecks.dsd48(manager_of(http_manager_factory, http_daemon), "alsa", STATION)
+    checked = await limitchecks.dsd48(manager_of(http_manager_factory, http_daemon), "network", STATION)
     assert (checked.answer, checked.readback.restored) == (Dsd48.YES, True)

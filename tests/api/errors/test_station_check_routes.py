@@ -29,8 +29,8 @@ FIRST = "S26/hw:CARD=Output,DEV=0"
 SECOND = "S30/hw:CARD=Other,DEV=0"
 
 USB_BODY = {"backend": "network", "first": FIRST, "second": SECOND}
-DEVICE_BODY = {"backend": "alsa", "device": SECOND}
-#: What the fake daemon's announcement for the ALSA device it restarts on carries, one line per format.
+DEVICE_BODY = {"backend": "network", "device": SECOND}
+#: What the fake daemon's announcement for the network device it restarts on carries, one line per format.
 ANNOUNCED = ["44100/32/2 [pcm]", "192000/32/2 [pcm]", "2822400/1/2 [dsd]", "3072000/1/2 [dsd]"]
 #: Each check's route, body and the answer it gives on the fake daemon, which lists both listings and keeps both.
 CHECKS = {
@@ -60,14 +60,20 @@ class Answered:
 
 
 def announcing_daemon() -> dict[str, Any]:
-    """A fake 8088 daemon that writes the announcement of the ALSA device it restarts on into the log it serves."""
+    """A fake 8088 daemon on the ALSA backend that writes the announcement of the network device it restarts on."""
     daemon = fake_http.state()
-    daemon["alsa_device"] = "hw:CARD=NVidia,DEV=3"
-    daemon["_adopts"] = {"backend": ("output", "type"), "alsa_device": ("alsa", "device")}
+    daemon["backend"] = "alsa"
+    daemon["_adopts"] = {
+        "backend": ("output", "type"),
+        "_naa_address": ("network", "address"),
+        "_naa_device": ("network", "device"),
+    }
 
     def restarted() -> None:
-        if daemon["backend"] == "alsa":
-            endpoint, _, name = daemon["alsa_device"].partition("/")
+        if "_naa_address" in daemon:
+            daemon["net_device"] = f"{daemon['_naa_address']}/{daemon['_naa_device']}"
+        if daemon["backend"] == "network":
+            endpoint, _, name = daemon["net_device"].partition("/")
             daemon["_log"] += f"NAA output endpoint '{endpoint}' : '{name}'\n"
             daemon["_log"] += "".join(f"NAA output network format: {f}\n" for f in ANNOUNCED)
 
