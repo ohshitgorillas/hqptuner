@@ -1,7 +1,7 @@
 // Rendered suite for hqptuner/static/components/faceplate/builders/StationDevice.js: the Station builder's Device step.
 // The listings of the backend the copy is on, in a glass well grouped by host, an include box each; including one
 // listing writes it as the station's device in the copy, including two marks the USB listings step as applying and
-// leaves the device to that step; Refresh devices states its cost, runs the check and the well takes the listings the
+// leaves the device to that step; Refresh devices runs the check and the well takes the listings the
 // answer carries.
 //
 // Driven at the wire, as station-steps.test.js is: the backends and the network listings as served readings, the
@@ -186,12 +186,12 @@ test("including a listing stages nothing in the pending buffer", async () => {
   assert.deepEqual(w.stages, []);
 });
 
-test("Refresh devices carries its cost line and is never switched off", () => {
+test("Refresh devices carries no cost line and is never switched off", () => {
   const act = every(drawn(), "div", "dact")[0];
   const button = first(act, "button");
   assert.deepEqual(
-    [said(button), said(first(act, "span", "pbcap")), hasAttr(button, "disabled")],
-    [STATION_COPY.refresh, STATION_COPY.refreshCost, false],
+    [said(button), every(inside(act), "span", "pbcap").length, hasAttr(button, "disabled")],
+    [STATION_COPY.refresh, 0, false],
   );
 });
 

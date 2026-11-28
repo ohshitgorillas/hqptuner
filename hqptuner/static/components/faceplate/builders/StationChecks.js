@@ -1,6 +1,5 @@
 // The Station builder's check lines: what a step prints for its check. While the check runs, and after, the lines the
-// wizard prints; once its answer lands, the verdict line; a refused call, the reason; and always the cost the check
-// states on its line. `ran` runs the check and hands a landed answer to the step, which decides what it writes.
+// wizard prints; once its answer lands, the verdict line; a refused call, the reason. `ran` runs the check and hands a landed answer to the step, which decides what it writes.
 
 import { html } from "../../../lib/dom.js";
 import { checkOf, runCheck } from "../../../store/faceplate/builders/station-checks.js";
@@ -23,12 +22,12 @@ export async function ran(kind, body, write) {
 }
 
 /**
- * One check's printed lines, its verdict and its cost line.
+ * One check's printed lines and its verdict.
  *
- * @param {{ kind: import("../../../store/faceplate/builders/station-checks.js").Kind, cost: string,
+ * @param {{ kind: import("../../../store/faceplate/builders/station-checks.js").Kind,
  *   lines?: string[], say?: (answer: any) => string }} props  lines and say stand in for the check's own running lines and verdict
  */
-export function CheckLines({ kind, cost, lines, say }) {
+export function CheckLines({ kind, lines, say }) {
   const state = checkOf(kind);
   const done = state.phase === "done";
   const verdict = done ? (say ? say(state.answer) : state.verdict) : "";
@@ -37,7 +36,6 @@ export function CheckLines({ kind, cost, lines, say }) {
       ${state.phase === "idle" ? null : (lines ?? state.lines).map((l) => html`<p class="stline">${l}</p>`)}
       ${verdict ? html`<p class="stline">${verdict}</p>` : null}
       ${state.phase === "failed" ? html`<p class="stline">${state.why}</p>` : null}
-      <p class="pbcap stcost">${cost}</p>
     </div>
   `;
 }

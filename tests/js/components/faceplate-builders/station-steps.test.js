@@ -1,7 +1,7 @@
 // Rendered suite for hqptuner/static/components/faceplate/builders/StationBuilder.js and StationSteps.js: the Station
 // builder's rail and its step pages. The rail lists Overview then the ten steps, each with its title and its reading,
 // a skipped step in the skip style reading Skipped; a tap opens any entry's page in any order. A step page shows its
-// title row with its count and close, the wizard's question as its guide line (or the skip reason), then Back and
+// title row with its count and close, the wizard's question as its guide line (none while the step is skipped), then Back and
 // Next, Next reading Review on the last step and returning to the Overview.
 //
 // Driven at the wire, as station.test.js is: the stations and the loaded one as readings, each station's saved settings
@@ -198,11 +198,11 @@ test("a step page shows its title, its place in the walk and the wizard's questi
   );
 });
 
-test("a skipped step's guide line is its skip reason", () => {
-  const guide = first(stepOf("ipv6"), "p", "pbguide");
+test("a skipped step's page prints no line saying it was skipped", () => {
+  const step = stepOf("ipv6");
   assert.deepEqual(
-    [said(guide), classes(/** @type {never} */ (guide)).includes("skip")],
-    [STATION_COPY.steps.ipv6.skip, true],
+    [every(inside(step), "p", "pbguide").length, every(inside(step), "div", "pbsrows").map((r) => said(r))],
+    [0, [""]],
   );
 });
 
@@ -394,19 +394,14 @@ test("I don't know shows the wizard's explanation with Start and Skip, and runs 
   );
 });
 
-test("Start prints the wizard's running lines, then its verdict and cost, and a kept verdict writes IPv6 on", async () => {
+test("Start prints the wizard's running lines, then its verdict and no cost line, and a kept verdict writes IPv6 on", async () => {
   onNaa();
   setField("net_device", NAA);
   await tap(vradio("ipv6", "unknown"));
   const during = await tapHeld(() => vtest("ipv6", "ipv6-start"), IPV6_ROUTE, true);
   assert.deepEqual(
-    [during, printed("ipv6"), said(first(stepOf("ipv6"), "p", "stcost")), fieldOf("net_ipv6")],
-    [
-      STATION_COPY.ipv6.running,
-      [...STATION_COPY.ipv6.running, STATION_COPY.ipv6.confirmed],
-      STATION_COPY.ipv6.cost,
-      IPV6_ON,
-    ],
+    [during, printed("ipv6"), every(inside(stepOf("ipv6")), "p", "stcost").length, fieldOf("net_ipv6")],
+    [STATION_COPY.ipv6.running, [...STATION_COPY.ipv6.running, STATION_COPY.ipv6.confirmed], 0, IPV6_ON],
   );
 });
 
@@ -454,12 +449,12 @@ test("a tap runs the USB listings check on the two listings and prints its lines
   withTwoListings();
   const during = await tapHeld(() => vtest("usb", "usb-run"), USB_ROUTE, { device: FIRST });
   assert.deepEqual(
-    [checks, during, printed("usb"), said(first(stepOf("usb"), "p", "stcost"))],
+    [checks, during, printed("usb"), every(inside(stepOf("usb")), "p", "stcost").length],
     [
       [{ at: USB_ROUTE, body: { backend: "alsa", first: FIRST, second: SECOND } }],
       [STATION_COPY.usb.running],
       [STATION_COPY.usb.running, STATION_COPY.usb.found],
-      STATION_COPY.usb.cost,
+      0,
     ],
   );
 });

@@ -12,7 +12,7 @@ import { ask, asked, hardware, setHardwareAnswers } from "../../../store/facepla
 import { labelHead } from "../drawer/controls.js";
 import { parts } from "./StationDevice.js";
 
-/** The lines this step adds to the wizard's: its card labels, the owner's guidance for two cards and the machine's. // DRAFT */
+/** The lines this step adds to the wizard's: its card labels, the owner's guidance for two cards and the machine's. */
 export const HARDWARE_WORDS = {
   convolution: "Convolution card",
   resampling: "Resampling card",

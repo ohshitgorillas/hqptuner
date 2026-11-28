@@ -1,7 +1,7 @@
 // The Station builder's copy.
 // Plain data: no imports, no behavior beyond the string choices.
 // The screen copy is the setup wizard's, character for character, with its word for a saved setup read as station.
-// A line the agent wrote carries a DRAFT mark until the owner approves it.
+// A line the agent writes ships only as the owner's approved wording, character for character.
 
 /** @typedef {import("../../../model/builders/builder.js").Line} Line */
 /**
@@ -19,27 +19,26 @@ export const STATION_COPY = {
   overview: "Overview",
   name: "Name",
   remove: "Delete",
-  holds: "What this station holds", // DRAFT
-  matrix: "Matrix profiles", // DRAFT
+  holds: "What this station holds",
+  matrix: "Matrix profiles",
   scratch: "Start from scratch",
   change: "Change something",
-  discard: "Discard", // DRAFT
-  save: "Save", // DRAFT
+  discard: "Discard",
+  save: "Save",
   confirm: "Confirm",
   cancel: "Cancel",
-  noName: "Enter a name first", // DRAFT
+  noName: "Enter a name first",
   /** @param {string} n */
-  overwrite: (n) => `Station "${n}" already exists. Overwrite it?`, // DRAFT
+  overwrite: (n) => `Station "${n}" already exists. Overwrite it?`,
   /** @type {Record<Line, string>} */
   state: {
-    restarts: "Unsaved changes. Saving restarts the engine.", // DRAFT
-    dirty: "Unsaved changes.", // DRAFT
-    live: "Saved. Running now.", // DRAFT
-    saved: "Saved.", // DRAFT
+    restarts: "Unsaved changes. Saving restarts the engine.",
+    dirty: "Unsaved changes.",
+    live: "Saved. Running now.",
+    saved: "Saved.",
   },
   /** @param {string} n */
-  deleteQuestion: (n) =>
-    `Delete station "${n}"? Its snapshots, listening mode and auto-pilot record go with it. This cannot be undone.`, // DRAFT
+  deleteQuestion: (n) => `Delete station "${n}"? Its snapshots and listening mode go with it. This cannot be undone.`,
   skipped: "Skipped",
   back: "Back",
   next: "Next",
@@ -60,8 +59,8 @@ export const STATION_COPY = {
       " (HQPlayer's \"Combo\" backend), you'll need to configure that yourself.",
     ],
   ]),
-  /** Each step: its title on the rail, its question as the guide line, and why it does not apply. */
-  steps: /** @type {Record<string, { title: string, guide: string | Para, skip?: string }>} */ ({
+  /** Each step: its title on the rail and its question as the guide line. */
+  steps: /** @type {Record<string, { title: string, guide: string | Para }>} */ ({
     name: { title: "Name", guide: 'Give this station a name, e.g., "living room speakers".' },
     backend: {
       title: "Backend",
@@ -73,13 +72,11 @@ export const STATION_COPY = {
       title: "IPv6",
       guide:
         "Does your home LAN use IPv6 addressing? This determines whether HQPlayer uses IPv6 to discover and stream to NAAs.",
-      skip: "Skipped: IPv6 is for network audio adapters.", // DRAFT
     },
     usb: {
       title: "USB listings",
       guide:
         "Using a DDC or transport before your DAC and connecting it to the DAC over USB generates two device listings for the same hardware, but only one of them actually works (produces sound). To ensure you actually hear music once you press Play, we need to figure out which of those listings is correct.",
-      skip: "Skipped: this applies only when two listings of one device are included.", // DRAFT
     },
     connection: {
       title: "Connection",
@@ -125,13 +122,12 @@ export const STATION_COPY = {
     "If there are multiple endpoints of the same device/style and you can't tell which is which (e.g., two Holo Reds on the same network), power the other(s) down and click Refresh devices so that only the correct device is left.",
     "If there is only one physical device but multiple listings, select both and we'll disambiguate them in a minute.",
   ],
-  checkFailed: "The check failed: ", // DRAFT
-  listings: "Devices", // DRAFT
-  include: "Include", // DRAFT
-  noListings: "No devices listed.", // DRAFT
+  checkFailed: "The check failed: ",
+  listings: "Devices",
+  include: "Include",
+  noListings: "No devices listed.",
   refresh: "Refresh devices",
-  refreshing: "Refreshing...", // DRAFT
-  refreshCost: "Rescans the devices. This stops what is playing, and your live settings are put back.", // DRAFT
+  refreshing: "Refreshing...",
   naaTrigger: "Network Audio Adapters ›",
   /** The NAA bring-up, the wizard's section 1.2 whole. */
   bringUp: {
@@ -196,15 +192,13 @@ export const STATION_COPY = {
       "That didn't work. Let's leave IPv6 off for now. Don't worry: this won't affect performance at all, only how HQPlayer discovers and talks to the NAA.",
     failed:
       "Either this device or your home LAN doesn't seem to support IPv6. Don't worry: this doesn't affect performance at all, only how HQPlayer discovers and talks to this NAA.",
-    cost: "Restarts the daemon twice, then puts it back on the config it had. What is playing stops.", // DRAFT
   },
   /** The USB listings step: the wizard's instruction and button, and the lines for each verdict, as D-02 reads them. */
   usb: {
     instruction: "First, unplug the USB cable feeding the DAC or turn the DAC off, then click Disambiguate.",
     button: "Disambiguate",
-    running: "Please hang tight while HQPTuner finds the device listing that disappeared...", // DRAFT
+    running: "Please hang tight while HQPTuner finds the device listing that disappeared...",
     found: "Got it! Saved. Plug the DAC back in and click Next.",
-    cost: "Rescans the devices. This stops what is playing, and your live settings are put back.", // DRAFT
     /** @param {string} why */
     failed: (why) =>
       `HQPTuner wasn't able to disambiguate which device is correct, since ${why}. You'll need to experiment later: load each device and try to play content back. The one that produces sound is (obviously) correct.`,
@@ -220,8 +214,7 @@ export const STATION_COPY = {
     },
     running: "Checking whether your hardware supports 48kHz-family DSD rates...",
     got: "Got it.",
-    cost: "Restarts the daemon twice on this device, then puts it back on the config it had. What is playing stops.", // DRAFT
-    checking: "Checking which rates your hardware announces...", // DRAFT
+    checking: "Checking which rates your hardware announces...",
   },
   /** The Rates step: the block of what the hardware supports, and the wizard's note on a transport or DDC. */
   rates: {
@@ -243,7 +236,7 @@ export const STATION_COPY = {
   volume: {
     warning:
       "Fair warning: there will always be a delay between HQPlayer controls and playback, including volume changes. This delay can be mitigated with careful configuration, but if instant volume changes are critical for you, skip this.",
-    answers: { yes: "Yes", no: "No" }, // DRAFT
+    answers: { yes: "Yes", no: "No" },
     clipped: "Do you frequently listen to heavily clipped material?",
     clippedAnswers: { yes: "Yes (-6dB auto headroom/optimal ISO)", no: "No (-3dB auto headroom/optimal ISO)" },
     hint1: /** @type {Para} */ ([
@@ -254,7 +247,7 @@ export const STATION_COPY = {
       { b: "HQPTuner Hint 2" },
       ": Think about giving HQPlayer's volume control an honest shot. It's not your typical digital volume knob.",
     ]),
-    more: "… see more", // DRAFT
+    more: "… see more",
     hint2More: /** @type {Para[]} */ ([
       [
         "Traditional audiophile wisdom says that digital volume controls are bad (they drop significant bits, and therefore quality, to achieve volume decreases) and that volume should be adjusted as far up the chain as possible. That is ",

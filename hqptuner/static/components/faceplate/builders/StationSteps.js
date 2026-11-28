@@ -163,7 +163,6 @@ function ipv6Row() {
         yes || cur === "unknown"
           ? html`<${CheckLines}
               kind="ipv6"
-              cost=${STATION_COPY.ipv6.cost}
               lines=${yes ? [STATION_COPY.ipv6.yesRunning] : undefined}
               say=${yes ? (/** @type {unknown} */ kept) => (kept ? STATION_COPY.ipv6.yesGot : STATION_COPY.ipv6.yesFailed) : undefined}
             />`
@@ -193,7 +192,7 @@ const usbRow = () => html`
     <div class="dact">
       <button type="button" class="btn xs" data-testid="usb-run" onClick=${runUsb}>${STATION_COPY.usb.button}</button>
     </div>
-    <${CheckLines} kind="usb" cost=${STATION_COPY.usb.cost} />
+    <${CheckLines} kind="usb" />
     ${fieldOf(deviceField()) ? html`<p class="stdevice">${railReading("device")}</p>` : null}
   </div>
 `;
@@ -227,7 +226,7 @@ function connectionRow() {
       <div class="chlist" role="radiogroup" aria-label=${STATION_COPY.steps.connection.title}>
         ${lines.map((l) => choiceLine(l, l.v === cur, pickConnection))}
       </div>
-      ${cur === "usb" ? html`<${CheckLines} kind="connection" cost=${STATION_COPY.connection.cost} />` : null}
+      ${cur === "usb" ? html`<${CheckLines} kind="connection" />` : null}
     </div>
   `;
 }
@@ -346,7 +345,7 @@ const titleRow = (title, count) => html`
 `;
 
 /**
- * One step's page: title row, guide or skip line, rows, then Back and Next (Review where Next leaves the walk).
+ * One step's page: title row, guide line and rows (neither while the step is skipped), then Back and Next (Review where Next leaves the walk).
  *
  * @param {{ id: string }} props  id: the step shown
  * @returns {unknown}
@@ -358,7 +357,7 @@ export function StepPage({ id }) {
   return html`
     <div class="pbstepp" data-step=${id}>
       ${titleRow(st.title, STATION_COPY.stepOf(STEP_IDS.indexOf(id) + 1, STEP_IDS.length))}
-      <p class=${why ? "pbguide skip" : "pbguide"}>${why ? (st.skip ?? STATION_COPY.skipped) : parts(st.guide)}</p>
+      ${why ? null : html`<p class="pbguide">${parts(st.guide)}</p>`}
       <div class="pbsrows">${why ? null : ROWS[id]?.()}</div>
       <div class="pbnav">
         <span class="grow"></span>

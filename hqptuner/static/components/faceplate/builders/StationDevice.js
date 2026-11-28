@@ -1,5 +1,5 @@
 // The Station builder's Device step: the listings of the copy's backend in a glass well grouped by host, an include box
-// each, and Refresh devices with its cost. Their paragraphs are the wizard's, drawn from the runs the copy module holds:
+// each, and Refresh devices. Their paragraphs are the wizard's, drawn from the runs the copy module holds:
 // plain text, bold, italic, code and links.
 
 import { html } from "../../../lib/dom.js";
@@ -80,7 +80,7 @@ function well() {
 }
 
 /**
- * Refresh devices, its cost line beside it, and the lines the check prints.
+ * Refresh devices and the lines the check prints.
  *
  * @param {string} id  the button's test id
  */
@@ -91,7 +91,6 @@ function refresh(id) {
       <button type="button" class="btn xs" data-testid=${id} onClick=${refreshDevices}>
         ${state.phase === "running" ? STATION_COPY.refreshing : STATION_COPY.refresh}
       </button>
-      <span class="pbcap">${STATION_COPY.refreshCost}</span>
     </div>
     ${state.phase === "failed" ? html`<p class="pbcap">${state.why}</p>` : null}
   `;

@@ -19,7 +19,7 @@ import { grayLine, labelHead, segButtons } from "../drawer/controls.js";
 import { RateDial } from "../drawers/output/RateDial.js";
 import { CheckLines, ran } from "./StationChecks.js";
 
-/** The words the block prints for its 48kHz DSD and SDM lines, and the check's button. // DRAFT */
+/** The words the block prints for its 48kHz DSD and SDM lines, and the check's button. */
 export const BLOCK_WORDS = {
   yes: "yes",
   no: "no",
@@ -117,13 +117,13 @@ export function RatesStep() {
       <div class="dact">
         <button type="button" class="btn xs" data-testid="dsd48-run" onClick=${runDsd48}>${BLOCK_WORDS.check}</button>
       </div>
-      <${CheckLines} kind="dsd48" cost=${STATION_COPY.connection.cost} />
+      <${CheckLines} kind="dsd48" />
       ${checkOf("dsd48").phase === "done" ? html`<${Block} />` : null}
     </div>
   `;
 }
 
-/** The gray line PCM gain compensation gives while the copy holds no native DSD. // DRAFT */
+/** The gray line PCM gain compensation gives while the copy holds no native DSD. */
 const GAIN_GRAY = "Only when native DSD is possible.";
 
 /**
