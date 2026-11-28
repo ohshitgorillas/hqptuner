@@ -50,6 +50,8 @@ export const answers = signal(/** @type {Answers} */ ({}));
 export const hardware = signal(/** @type {Answers} */ ({}));
 /** The page showing: the overview, or a step's id. */
 export const page = signal(OVERVIEW);
+/** Whether the NAA bring-up is open on the Device step. */
+export const bringUp = signal(false);
 /** The listings the Device step has included, by their values. */
 const included = signal(/** @type {string[]} */ ([]));
 /** What the engine runs now of the Hardware attributes. */
@@ -104,6 +106,16 @@ export function setField(name, value) {
  */
 export function show(id) {
   page.value = id;
+}
+
+/**
+ * Open the NAA bring-up where the Device step shows it.
+ *
+ * @returns {void}
+ */
+export function openBringUp() {
+  bringUp.value = true;
+  page.value = "device";
 }
 
 /**
@@ -242,6 +254,7 @@ export async function pick(name) {
     hardware: read.hardware,
   };
   included.value = [];
+  bringUp.value = false;
   discardCopy();
 }
 

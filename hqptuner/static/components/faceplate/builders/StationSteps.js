@@ -6,13 +6,88 @@
 import { html } from "../../../lib/dom.js";
 import { OVERVIEW } from "../../../model/builders/builder.js";
 import { STEP_IDS, backOf, nextOf } from "../../../model/builders/station.js";
+import { schema } from "../../../store/schema.js";
+import { describe } from "../../../store/prose.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
-import { facts, show, skipped } from "../../../store/faceplate/builders/station.js";
+import {
+  facts,
+  fieldOf,
+  openBringUp,
+  setField,
+  setName,
+  show,
+  skipped,
+  typed,
+} from "../../../store/faceplate/builders/station.js";
 import { showBody } from "../../../store/faceplate/view.js";
+import { rowOptions } from "../../../store/faceplate/drawer.js";
+import { labelHead } from "../drawer/controls.js";
 import { parts } from "./StationDevice.js";
 
+/** The Name step's row: the name window over the copy's Name, beside the wizard's tips and its device line. */
+const nameRow = () => html`
+  <div class="drow" data-field="name">
+    <div class="ctl">
+      <label class="vfd bname">
+        <span class="l">${STATION_COPY.name}</span>
+        <input
+          type="text"
+          class="bnin"
+          aria-label=${`${STATION_COPY.noun} ${STATION_COPY.name.toLowerCase()}`}
+          value=${typed.value}
+          maxlength="60"
+          spellcheck="false"
+          onInput=${(/** @type {Event} */ ev) => setName(/** @type {HTMLInputElement} */ (ev.currentTarget).value)}
+        />
+      </label>
+    </div>
+    <div class="man">
+      <p>${parts(STATION_COPY.nameTips)}</p>
+      <p>${parts(STATION_COPY.deviceLine, openBringUp)}</p>
+    </div>
+  </div>
+`;
+
+/**
+ * One backend answer as a choice line: its radio and the wizard's answer, a tap on either writes it unless it is lit.
+ *
+ * @param {{ v: string, label: string }} l
+ * @param {boolean} on
+ */
+function backendLine(l, on) {
+  const tap = () => (on ? undefined : setField("backend", l.v));
+  return html`
+    <div class=${on ? "chline cur" : "chline"} data-v=${l.v}>
+      <div class="chl">
+        <button type="button" class="radio" role="radio" aria-checked=${String(on)} aria-label=${l.label} onClick=${tap}></button>
+        <span class="chn" onClick=${tap}><b>${l.label}</b></span>
+      </div>
+    </div>
+  `;
+}
+
+/** The Backend step's row: the wizard's answers the daemon offers, the copy's backend lit, the manual's paragraph. */
+function backendRow() {
+  const answers = /** @type {Record<string, string>} */ (STATION_COPY.backends);
+  const lines = rowOptions("backend")
+    .filter((o) => String(o.value) in answers)
+    .map((o) => ({ v: String(o.value), label: answers[String(o.value)] }));
+  const label = describe(schema.backend, "backend").label;
+  return html`
+    <div class="drow drow-full pbchoice" data-field="backend">
+      <div class="ctl">
+        ${labelHead(label)}
+        <div class="chlist" role="radiogroup" aria-label=${label}>
+          ${lines.map((l) => backendLine(l, l.v === fieldOf("backend")))}
+        </div>
+      </div>
+      <div class="man"><p>${describe(schema.backend, "backend").tooltip}</p></div>
+    </div>
+  `;
+}
+
 /** Each step's rows. @type {Record<string, () => unknown>} */
-const ROWS = {};
+const ROWS = { name: nameRow, backend: backendRow };
 
 /**
  * A page's title row in the section header grammar, its count after the name, the close at its end.

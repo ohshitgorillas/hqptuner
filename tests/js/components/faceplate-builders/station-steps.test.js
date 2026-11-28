@@ -21,7 +21,15 @@ import { StepPage } from "../../../../hqptuner/static/components/faceplate/build
 import { OVERVIEW } from "../../../../hqptuner/static/model/builders/builder.js";
 import { STEP_IDS } from "../../../../hqptuner/static/model/builders/station.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
-import { page, pick, setField } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import {
+  bringUp,
+  fieldOf,
+  page,
+  pick,
+  setField,
+  typed,
+} from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { body } from "../../../../hqptuner/static/store/faceplate/view.js";
 import { elements, attr, text, classes } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
@@ -44,6 +52,9 @@ const BACKENDS = [
   { value: "alsa", label: "ALSA" },
 ];
 
+/** The manual's paragraph for the backend setting, as the metadata the page serves holds it. */
+const BACKEND_MAN = "Where the sound is sent.";
+
 /** @type {StagingWire} */
 let w;
 
@@ -60,6 +71,8 @@ beforeEach(async () => {
     profiles: { value: { options: [{ value: "" }, { value: LOADED }] }, readonly: true },
     backend: fieldReading("alsa", { choices: BACKENDS }),
   });
+  metadata.value = { settings: { output: { backend: { label: "Backend", tooltip: BACKEND_MAN } } } };
+  bringUp.value = false;
   body.value = "station";
   await pick(LOADED);
   await quiesce(w);
@@ -177,4 +190,61 @@ test("the title row's close returns to the chain", async () => {
   const row = seen(html`<${StepPage} id="name" />`).find((v) => isV(v, "div", "btitle"));
   await tap(descend(row).find((v) => v.type === "button"));
   assert.equal(body.value, "chain");
+});
+
+/** The Name step's input vnode. @param {Parameters<typeof renderTree>[0]} tree */
+const vinput = (tree) => seen(tree).find((v) => isV(v, "input", "bnin"));
+
+test("the Name step holds the name window over the copy's Name, and typing reaches it", async () => {
+  typed.value = "Den";
+  const shown = attr(first(stepOf("name"), "input", "bnin"), "value");
+  const target = { value: "Study" };
+  await fireNow(vinput(html`<${StepPage} id="name" />`), "onInput", { target, currentTarget: target });
+  assert.deepEqual([shown, typed.value], ["Den", "Study"]);
+});
+
+test("the Name step shows the wizard's tips and its device line, whose here opens the NAA bring-up", async () => {
+  const man = said(first(stepOf("name"), "div", "man")) ?? "";
+  const here = seen(html`<${StepPage} id="name" />`).find((v) => isV(v, "button", "seemore"));
+  await tap(here);
+  assert.deepEqual(
+    [
+      man.includes(/** @type {string} */ (STATION_COPY.nameTips[1])),
+      man.includes(/** @type {string} */ (STATION_COPY.deviceLine[0])),
+      bringUp.value,
+      page.value,
+    ],
+    [true, true, true, "device"],
+  );
+});
+
+test("the Backend step offers the wizard's two answers over the daemon's own backend options", () => {
+  const lines = every(inside(stepOf("backend")), "div", "chline");
+  assert.deepEqual(
+    lines.map((l) => [attr(l, "data-v"), said(first(l, "span", "chn"))]),
+    [
+      [BACKENDS[0].value, STATION_COPY.backends.network],
+      [BACKENDS[1].value, STATION_COPY.backends.alsa],
+    ],
+  );
+});
+
+test("the Backend step lights the copy's backend and sets the manual's paragraph for it beside the lines", () => {
+  const step = stepOf("backend");
+  const lit = every(inside(step), "div", "chline", "cur").map((l) => attr(l, "data-v"));
+  assert.deepEqual([lit, said(first(step, "div", "man"))], [[BACKENDS[1].value], BACKEND_MAN]);
+});
+
+test("a tap on a backend line writes that backend into the copy and lights it", async () => {
+  const lines = seen(html`<${StepPage} id="backend" />`).filter((v) => isV(v, "div", "chline"));
+  const radio = descend(lines[0]).find((v) => isV(v, "button", "radio"));
+  await tap(radio);
+  const lit = every(inside(stepOf("backend")), "div", "chline", "cur").map((l) => attr(l, "data-v"));
+  assert.deepEqual([fieldOf("backend"), lit], [BACKENDS[0].value, [BACKENDS[0].value]]);
+});
+
+test("a backend tap writes nothing but the copy", async () => {
+  const lines = seen(html`<${StepPage} id="backend" />`).filter((v) => isV(v, "div", "chline"));
+  await tap(descend(lines[0]).find((v) => isV(v, "button", "radio")));
+  assert.deepEqual(w.stages, []);
 });
