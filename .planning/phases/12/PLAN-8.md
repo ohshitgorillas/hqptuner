@@ -11,6 +11,7 @@ files:
   - hqptuner/static/css/builder.css
   - tests/js/components/faceplate-builders/station.test.js
   - hqptuner/static/store/faceplate/builders/station-data.js
+  - .filepawl.toml
 ---
 
 # Phase 12: Station builder - Plan 8: The Overview whole, the copy approved, the hand-back
