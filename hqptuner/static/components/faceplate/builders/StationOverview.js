@@ -1,8 +1,11 @@
-// The Station builder's overview page: the title row with ×, the Station picker, the name window, the confirm line and
-// the foot with the state line, Delete (offered only for a saved station other than the loaded one), Discard and Save.
+// The Station builder's overview page: the title row with ×, the intro and what the station holds beside the chain
+// picture with the station's part lit, Matrix profiles, the Station picker, the name window, the confirm line and the foot
+// with the state line, Start from scratch, Change something, Delete (offered only for a saved station other than the
+// loaded one), Discard and Save.
 
 import { html } from "../../../lib/dom.js";
 import { NEW } from "../../../model/builders/builder.js";
+import { STEP_IDS } from "../../../model/builders/station.js";
 import { ask, answerAsk, cancelAsk, refused } from "../../../store/faceplate/builders/shell.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
 import {
@@ -12,16 +15,24 @@ import {
   discardCopy,
   pick,
   picked,
+  railReading,
   save,
   setName,
+  show,
   stateNow,
   stationError,
   typed,
 } from "../../../store/faceplate/builders/station.js";
+import { railNow, railStages } from "../../../store/faceplate/chain.js";
 import { showBody } from "../../../store/faceplate/view.js";
 import { restartMark } from "../drawer/controls.js";
+import { parts } from "./StationDevice.js";
 
 const SHUT = "×";
+const GO = "›";
+
+/** The rail stages the station owns: the volume and the output device. */
+const STATION_STAGES = ["volume", "output"];
 
 /** The name the station picked goes by: its own, none for New station. */
 export const shownName = () => (picked.value === NEW ? "" : picked.value);
@@ -38,6 +49,56 @@ function titleRow() {
     </div>
   `;
 }
+
+/**
+ * One line of what the station holds: its title, its reading, › to where it is set.
+ *
+ * @param {string} cls
+ * @param {string} title
+ * @param {string} value
+ * @param {() => void} onClick
+ */
+function holdRow(cls, title, value, onClick) {
+  return html`
+    <button type="button" class=${cls} onClick=${onClick}>
+      <b>${title}</b>
+      <span class="pa">${value}</span>
+      <span class="pgo" aria-hidden="true">${GO}</span>
+    </button>
+  `;
+}
+
+/** The holds: one row per step with its reading. */
+function holds() {
+  return html`
+    <div class="pbholds">
+      <div class="pbhh">${STATION_COPY.holds}</div>
+      ${STEP_IDS.map((id) => holdRow("pbhold", STATION_COPY.steps[id].title, railReading(id), () => show(id)))}
+    </div>
+  `;
+}
+
+/**
+ * A rail stage's classes in the chain picture: lit where the station owns it, indented under its parent stage.
+ *
+ * @param {{ id: string, level: number }} s
+ * @returns {string}
+ */
+const stageClass = (s) => [STATION_STAGES.includes(s.id) ? "mx" : "", s.level ? "sub" : ""].join(" ").trim();
+
+/** The chain picture: every rail stage named, the station's part lit. */
+const chainPicture = () => html`
+  <ol class="pbchain">
+    ${railStages(railNow()).map(
+      (s) => html`
+        <li key=${s.id} class=${stageClass(s)}>
+          <span class="d"></span>
+          <span>${s.name}</span>
+        </li>
+      `,
+    )}
+  </ol>
+`;
 
 /** The picker: every saved station, then New station. */
 function picker() {
@@ -111,11 +172,17 @@ function foot() {
   `;
 }
 
-/** The overview: the title row, then which station and its name, the confirm line and the foot. */
+/** The overview: the title row, the intro and the holds beside the chain picture, then which station and its name, the confirm line and the foot. */
 export function StationOverview() {
   return html`
     <div class="pbov">
       ${titleRow()}
+      <div class="pbovtop">
+        <div class="pbovl">
+          ${STATION_COPY.intro.map((p) => html`<p class="pbintro">${parts(p)}</p>`)} ${holds()}
+        </div>
+        ${chainPicture()}
+      </div>
       <div class="pbsavebox">
         <div class="pbid">${picker()} ${nameWindow()}</div>
         <div class="pbask">${askLine()}</div>

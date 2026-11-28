@@ -19,6 +19,10 @@ export const STATION_COPY = {
   overview: "Overview",
   name: "Name",
   remove: "Delete",
+  holds: "What this station holds", // DRAFT
+  matrix: "Matrix profiles", // DRAFT
+  scratch: "Start from scratch",
+  change: "Change something",
   discard: "Discard", // DRAFT
   save: "Save", // DRAFT
   confirm: "Confirm",

@@ -23,9 +23,10 @@ import {
 } from "../../../../hqptuner/static/components/faceplate/builders/StationBuilder.js";
 import { StationOverview } from "../../../../hqptuner/static/components/faceplate/builders/StationOverview.js";
 import { NEW, OVERVIEW } from "../../../../hqptuner/static/model/builders/builder.js";
+import { STEP_IDS } from "../../../../hqptuner/static/model/builders/station.js";
 import { ask } from "../../../../hqptuner/static/store/faceplate/builders/shell.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
-import { picked, pick, typed, stateNow } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import { picked, pick, page, typed, stateNow } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
 import { body } from "../../../../hqptuner/static/store/faceplate/view.js";
 import { elements, attr, text, hasAttr, classes } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
@@ -265,4 +266,31 @@ test("Save with no name says so under the state line and saves nothing", async (
   await tap(vswitches()[1]);
   const caption = first(one("div", "pbfoot"), "div", "pbcap");
   assert.deepEqual([said(caption), classes(first(caption, "span"))], [STATION_COPY.noName, ["bref"]]);
+});
+
+/** The holds' rows as vnodes, in document order. */
+const vholds = () => descend(seen().find((v) => isV(v, "div", "pbholds"))).filter((v) => isV(v, "button", "pbhold"));
+
+test("the chain picture lights Volume and Output as the station's part and no other stage", () => {
+  const lit = every(inside(one("ol", "pbchain")), "li", "mx").map((li) => said(every(inside(li), "span").at(-1)));
+  const all = every(inside(one("ol", "pbchain")), "li").length;
+  assert.deepEqual([lit, all > 2], [["Volume", "Output"], true]);
+});
+
+test("what the station holds lists each step with its reading, Skipped where the walk skips it", () => {
+  const rows = every(inside(one("div", "pbholds")), "button", "pbhold").map((r) => [
+    said(first(r, "b")),
+    said(first(r, "span", "pa")),
+  ]);
+  const at = (/** @type {string} */ id) => rows[STEP_IDS.indexOf(id)];
+  assert.deepEqual(
+    [rows.map((r) => r[0]), at("ipv6")[1], at("name")[1]],
+    [STEP_IDS.map((id) => STATION_COPY.steps[id].title), STATION_COPY.skipped, LOADED],
+  );
+});
+
+test("a hold's › opens its step", async () => {
+  page.value = OVERVIEW;
+  await tap(vholds()[STEP_IDS.indexOf("volume")]);
+  assert.equal(page.value, "volume");
 });
