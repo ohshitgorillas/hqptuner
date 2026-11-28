@@ -274,8 +274,9 @@ The control set is **not enumerated in prose**.
 
 ## Station builder
 - The setup wizard's station walk (repo `docs/spec/wizard/wizard.md` §1–§1.7, §4), one station at a time, in the Profile builder's grammar. Edits a copy; Save writes the station. Saving the loaded station, or new Hardware answers, restarts the engine.
-- Wizard copy verbatim, `preset` renamed `station`. Agent copy is marked DRAFT.
-- **Rail:** Overview + steps with their answers (`Skipped` where a step doesn't apply); tap to jump, nothing forces the order.
+- Wizard copy verbatim, `preset` renamed `station`. Agent copy ships only as the owner's approved wording.
+- **Rail:** Overview + steps with their answers (`Skipped` where a step doesn't apply); tap to jump, nothing forces the order. A skipped step prints no line saying why: the walk skips it, and its page shows only its title and Back / Next.
+- **A new station says once, up front, while the engine plays:** `Building a station restarts the engine several times. We recommend stopping playback first.` On the Overview and the first step of a New station only; nothing while idle and nothing for a saved station. It is a line, not a gate: nothing is disabled, nothing waits. The steps carry no cost lines.
 - **Overview:**
   - The wizard's intro beside the chain picture with the station's part lit (Volume, Output).
   - What the station holds (› to each step), then Matrix profiles (› the Profile builder).
@@ -283,7 +284,7 @@ The control set is **not enumerated in prose**.
   - State line, Start from scratch / Change something / Delete (never the loaded station) / Discard / Save.
 - **Steps:** Name, Backend, Device, IPv6, USB listings, Connection, Rates, DAC bits · Gain, Volume, Hardware.
   - The wizard's question is the guide line; its answers are choice lines beside the manual's paragraph for the setting they write. Settings borrow the owning drawer's control and paragraph (Discovery, rate dial, DSD support, DSD rates, DAC bits, PCM gain compensation).
-  - Device: listings in a glass well grouped by host, an include box each (two listings of one device = the USB listings step). Refresh devices carries the rescan's cost line. The NAA bring-up (wizard §1.2) opens in place: from `Network Audio Adapters ›`, from the Name step's `here`, and on its own when an NAA backend lists nothing.
+  - Device: listings in a glass well grouped by host, an include box each (two listings of one device = the USB listings step). The NAA bring-up (wizard §1.2) opens in place: from `Network Audio Adapters ›`, from the Name step's `here`, and on its own when an NAA backend lists nothing.
   - IPv6 (NAA only), USB listings (two listings only) and the 48k-family DSD check print the wizard's lines as they run, then its verdict. A new station starts on IPv4.
   - Connection: USB / I2S runs the check; coax and Toslink fix the limits (hatched beyond them on the dial).
   - DAC bits · Gain: the manual's known values, one tap each; PCM gain compensation grays without native DSD.

@@ -1,5 +1,5 @@
 // The Station builder's overview page: the title row with ×, the intro and what the station holds beside the chain
-// picture with the station's part lit, Matrix profiles, the Station picker, the name window, the confirm line and the foot
+// picture with the station's part lit, Matrix profiles, the restart line of a new station while the engine plays, the Station picker, the name window, the confirm line and the foot
 // with the state line, Start from scratch, Change something, Delete (offered only for a saved station other than the
 // loaded one), Discard and Save.
 
@@ -24,6 +24,7 @@ import {
   typed,
 } from "../../../store/faceplate/builders/station.js";
 import { railNow, railStages } from "../../../store/faceplate/chain.js";
+import { enginePlaying } from "../../../store/signals.js";
 import { showBody } from "../../../store/faceplate/view.js";
 import { restartMark } from "../drawer/controls.js";
 import { parts } from "./StationDevice.js";
@@ -48,6 +49,16 @@ function titleRow() {
       </button>
     </div>
   `;
+}
+
+/**
+ * The one line a new station says up front while the engine plays: building it restarts the engine. A line only; it
+ * disables nothing and holds nothing back.
+ */
+export function RestartNotice() {
+  return picked.value === NEW && enginePlaying.value
+    ? html`<p class="pbcap" data-testid="restart-notice">${STATION_COPY.restartNotice}</p>`
+    : null;
 }
 
 /** Start from scratch: open New station, the running config with no answers written, at the first step. */
@@ -186,6 +197,7 @@ export function StationOverview() {
   return html`
     <div class="pbov">
       ${titleRow()}
+      <${RestartNotice} />
       <div class="pbovtop">
         <div class="pbovl">
           ${STATION_COPY.intro.map((p) => html`<p class="pbintro">${parts(p)}</p>`)} ${holds()}

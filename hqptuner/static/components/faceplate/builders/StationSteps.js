@@ -38,6 +38,7 @@ import { MoreNote, seeMore } from "../SeeMore.js";
 import { CheckLines, ran } from "./StationChecks.js";
 import { DeviceStep, parts } from "./StationDevice.js";
 import { HardwareStep } from "./StationHardware.js";
+import { RestartNotice } from "./StationOverview.js";
 import { BitsStep, RatesStep } from "./StationRates.js";
 
 /** The Name step's row: the name window over the copy's Name, beside the wizard's tips and its device line. */
@@ -357,6 +358,7 @@ export function StepPage({ id }) {
   return html`
     <div class="pbstepp" data-step=${id}>
       ${titleRow(st.title, STATION_COPY.stepOf(STEP_IDS.indexOf(id) + 1, STEP_IDS.length))}
+      ${id === STEP_IDS[0] ? html`<${RestartNotice} />` : null}
       ${why ? null : html`<p class="pbguide">${parts(st.guide)}</p>`}
       <div class="pbsrows">${why ? null : ROWS[id]?.()}</div>
       <div class="pbnav">

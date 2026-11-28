@@ -19,6 +19,7 @@ import { render } from "preact-render-to-string";
 import { html } from "../../../../hqptuner/static/lib/dom.js";
 import {
   StationBuilder,
+  StationPage,
   StationRail,
 } from "../../../../hqptuner/static/components/faceplate/builders/StationBuilder.js";
 import { StationOverview } from "../../../../hqptuner/static/components/faceplate/builders/StationOverview.js";
@@ -27,6 +28,7 @@ import { STEP_IDS } from "../../../../hqptuner/static/model/builders/station.js"
 import { ask } from "../../../../hqptuner/static/store/faceplate/builders/shell.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
 import { picked, pick, page, typed, stateNow } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import { engineStatus } from "../../../../hqptuner/static/store/signals.js";
 import { body } from "../../../../hqptuner/static/store/faceplate/view.js";
 import { elements, attr, text, hasAttr, classes } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
@@ -74,6 +76,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   env.fetch = REAL_FETCH;
+  engineStatus.value = null;
 });
 
 /** Pick `name` and let the wire settle. @param {string} name */
@@ -314,4 +317,48 @@ test("Change something opens the shown station at the Name step", async () => {
   page.value = OVERVIEW;
   await tap(vfoot()[1]);
   assert.deepEqual([picked.value, page.value], [OTHER, STEP_IDS[0]]);
+});
+
+/** The up-front restart line as the page at `at` draws it. @param {string} at */
+const noticeAt = (at) => {
+  page.value = at;
+  return every(elements(render(html`<${StationPage} />`)), "p", "pbcap")
+    .filter((p) => attr(p, "data-testid") === "restart-notice")
+    .map((p) => text(p));
+};
+
+/** The engine reports playing. */
+const playing = () => {
+  engineStatus.value = { status: { state: 2 } };
+};
+
+test("a new station started while playing says the engine will restart, on the Overview and on the first step", async () => {
+  playing();
+  await onStation(NEW);
+  assert.deepEqual(
+    [noticeAt(OVERVIEW), noticeAt(STEP_IDS[0])],
+    [[STATION_COPY.restartNotice], [STATION_COPY.restartNotice]],
+  );
+});
+
+test("a new station started with nothing playing says nothing about a restart", async () => {
+  await onStation(NEW);
+  assert.deepEqual([noticeAt(OVERVIEW), noticeAt(STEP_IDS[0])], [[], []]);
+});
+
+test("changing a saved station while playing says nothing about a restart", () => {
+  playing();
+  assert.deepEqual([noticeAt(OVERVIEW), noticeAt(STEP_IDS[0])], [[], []]);
+});
+
+test("the restart line shows nowhere past the first step, and nothing is switched off by it", async () => {
+  playing();
+  await onStation(NEW);
+  assert.deepEqual(
+    [
+      noticeAt("device"),
+      every(elements(render(html`<${StationPage} />`)), "button").some((b) => hasAttr(b, "disabled")),
+    ],
+    [[], false],
+  );
 });
