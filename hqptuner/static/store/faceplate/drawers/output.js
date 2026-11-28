@@ -46,6 +46,18 @@ import { runningChain } from "../path.js";
  */
 
 /** @typedef {import("../../../model/gauges/output.js").TierSpan} TierSpan */
+
+/**
+ * Where a dial reads its two band limits and writes a pick, when it is not the drawer's own. `read` answers a band's
+ * limit by its key (`pcm_rate`, `sdm_rate`) and `write` takes a pick. `limits` holds the highest tier each band can
+ * carry as the 48k member's Hz, 0 for a band carrying none; a tier beyond it hatches, a band absent from it hatches
+ * nothing. A dial with a source draws no pin picker, no playing lamp, no staged mark and no restart mark.
+ *
+ * @typedef {object} DialSource
+ * @property {(key: string) => unknown} read
+ * @property {(key: string, value: string) => unknown} write
+ * @property {{ pcm?: number, sdm?: number }} [limits]
+ */
 /** @typedef {"f44" | "f48"} Fam */
 /** @typedef {"auto" | Fam} PinPick */
 
@@ -103,14 +115,19 @@ const MHZ = 1e6;
 const freq = (hz) => (hz >= MHZ ? (hz / MHZ).toFixed(2) : String(Number((hz / 1000).toFixed(1))));
 
 /**
- * One family's menu as dial tiers, hatched where the device cannot carry them.
+ * One family's menu as dial tiers, hatched where the device cannot carry them, or beyond the limit a source supplies.
  *
  * @param {{ value: string }[]} menu
  * @param {"pcm" | "sdm"} family
+ * @param {DialSource} [source]
  * @returns {DialTier[]}
  */
-function familyTiers(menu, family) {
-  return grayRatesByDevice(menu, family).map((o) => {
+function familyTiers(menu, family, source) {
+  const limit = source?.limits?.[family];
+  const gray = source
+    ? menu.map((o) => (limit !== undefined && Number(o.value) > limit ? { ...o, disabled: true } : o))
+    : grayRatesByDevice(menu, family);
+  return gray.map((o) => {
     const f48 = Number(o.value);
     return {
       family,
@@ -186,12 +203,27 @@ const activeRate = computed(() => ((engineStatus.value || {}).status || {}).acti
 
 /**
  * The dial's tiers with each band's needle, the hatch, the playing lamp, the dirty bands, the pin picker's pick, the
- * pin, the family set apart on the glass, and the restart mark on the Rate row's label.
+ * pin, the family set apart on the glass, and the restart mark on the Rate row's label. With a source the limits are
+ * the source's, the hatch is its limits', and nothing of the drawer's own state shows.
  *
+ * @param {DialSource} [source]
  * @returns {DialView}
  */
-export function dialView() {
-  const tiers = [...familyTiers(PCM_RATES, "pcm"), ...familyTiers(DSD_RATES, "sdm")];
+export function dialView(source) {
+  const tiers = [...familyTiers(PCM_RATES, "pcm", source), ...familyTiers(DSD_RATES, "sdm", source)];
+  if (source) {
+    const at = (/** @type {"pcm" | "sdm"} */ band) => tierOf(tiers, source.read(RATE_KEYS[band]));
+    return {
+      tiers,
+      limits: { pcm: at("pcm"), sdm: at("sdm") },
+      playing: null,
+      dirty: { pcm: false, sdm: false },
+      picker: null,
+      pin: null,
+      apart: null,
+      restarts: false,
+    };
+  }
   const picker = pinPick(tiers);
   const auto = picker === null || picker === "auto";
   return {
@@ -246,15 +278,16 @@ async function pinTierRate(view, index, fam) {
 
 /**
  * A tap on tier `index` of a band: under a picked family on the running band, a pin on that tier's member of the
- * family; otherwise the band's needle sent there, clamped into the band, its rate staged unless the needle already
- * sits there.
+ * family; otherwise the band's needle sent there, clamped into the band, its rate staged (or written to the source)
+ * unless the needle already sits there.
  *
  * @param {"pcm" | "sdm"} band
  * @param {number} index
+ * @param {DialSource} [source]
  * @returns {Promise<void>}
  */
-export async function pickTier(band, index) {
-  const view = dialView();
+export async function pickTier(band, index, source) {
+  const view = dialView(source);
   const span = bandSpan(view.tiers, band);
   const fam = pinsIn(view, band);
   if (fam) {
@@ -263,7 +296,7 @@ export async function pickTier(band, index) {
   }
   const cur = view.limits[band] ?? -1;
   const { i, moved } = moveNeedle(span, cur, index);
-  if (moved) await edit(RATE_KEYS[band], view.tiers[i].value);
+  if (moved) await (source ? source.write : edit)(RATE_KEYS[band], view.tiers[i].value);
 }
 
 /**
@@ -272,10 +305,11 @@ export async function pickTier(band, index) {
  *
  * @param {"pcm" | "sdm"} band
  * @param {number} index
+ * @param {DialSource} [source]
  * @returns {Promise<void>}
  */
-export async function dragTier(band, index) {
-  if (!pinsIn(dialView(), band)) await pickTier(band, index);
+export async function dragTier(band, index, source) {
+  if (!pinsIn(dialView(source), band)) await pickTier(band, index, source);
 }
 
 /**
@@ -298,12 +332,13 @@ function keyOrigin(view, band, span) {
  *
  * @param {"pcm" | "sdm"} band
  * @param {(from: number, span: TierSpan) => number} to
+ * @param {DialSource} [source]
  * @returns {Promise<void>}
  */
-export async function keyTier(band, to) {
-  const view = dialView();
+export async function keyTier(band, to, source) {
+  const view = dialView(source);
   const span = bandSpan(view.tiers, band);
-  await pickTier(band, to(keyOrigin(view, band, span), span));
+  await pickTier(band, to(keyOrigin(view, band, span), span), source);
 }
 
 /** Manual picked on the layout segment, held until a layout is picked. */

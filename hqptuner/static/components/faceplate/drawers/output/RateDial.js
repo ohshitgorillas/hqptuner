@@ -30,6 +30,7 @@ import { dialView, dragTier, keyTier, pickPin, pickTier } from "../../../../stor
 /** @typedef {import("../../../../store/faceplate/drawers/output.js").DialTier} DialTier */
 /** @typedef {import("../../../../store/faceplate/drawers/output.js").DialView} DialView */
 /** @typedef {import("../../../../store/faceplate/drawers/output.js").Fam} Fam */
+/** @typedef {import("../../../../store/faceplate/drawers/output.js").DialSource} DialSource */
 /** @typedef {import("../../../../store/faceplate/drawers/output.js").PinPick} PinPick */
 /** @typedef {import("../../../../model/gauges/output.js").DialScale} DialScale */
 /** @typedef {import("../../../../model/gauges/output.js").TierSpan} TierSpan */
@@ -175,8 +176,9 @@ function tierAt(scale, e) {
  *
  * @param {Band["id"]} band
  * @param {DialScale} scale
+ * @param {DialSource} [source]
  */
-function useBandInput(band, scale) {
+function useBandInput(band, scale, source) {
   const dragging = useRef(false);
   /** @param {SliderEvent} e @param {boolean} on */
   const drag = (e, on) => {
@@ -187,16 +189,17 @@ function useBandInput(band, scale) {
     onPointerDown: (/** @type {SliderEvent} */ e) => {
       drag(e, true);
       e.currentTarget.setPointerCapture?.(Number(e.pointerId));
-      return pickTier(band, tierAt(scale, e));
+      return pickTier(band, tierAt(scale, e), source);
     },
-    onPointerMove: (/** @type {SliderEvent} */ e) => (dragging.current ? dragTier(band, tierAt(scale, e)) : undefined),
+    onPointerMove: (/** @type {SliderEvent} */ e) =>
+      dragging.current ? dragTier(band, tierAt(scale, e), source) : undefined,
     onPointerUp: (/** @type {SliderEvent} */ e) => drag(e, false),
     onPointerCancel: (/** @type {SliderEvent} */ e) => drag(e, false),
     onKeyDown: (/** @type {SliderEvent} */ e) => {
       const step = KEYS[String(e.key)];
       if (!step) return undefined;
       e.preventDefault?.();
-      return keyTier(band, step);
+      return keyTier(band, step, source);
     },
   };
 }
@@ -204,12 +207,12 @@ function useBandInput(band, scale) {
 /**
  * A band's slider: a transparent region over its half of the drawing, reporting the needle's tier.
  *
- * @param {{ b: Band, view: DialView, scale: DialScale, seam: number }} props
+ * @param {{ b: Band, view: DialView, scale: DialScale, seam: number, source?: DialSource }} props
  */
-function BandSlider({ b, view, scale, seam }) {
+function BandSlider({ b, view, scale, seam, source }) {
   const span = bandSpan(view.tiers, b.id);
   const cur = view.limits[b.id];
-  const input = useBandInput(b.id, scale);
+  const input = useBandInput(b.id, scale, source);
   const split = (seam / W) * 100;
   const style = b.id === "pcm" ? `left:0%;width:${split}%` : `left:${split}%;width:${100 - split}%`;
   const t = cur == null ? null : view.tiers[cur];
@@ -276,12 +279,13 @@ const PinPicker = ({ pick }) => html`
 /**
  * The rate dial over `pcm_rate` and `sdm_rate` under its row's label line: both bands, their needles, the hatch, the
  * playing lamp, and while pinned rates are allowed the pin picker on the label line and the pinned rate's box. The
- * label carries the restart mark as the dial's view decides.
+ * label carries the restart mark as the dial's view decides. Given a source, the dial reads and writes that instead of
+ * the drawer's pending buffer and draws none of the drawer's own marks.
  *
- * @param {{ label: string, sub?: string }} props  the row's label and sublabel
+ * @param {{ label: string, sub?: string, source?: DialSource }} props  the row's label and sublabel; where the limits live
  */
-export function RateDial({ label, sub }) {
-  const view = dialView();
+export function RateDial({ label, sub, source }) {
+  const view = dialView(source);
   const scale = dialScale(view.tiers.length, W, X0);
   const seam = seamX(scale, view.tiers);
   const picker = view.picker === null ? null : html`<${PinPicker} pick=${view.picker} />`;
@@ -303,7 +307,7 @@ export function RateDial({ label, sub }) {
           ${BANDS.map((b) => html`<${BandGlass} b=${b} view=${view} scale=${scale} />`)}
           ${view.playing == null ? null : html`<circle class="playing" cx=${scale.xs[view.playing]} cy="96" r="3.5" />`}
         </svg>
-        ${BANDS.map((b) => html`<${BandSlider} b=${b} view=${view} scale=${scale} seam=${seam} />`)}
+        ${BANDS.map((b) => html`<${BandSlider} b=${b} view=${view} scale=${scale} seam=${seam} source=${source} />`)}
       </div>
     </div>
   `;
