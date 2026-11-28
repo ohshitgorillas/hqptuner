@@ -159,8 +159,11 @@ export const STATION_COPY = {
     refresh:
       "Once the NAA is connected to the network, booted up, and ready, click Refresh devices and make sure it's there. If you see multiple ambiguous listings, don't worry, we'll sort that out later. If you don't see the device at all, you'll need to figure out why it's not appearing before proceeding.",
     critical: "CRITICAL: READ THIS",
-    firewall:
-      "HQPlayer will fail to find NAAs in the presence of a firewall. The HQPlayer host system's firewall must be disabled or removed entirely.",
+    firewall: /** @type {Para} */ ([
+      "HQPlayer ",
+      { i: "will" },
+      " fail to find NAAs in the presence of a firewall. The HQPlayer host system's firewall must be disabled or removed entirely.",
+    ]),
     commands: /** @type {Para[]} */ ([
       ["On Debian or Ubuntu Server: ", { code: "sudo systemctl stop ufw && sudo systemctl disable ufw" }],
       ["On Fedora: ", { code: "sudo systemctl stop firewalld && sudo systemctl disable firewalld" }],

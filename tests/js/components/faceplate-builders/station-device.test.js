@@ -16,8 +16,15 @@ import { render } from "preact-render-to-string";
 
 import { html } from "../../../../hqptuner/static/lib/dom.js";
 import { DeviceStep } from "../../../../hqptuner/static/components/faceplate/builders/StationDevice.js";
+import { clearChecks } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
-import { fieldOf, pick, railReading, setField } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import {
+  bringUp,
+  fieldOf,
+  pick,
+  railReading,
+  setField,
+} from "../../../../hqptuner/static/store/faceplate/builders/station.js";
 import { elements, attr, text, hasAttr } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isEl, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
@@ -47,6 +54,9 @@ let called = [];
 /** @type {StagingWire} */
 let w;
 
+/** The network listings the daemon's form offers now; a test may empty them. */
+let offered = NETWORK_LISTINGS;
+
 /** The readings the wire serves, seeded and re-read alike. */
 const served = () => ({
   active_preset: { value: LOADED, readonly: true },
@@ -57,11 +67,14 @@ const served = () => ({
       { value: "alsa", label: "ALSA" },
     ],
   }),
-  net_device: fieldReading("", { choices: NETWORK_LISTINGS }),
+  net_device: fieldReading("", { choices: offered }),
 });
 
 beforeEach(async () => {
   called = [];
+  offered = NETWORK_LISTINGS;
+  bringUp.value = null;
+  clearChecks();
   w = stagingWire({
     routes: (path, opts) => {
       if (path === "/api/config") return ok({ generation: 0, fields: served() });
@@ -84,8 +97,11 @@ afterEach(() => {
   env.fetch = REAL_FETCH;
 });
 
-/** What a reader sees inside an element. @param {import("../../support/markup.js").MarkupElement | undefined} e */
-const said = (e) => (e ? text(e) : null);
+/** @type {Record<string, string>} */
+const ENTITY = { quot: '"', "#39": "'", lt: "<", gt: ">", amp: "&" };
+
+/** What a reader sees inside an element, the renderer's entities decoded. @param {import("../../support/markup.js").MarkupElement | undefined} e */
+const said = (e) => (e ? text(e).replace(/&(quot|#39|lt|gt|amp);/g, (_, k) => ENTITY[k]) : null);
 
 /** One render of the step. */
 const drawn = () => elements(render(html`<${DeviceStep} />`));
@@ -184,4 +200,91 @@ test("a tap on Refresh devices calls the check once and the well takes the listi
   await fireNow(button, "onClick", {});
   await quiesce(w);
   assert.deepEqual([called, groups().map((g) => g.host)], [["POST /api/station/checks/refresh-devices"], ["loft"]]);
+});
+
+/** The NAA bring-up as drawn, if open. */
+const bringUpDrawn = () => every(drawn(), "div", "dbring")[0];
+
+/** How many bring-ups one render draws. */
+const bringUpCount = () => every(drawn(), "div", "dbring").length;
+
+/**
+ * The runs of one kind the bring-up's copy holds, in the order it prints them.
+ *
+ * @param {"code" | "href"} kind
+ */
+const runsOf = (kind) =>
+  [
+    ...STATION_COPY.bringUp.flavors,
+    STATION_COPY.bringUp.tip,
+    ...STATION_COPY.bringUp.commands,
+    STATION_COPY.bringUp.fallback,
+  ]
+    .flat()
+    .filter((r) => typeof r === "object" && kind in r)
+    .map((r) => /** @type {Record<string, string>} */ (r)[kind]);
+
+/** The trigger vnode that opens and closes the bring-up. */
+const vtrigger = () => seen().find((v) => isV(v, "button", "seemore") && v.props["data-testid"] === "naa-bring-up");
+
+/** Seed the daemon's form with `list` as the network listings, then show the Device step again. @param {typeof NETWORK_LISTINGS} list */
+async function offering(list) {
+  offered = list;
+  await seedReadings(served(), 0);
+}
+
+test("the bring-up is closed while the NAA backend lists devices and no trigger is tapped", () => {
+  assert.equal(bringUpCount(), 0);
+});
+
+test("the Network Audio Adapters trigger opens the bring-up in place, and tapping it again closes it", async () => {
+  const label = said(every(drawn(), "button", "seemore")[0]);
+  await fireNow(vtrigger(), "onClick", {});
+  const open = bringUpCount() === 1;
+  await fireNow(vtrigger(), "onClick", {});
+  assert.deepEqual([label, open, bringUpCount()], [STATION_COPY.naaTrigger, true, 0]);
+});
+
+test("the Name step's here opens the bring-up on the Device step", () => {
+  bringUp.value = true;
+  assert.equal(bringUpCount(), 1);
+});
+
+test("the bring-up opens on its own when the NAA backend lists nothing, and not for ALSA", async () => {
+  await offering([]);
+  const network = bringUpCount();
+  setField("backend", "alsa");
+  assert.deepEqual([network, bringUpCount()], [1, 0]);
+});
+
+test("the bring-up that opened on its own closes when its trigger is tapped", async () => {
+  await offering([]);
+  await fireNow(vtrigger(), "onClick", {});
+  assert.equal(bringUpCount(), 0);
+});
+
+test("the bring-up holds the wizard's text in full: its flavors, links, tip, commands and fallback", () => {
+  bringUp.value = true;
+  const box = bringUpDrawn();
+  const body = said(box) ?? "";
+  const links = every(inside(box), "a").map((a) => attr(a, "href"));
+  const code = every(inside(box), "code").map(said);
+  assert.deepEqual(
+    [
+      body.includes(STATION_COPY.bringUp.lead),
+      body.includes(STATION_COPY.bringUp.refresh),
+      body.includes(STATION_COPY.bringUp.critical),
+      links,
+      code,
+    ],
+    [true, true, true, runsOf("href"), runsOf("code")],
+  );
+});
+
+test("Refresh devices inside the bring-up is the same check as the Device step's", async () => {
+  bringUp.value = true;
+  const inner = seen().find((v) => isV(v, "button", "btn") && v.props["data-testid"] === "bring-up-refresh");
+  await fireNow(inner, "onClick", {});
+  await quiesce(w);
+  assert.deepEqual(called, ["POST /api/station/checks/refresh-devices"]);
 });

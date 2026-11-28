@@ -223,3 +223,11 @@ input.vfd.pq.peqq{width:100%;height:var(--ctl-h-sm);font-size:var(--fs-4);text-a
    line stays inside the page rather than reaching past its left edge. */
 .chn.wide{width:auto;flex-shrink:1}
 .stchoice .chline{margin-left:0}
+.dnaa{grid-column:1/-1;margin-top:var(--sp-4);font-size:var(--fs-4)}
+.dbring{margin-top:var(--sp-4);font-size:var(--fs-4);line-height:1.45;color:var(--ink-2)}
+.dbring p,.dbring ol{margin:0 0 var(--sp-3)}
+.dbring ol{padding-left:var(--sp-9)}
+.dbring code{font-family:var(--f-mono);color:var(--ink)}
+.dbring .dcrit{margin:var(--sp-4) 0 var(--sp-2);font-family:var(--f-eng);font-weight:var(--fw-semi);font-size:var(--fs-4);letter-spacing:var(--ls-3);text-transform:uppercase;color:var(--ink)}
+.dbring{column-count:2;column-gap:var(--sp-10)}
+.dbring > *{break-inside:avoid}

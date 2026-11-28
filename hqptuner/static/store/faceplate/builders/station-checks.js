@@ -11,7 +11,7 @@ import { groupDevices } from "../../../model/gauges/output.js";
 import { refreshReadings } from "../../core/readings.js";
 import { rowOptions } from "../drawer.js";
 import { STATION_COPY } from "./station-data.js";
-import { DEVICE_FIELD, NETWORK, deviceField, fieldOf, included, setField } from "./station.js";
+import { DEVICE_FIELD, NETWORK, bringUp, deviceField, fieldOf, included, setField } from "./station.js";
 
 /**
  * One check's state: `idle` before a tap, `running` with the lines the wizard prints, `done` with its verdict line, its
@@ -92,6 +92,15 @@ export const checkOf = (kind) => states.value[kind] ?? IDLE;
 const hold = (kind, state) => {
   states.value = { ...states.value, [kind]: { ...IDLE, ...state } };
 };
+
+/**
+ * Forget every check's state: each reads idle again.
+ *
+ * @returns {void}
+ */
+export function clearChecks() {
+  states.value = {};
+}
 
 /**
  * Run check `kind` now: its state names the running lines, then holds the verdict or the failure. Whatever is playing,
@@ -190,4 +199,21 @@ export function include(value, on) {
 export async function refreshDevices() {
   await runCheck("refresh");
   await refreshReadings().catch(() => undefined);
+}
+
+/**
+ * Whether the NAA bring-up shows on the Device step: as the user left it, else open while the network backend lists
+ * nothing.
+ *
+ * @returns {boolean}
+ */
+export const bringUpShown = () => bringUp.value ?? (fieldOf("backend") === NETWORK && listings().length === 0);
+
+/**
+ * Open the bring-up if it is shut, shut it if it is open.
+ *
+ * @returns {void}
+ */
+export function toggleBringUp() {
+  bringUp.value = !bringUpShown();
 }
