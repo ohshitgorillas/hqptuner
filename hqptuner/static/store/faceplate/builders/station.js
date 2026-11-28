@@ -28,10 +28,10 @@ export const copy = signal(/** @type {Record<string, string> | null} */ (null));
 export const stationError = opErrorText(station);
 
 /** The backend values the walk tells apart, as the daemon's form names them. */
-const NETWORK = "network";
+export const NETWORK = "network";
 
 /** The device field of each backend the walk writes a device for. */
-const DEVICE_FIELD = { [NETWORK]: "net_device", alsa: "alsa_device" };
+export const DEVICE_FIELD = { [NETWORK]: "net_device", alsa: "alsa_device" };
 
 /** IPv4, the Discovery option a New station starts on. */
 const IPV4 = DISCOVERY[0].value;
@@ -53,7 +53,7 @@ export const page = signal(OVERVIEW);
 /** Whether the NAA bring-up is open on the Device step. */
 export const bringUp = signal(false);
 /** The listings the Device step has included, by their values. */
-const included = signal(/** @type {string[]} */ ([]));
+export const included = signal(/** @type {string[]} */ ([]));
 /** What the engine runs now of the Hardware attributes. */
 const running = signal(/** @type {Answers} */ ({}));
 /** What the station shown was opened with; the copy reads dirty when it differs from this. */
@@ -95,6 +95,7 @@ export const fieldOf = (name) => answers.value[name] ?? copy.value?.[name] ?? ""
  * @returns {void}
  */
 export function setField(name, value) {
+  if (name === "backend" && value !== fieldOf(name)) included.value = [];
   answers.value = { ...answers.value, [name]: value };
 }
 
@@ -134,7 +135,7 @@ export const facts = () => ({ network: fieldOf("backend") === NETWORK, listed: i
 export const skipped = (id) => isSkipped(id, facts());
 
 /** The device field of the backend the copy is on; empty where the backend lists no devices. */
-const deviceField = () => /** @type {Record<string, string>} */ (DEVICE_FIELD)[fieldOf("backend")] ?? "";
+export const deviceField = () => /** @type {Record<string, string>} */ (DEVICE_FIELD)[fieldOf("backend")] ?? "";
 
 /**
  * The name the device written in the copy goes by in its listing, else its value; empty with none written.

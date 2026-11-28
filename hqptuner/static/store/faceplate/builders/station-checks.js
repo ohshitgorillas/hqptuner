@@ -1,12 +1,17 @@
 // The Station builder's checks: each runs when it is tapped, whatever is playing, and is never refused or held. While a
 // check runs its state names the running lines the wizard prints; when the answer lands it holds the verdict line, the
 // answer and the server's readback; a refused call ends in a failure that says why. A check writes nothing into the
-// builder's copy: each step decides what a verdict writes. No URL hash is read.
+// builder's copy: each step decides what a verdict writes. No URL hash is read. The Device step's listings, which
+// Refresh devices answers, are here too.
 
 import { signal } from "@preact/signals";
 import { api } from "../../../lib/api.js";
 import { failText } from "../../../lib/errtext.js";
+import { groupDevices } from "../../../model/gauges/output.js";
+import { refreshReadings } from "../../core/readings.js";
+import { rowOptions } from "../drawer.js";
 import { STATION_COPY } from "./station-data.js";
+import { DEVICE_FIELD, NETWORK, deviceField, fieldOf, included, setField } from "./station.js";
 
 /**
  * One check's state: `idle` before a tap, `running` with the lines the wizard prints, `done` with its verdict line, its
@@ -114,4 +119,75 @@ export async function runCheck(kind, body) {
     if (taps[kind] === tap)
       hold(kind, { phase: "failed", lines: running, why: failText(STATION_COPY.checkFailed, caught) });
   }
+}
+
+/**
+ * The listings the Device step offers on the copy's backend: those the Refresh devices answer carries for the network
+ * backend once it has run, else the daemon's own list for the backend's device field.
+ *
+ * @returns {{ value: string, label: string }[]}
+ */
+function listings() {
+  const key = deviceField();
+  const fresh = checkOf("refresh").answer;
+  if (key === DEVICE_FIELD[NETWORK] && Array.isArray(fresh)) return fresh;
+  return key ? rowOptions(key).map((o) => ({ value: String(o.value), label: String(o.label) })) : [];
+}
+
+/**
+ * The listings included: the ones ticked, else the device the copy holds.
+ *
+ * @returns {string[]}
+ */
+function includedNow() {
+  const device = fieldOf(deviceField());
+  return included.value.length ? included.value : device ? [device] : [];
+}
+
+/**
+ * What the well draws: the listings grouped by host, each with whether its include box is ticked.
+ *
+ * @returns {{ group: string, rows: { value: string, main: string, detail: string, on: boolean }[] }[]}
+ */
+export function wellView() {
+  const list = listings();
+  const on = includedNow();
+  const kind = deviceField() === DEVICE_FIELD[NETWORK] ? "network" : "alsa";
+  return groupDevices(
+    kind,
+    list.map((l) => l.label),
+  ).map(({ group, rows }) => ({
+    group,
+    rows: rows.map((r) => ({
+      value: list[r.i].value,
+      main: r.main,
+      detail: r.detail,
+      on: on.includes(list[r.i].value),
+    })),
+  }));
+}
+
+/**
+ * Tick or untick the include box of listing `value`. One listing included is written as the station's device; two leave
+ * the device to the USB listings step.
+ *
+ * @param {string} value
+ * @param {boolean} on
+ * @returns {void}
+ */
+export function include(value, on) {
+  const next = includedNow().filter((v) => v !== value);
+  if (on) next.push(value);
+  included.value = next;
+  if (next.length === 1) setField(deviceField(), next[0]);
+}
+
+/**
+ * Run the Refresh devices check, then re-read what the daemon serves so every backend's list follows the rescan.
+ *
+ * @returns {Promise<void>}
+ */
+export async function refreshDevices() {
+  await runCheck("refresh");
+  await refreshReadings().catch(() => undefined);
 }

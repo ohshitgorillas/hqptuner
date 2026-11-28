@@ -22,7 +22,7 @@ import {
 import { showBody } from "../../../store/faceplate/view.js";
 import { rowOptions } from "../../../store/faceplate/drawer.js";
 import { labelHead } from "../drawer/controls.js";
-import { parts } from "./StationDevice.js";
+import { DeviceStep, parts } from "./StationDevice.js";
 
 /** The Name step's row: the name window over the copy's Name, beside the wizard's tips and its device line. */
 const nameRow = () => html`
@@ -60,7 +60,7 @@ function backendLine(l, on) {
     <div class=${on ? "chline cur" : "chline"} data-v=${l.v}>
       <div class="chl">
         <button type="button" class="radio" role="radio" aria-checked=${String(on)} aria-label=${l.label} onClick=${tap}></button>
-        <span class="chn" onClick=${tap}><b>${l.label}</b></span>
+        <span class="chn wide" onClick=${tap}><b>${l.label}</b></span>
       </div>
     </div>
   `;
@@ -74,12 +74,10 @@ function backendRow() {
     .map((o) => ({ v: String(o.value), label: answers[String(o.value)] }));
   const label = describe(schema.backend, "backend").label;
   return html`
-    <div class="drow drow-full pbchoice" data-field="backend">
-      <div class="ctl">
-        ${labelHead(label)}
-        <div class="chlist" role="radiogroup" aria-label=${label}>
-          ${lines.map((l) => backendLine(l, l.v === fieldOf("backend")))}
-        </div>
+    <div class="drow drow-full pbchoice stchoice" data-field="backend">
+      <div class="ctl">${labelHead(label)}</div>
+      <div class="chlist" role="radiogroup" aria-label=${label}>
+        ${lines.map((l) => backendLine(l, l.v === fieldOf("backend")))}
       </div>
       <div class="man"><p>${describe(schema.backend, "backend").tooltip}</p></div>
     </div>
@@ -87,7 +85,7 @@ function backendRow() {
 }
 
 /** Each step's rows. @type {Record<string, () => unknown>} */
-const ROWS = { name: nameRow, backend: backendRow };
+const ROWS = { name: nameRow, backend: backendRow, device: () => html`<${DeviceStep} />` };
 
 /**
  * A page's title row in the section header grammar, its count after the name, the close at its end.
