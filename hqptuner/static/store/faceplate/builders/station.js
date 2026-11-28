@@ -117,6 +117,17 @@ export function setLimits(fixed) {
 }
 
 /**
+ * Write the Hardware answers: the engine's attributes as the station was opened with them, the ones the answers resolve
+ * to written over them.
+ *
+ * @param {Record<string, string>} overrides
+ * @returns {void}
+ */
+export function setHardwareAnswers(overrides) {
+  hardware.value = { ...opened.value.hardware, ...overrides };
+}
+
+/**
  * Light `answer` on step `id`'s choice lines.
  *
  * @param {string} id

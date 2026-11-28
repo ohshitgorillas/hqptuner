@@ -37,6 +37,7 @@ import { labelHead } from "../drawer/controls.js";
 import { MoreNote, seeMore } from "../SeeMore.js";
 import { CheckLines, ran } from "./StationChecks.js";
 import { DeviceStep, parts } from "./StationDevice.js";
+import { HardwareStep } from "./StationHardware.js";
 import { BitsStep, RatesStep } from "./StationRates.js";
 
 /** The Name step's row: the name window over the copy's Name, beside the wizard's tips and its device line. */
@@ -326,6 +327,7 @@ const ROWS = {
   rates: () => html`<${RatesStep} />`,
   bits: () => html`<${BitsStep} />`,
   volume: volumeRow,
+  hardware: () => html`<${HardwareStep} />`,
 };
 
 /**

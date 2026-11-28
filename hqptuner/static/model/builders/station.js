@@ -129,3 +129,30 @@ export function volumeAnswers(answer, clipped, levels) {
   }
   return { fixed_volume_enabled: "0", volume_fixed: clipped ? minus6 : minus3 };
 }
+
+/**
+ * @typedef {object} HardwareChoice  what the Hardware step's questions answered
+ * @property {boolean} gpu  whether the machine has Nvidia GPU(s)
+ * @property {boolean} ecores  whether its CPU has E-cores
+ * @property {{ convolution: string, resampling: string } | null} cards  the device index the user chose for each job
+ *   when there are two or more cards, else null
+ * @property {string} power  one GPU's rating: `none`, `low` or `high`
+ */
+
+/** What one GPU's rating switches CUDA offload to: off, convolution only, or the full offload. */
+const CUDA_BY_POWER = /** @type {Record<string, string>} */ ({ none: "0", low: "convolution", high: "1" });
+
+/**
+ * The engine attributes the Hardware answers resolve to, as wizard section 4's table reads: multicore DSP is on, E-core
+ * DSP follows the CPU, and CUDA offload is off without a GPU, set by the rating for one, and full offload for two or
+ * more with the card the user chose for convolution and the one for resampling. The model never picks a card itself.
+ *
+ * @param {HardwareChoice} choice
+ * @returns {Record<string, string>}
+ */
+export function hardwareAnswers({ gpu, ecores, cards, power }) {
+  const base = { multicore: "1", ecores: ecores ? "pool" : "default" };
+  if (!gpu) return { ...base, cuda: "0" };
+  if (cards) return { ...base, cuda: "1", cuda_dev: cards.resampling, cuda_cdev: cards.convolution };
+  return { ...base, cuda: CUDA_BY_POWER[power] ?? "0" };
+}

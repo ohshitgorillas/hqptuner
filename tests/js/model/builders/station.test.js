@@ -15,6 +15,7 @@ import {
   backOf,
   limitsOf,
   volumeAnswers,
+  hardwareAnswers,
 } from "../../../../hqptuner/static/model/builders/station.js";
 import { DSD_RATES, ISO_LEVELS, PCM_RATES } from "../../../../hqptuner/static/store/schema/options.js";
 
@@ -141,3 +142,31 @@ test("No sets fixed volume Auto at -6 dB headroom for heavily clipped material a
     ],
   );
 });
+
+/** Wizard section 4's table: each hardware answer and the engine attributes it resolves to, E-cores per the CPU. */
+/** @type {[string, Omit<import("../../../../hqptuner/static/model/builders/station.js").HardwareChoice, "ecores">, Record<string, string>][]} */
+const HARDWARE_TABLE = [
+  [
+    "two GPUs",
+    { gpu: true, cards: { convolution: "1", resampling: "0" }, power: "" },
+    { cuda: "1", cuda_dev: "0", cuda_cdev: "1" },
+  ],
+  ["one GPU, don't bother", { gpu: true, cards: null, power: "none" }, { cuda: "0" }],
+  ["one GPU, low", { gpu: true, cards: null, power: "low" }, { cuda: "convolution" }],
+  ["one GPU, moderate to high", { gpu: true, cards: null, power: "high" }, { cuda: "1" }],
+  ["no GPU", { gpu: false, cards: null, power: "" }, { cuda: "0" }],
+];
+
+/** The CPU's E-cores and the E-core allocation each row takes with them. @type {[boolean, string][]} */
+const CPUS = [
+  [true, "pool"],
+  [false, "default"],
+];
+
+for (const [row, answer, expected] of HARDWARE_TABLE) {
+  for (const [ecores, value] of CPUS) {
+    test(`${row} with${ecores ? "" : "out"} E-cores resolves to multicore on, E-core DSP ${ecores ? "on" : "off"}`, () => {
+      assert.deepEqual(hardwareAnswers({ ...answer, ecores }), { multicore: "1", ecores: value, ...expected });
+    });
+  }
+}
