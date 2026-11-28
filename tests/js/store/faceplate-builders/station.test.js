@@ -5,7 +5,9 @@
 // typed and the answers and reads dirty when either differs from what the station was opened with, Discard puts them
 // back, the state line says what Save costs, Save sends the start station, the answers and the Hardware overrides, lands
 // on the saved name with the copy clean, and a failed Save leaves the copy dirty. The answers never reach the pending
-// buffer.
+// buffer. The steps: an answer written into the copy and read back over what the station saved, each rail entry reading
+// the step's answer or Skipped where the walk skips it, and New station opening on IPv4 whatever the running config
+// holds.
 //
 // The wire is the seam: the stations and the loaded one are served as /api/config readings, each station's saved
 // settings as /api/preset/{name} (the empty name the running config), the running engine's Hardware as /api/engine, and
@@ -18,6 +20,8 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { NEW } from "../../../../hqptuner/static/model/builders/builder.js";
+import { DISCOVERY } from "../../../../hqptuner/static/store/schema/options.js";
+import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
 import { answerAsk } from "../../../../hqptuner/static/store/faceplate/builders/shell.js";
 import { stations } from "../../../../hqptuner/static/store/faceplate/builders/snapshot.js";
 import {
@@ -36,8 +40,11 @@ import {
   stateNow,
   discardCopy,
   save,
+  fieldOf,
+  setField,
+  railReading,
 } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
-import { seedReadings } from "../../support/readings.js";
+import { fieldReading, seedReadings } from "../../support/readings.js";
 import { stagingWire, ok, bad, quiesce } from "../../support/wire/wire.js";
 
 /** @typedef {import("../../support/wire/wire.js").StagingWire} StagingWire */
@@ -52,13 +59,24 @@ const LOADED = "Day";
 const OTHER = "Night";
 const SPARE = "Spare";
 
+/** The Discovery option the daemon's own IPv4 and IPv6 values name. */
+const IPV4 = DISCOVERY[0];
+const IPV6 = DISCOVERY[1];
+
 /** Each station's saved settings, by name; the empty name is the running config. @type {Record<string, Record<string, string>>} */
 const SAVED = {
   [LOADED]: { volume_level: "-20" },
   [OTHER]: { volume_level: "-30" },
-  [SPARE]: { volume_level: "-40" },
-  "": { volume_level: "-10" },
+  [SPARE]: { volume_level: "-40", net_ipv6: IPV6.value },
+  "": { volume_level: "-10", net_ipv6: "1" },
 };
+
+/** The backends and devices the daemon's form lists. */
+const BACKENDS = [
+  { value: "network", label: "Network Audio" },
+  { value: "alsa", label: "ALSA" },
+];
+const ALSA_DEVICES = [{ value: "hw:2", label: "USB Audio: Dac One" }];
 
 /** The running engine's Hardware attributes, as GET /api/engine serves them. */
 const RUNNING_HARDWARE = {
@@ -79,6 +97,8 @@ let refusal = null;
 const fieldsNow = () => ({
   active_preset: { value: LOADED, readonly: true },
   profiles: { value: { options: [{ value: "" }, ...served.map((value) => ({ value }))] }, readonly: true },
+  backend: fieldReading("alsa", { choices: BACKENDS }),
+  alsa_device: fieldReading("hw:2", { choices: ALSA_DEVICES }),
 });
 
 /**
@@ -307,7 +327,7 @@ test("a New station saved under its typed name is picked afterwards", async () =
   typed.value = "Morning";
   await save();
   await quiesce(w);
-  assert.deepEqual([picked.value, saves()], ["Morning", [{ source: "", answers: {} }]]);
+  assert.deepEqual([picked.value, saves()], ["Morning", [{ source: "", answers: { net_ipv6: IPV4.value } }]]);
 });
 
 test("a failed Save leaves the copy dirty and says why", async () => {
@@ -324,6 +344,63 @@ test("the answers and a Save stage nothing in the pending buffer", async () => {
   answers.value = { volume_level: "-5" };
   await save();
   await quiesce(w);
+  assert.deepEqual(
+    sent().filter((at) => at.includes("/api/config/")),
+    [],
+  );
+});
+
+test("an answer written is read back over what the station saved, and reads dirty", async () => {
+  await pick(OTHER);
+  setField("volume_level", "-5");
+  assert.deepEqual([fieldOf("volume_level"), copy.value?.volume_level, dirty.value], ["-5", "-30", true]);
+});
+
+test("a setting no answer names reads as the station saved it", async () => {
+  await pick(OTHER);
+  assert.equal(fieldOf("volume_level"), SAVED[OTHER].volume_level);
+});
+
+test("each answered step reads its answer on the rail", async () => {
+  await pick(OTHER);
+  typed.value = "Den";
+  setField("backend", "alsa");
+  setField("alsa_device", ALSA_DEVICES[0].value);
+  setField("net_ipv6", IPV6.value);
+  assert.deepEqual(["name", "backend", "device"].map(railReading), ["Den", BACKENDS[1].label, "Dac One"]);
+});
+
+test("IPv6 reads Skipped under ALSA and its answer under the network backend", async () => {
+  await pick(OTHER);
+  setField("net_ipv6", IPV6.value);
+  setField("backend", "alsa");
+  const alsa = railReading("ipv6");
+  setField("backend", "network");
+  assert.deepEqual([alsa, railReading("ipv6")], [STATION_COPY.skipped, IPV6.label]);
+});
+
+test("USB listings reads Skipped until two listings are included", async () => {
+  await pick(OTHER);
+  assert.equal(railReading("usb"), STATION_COPY.skipped);
+});
+
+test("New station opens on IPv4 whatever the running config holds, and the copy keeps what it read", async () => {
+  await pick(NEW);
+  assert.deepEqual(
+    [fieldOf("net_ipv6"), copy.value?.net_ipv6, answers.value],
+    [IPV4.value, "1", { net_ipv6: IPV4.value }],
+  );
+});
+
+test("a station saved already holds its own IPv6 answer, not IPv4", async () => {
+  await pick(SPARE);
+  assert.equal(fieldOf("net_ipv6"), IPV6.value);
+});
+
+test("the steps' answers stage nothing in the pending buffer", async () => {
+  await pick(NEW);
+  setField("backend", "network");
+  setField("net_ipv6", IPV6.value);
   assert.deepEqual(
     sent().filter((at) => at.includes("/api/config/")),
     [],

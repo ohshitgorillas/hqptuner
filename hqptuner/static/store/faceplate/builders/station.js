@@ -1,15 +1,19 @@
 // The Station builder's store: opening on the loaded station, the picker's entries, the builder's own copy of the
 // station picked (its saved settings, or the running config for New station, the Name typed, the answers and the
-// Hardware answers, never the shared pending buffer), what Save costs, saving, and deleting a station other than the
-// loaded one.
+// Hardware answers, never the shared pending buffer), which steps skip and what the rail reads for
+// each, what Save costs, saving, and deleting a station other than the loaded one.
 
 import { computed, signal } from "@preact/signals";
 import { NEW, savePlan, stateOf } from "../../../model/builders/builder.js";
+import { isSkipped } from "../../../model/builders/station.js";
+import { deviceParts } from "../../../model/gauges/output.js";
 import { api } from "../../../lib/api.js";
 import { FAILED, op, opErrorText } from "../../core/ops.js";
 import { refreshReadings } from "../../core/readings.js";
 import { refreshLivePresets } from "../../live/presets.js";
 import { hydrateMatrixModes } from "../../matrix/mode.js";
+import { DISCOVERY } from "../../schema/options.js";
+import { rowOptions } from "../drawer.js";
 import { cancelAsk, confirm, refused } from "./shell.js";
 import { home, stations } from "./snapshot.js";
 import { STATION_COPY } from "./station-data.js";
@@ -23,6 +27,15 @@ export const copy = signal(/** @type {Record<string, string> | null} */ (null));
 /** The sentence the last failed read, save or delete left, or "". */
 export const stationError = opErrorText(station);
 
+/** The backend values the walk tells apart, as the daemon's form names them. */
+const NETWORK = "network";
+
+/** The device field of each backend the walk writes a device for. */
+const DEVICE_FIELD = { [NETWORK]: "net_device", alsa: "alsa_device" };
+
+/** IPv4, the Discovery option a New station starts on. */
+const IPV4 = DISCOVERY[0].value;
+
 /** The engine attributes the Hardware step writes. */
 const HARDWARE_ANSWERS = ["cuda", "multicore", "ecores", "cuda_dev", "cuda_cdev"];
 
@@ -35,6 +48,8 @@ export const typed = signal("");
 export const answers = signal(/** @type {Answers} */ ({}));
 /** The Hardware answers: the engine attributes, opened as the running engine holds them. */
 export const hardware = signal(/** @type {Answers} */ ({}));
+/** The listings the Device step has included, by their values. */
+const included = signal(/** @type {string[]} */ ([]));
 /** What the engine runs now of the Hardware attributes. */
 const running = signal(/** @type {Answers} */ ({}));
 /** What the station shown was opened with; the copy reads dirty when it differs from this. */
@@ -59,6 +74,85 @@ export const dirty = computed(
 
 /** Whether the Hardware answers differ from what the engine runs. */
 const hardwareChanged = () => Object.entries(hardware.value).some(([key, value]) => running.value[key] !== value);
+
+/**
+ * Setting `name` as the copy holds it: the answer written over what the station saved, else what it saved.
+ *
+ * @param {string} name  the setting's form field
+ * @returns {string}
+ */
+export const fieldOf = (name) => answers.value[name] ?? copy.value?.[name] ?? "";
+
+/**
+ * Write `value` as the copy's answer for the setting `name`.
+ *
+ * @param {string} name  the setting's form field
+ * @param {string} value
+ * @returns {void}
+ */
+export function setField(name, value) {
+  answers.value = { ...answers.value, [name]: value };
+}
+
+/**
+ * The walk's facts as the copy stands: whether the backend is the network one, and how many listings are included.
+ *
+ * @returns {import("../../../model/builders/station.js").Facts}
+ */
+const facts = () => ({ network: fieldOf("backend") === NETWORK, listed: included.value.length });
+
+/**
+ * Whether step `id` does not apply to the copy.
+ *
+ * @param {string} id
+ * @returns {boolean}
+ */
+const skipped = (id) => isSkipped(id, facts());
+
+/** The device field of the backend the copy is on; empty where the backend lists no devices. */
+const deviceField = () => /** @type {Record<string, string>} */ (DEVICE_FIELD)[fieldOf("backend")] ?? "";
+
+/**
+ * The name the device written in the copy goes by in its listing, else its value; empty with none written.
+ *
+ * @returns {string}
+ */
+function deviceAnswer() {
+  const key = deviceField();
+  const value = key && fieldOf(key);
+  if (!value) return "";
+  const hit = rowOptions(key).find((o) => String(o.value) === value);
+  return hit ? deviceParts(key === DEVICE_FIELD[NETWORK] ? "network" : "alsa", String(hit.label)).main : value;
+}
+
+/**
+ * The label of the option `field` holds in a list, else "".
+ *
+ * @param {{ value?: string | number, label: string }[]} list
+ * @param {string} field
+ * @returns {string}
+ */
+const labelIn = (list, field) => list.find((o) => String(o.value) === fieldOf(field))?.label ?? "";
+
+/**
+ * Each step's answer as the copy holds it. A step the plan has not built reads nothing.
+ *
+ * @type {Record<string, () => string>}
+ */
+const ANSWER = {
+  name: () => typed.value,
+  backend: () => labelIn(rowOptions("backend"), "backend"),
+  device: deviceAnswer,
+  ipv6: () => labelIn(DISCOVERY, "net_ipv6"),
+};
+
+/**
+ * What the rail reads for step `id`: its answer, or Skipped where the walk skips it.
+ *
+ * @param {string} id
+ * @returns {string}
+ */
+export const railReading = (id) => (skipped(id) ? STATION_COPY.skipped : (ANSWER[id]?.() ?? ""));
 
 /**
  * The state line and the Discard and Save switches: saving restarts the engine for the loaded station or new Hardware.
@@ -130,7 +224,12 @@ export async function pick(name) {
   if (read === FAILED || picked.value !== name) return;
   copy.value = read.config;
   running.value = read.hardware;
-  opened.value = { name: name === NEW ? "" : name, answers: {}, hardware: read.hardware };
+  opened.value = {
+    name: name === NEW ? "" : name,
+    answers: name === NEW ? { net_ipv6: IPV4 } : {},
+    hardware: read.hardware,
+  };
+  included.value = [];
   discardCopy();
 }
 
