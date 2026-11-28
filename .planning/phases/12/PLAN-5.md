@@ -12,6 +12,8 @@ files:
   - tests/api/errors/test_station_check_routes.py
   - docs/spec/openapi.json
   - docs/spec/api.md
+  - hqptuner/engine/devicecaps.py
+  - tests/engine/test_devicecaps.py
 ---
 
 # Phase 12: Station builder - Plan 5: The device limit checks
