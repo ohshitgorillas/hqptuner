@@ -1,10 +1,10 @@
 // The Station builder's store: opening on the loaded station, the picker's entries, the builder's own copy of the
 // station picked (its saved settings, or the running config for New station, the Name typed, the answers and the
-// Hardware answers, never the shared pending buffer), which steps skip and what the rail reads for
+// Hardware answers, never the shared pending buffer), the page showing, which steps skip and what the rail reads for
 // each, what Save costs, saving, and deleting a station other than the loaded one.
 
 import { computed, signal } from "@preact/signals";
-import { NEW, savePlan, stateOf } from "../../../model/builders/builder.js";
+import { NEW, OVERVIEW, savePlan, stateOf } from "../../../model/builders/builder.js";
 import { isSkipped } from "../../../model/builders/station.js";
 import { deviceParts } from "../../../model/gauges/output.js";
 import { api } from "../../../lib/api.js";
@@ -48,6 +48,8 @@ export const typed = signal("");
 export const answers = signal(/** @type {Answers} */ ({}));
 /** The Hardware answers: the engine attributes, opened as the running engine holds them. */
 export const hardware = signal(/** @type {Answers} */ ({}));
+/** The page showing: the overview, or a step's id. */
+export const page = signal(OVERVIEW);
 /** The listings the Device step has included, by their values. */
 const included = signal(/** @type {string[]} */ ([]));
 /** What the engine runs now of the Hardware attributes. */
@@ -95,11 +97,21 @@ export function setField(name, value) {
 }
 
 /**
+ * Show page `id`: the overview, or a step.
+ *
+ * @param {string} id
+ * @returns {void}
+ */
+export function show(id) {
+  page.value = id;
+}
+
+/**
  * The walk's facts as the copy stands: whether the backend is the network one, and how many listings are included.
  *
  * @returns {import("../../../model/builders/station.js").Facts}
  */
-const facts = () => ({ network: fieldOf("backend") === NETWORK, listed: included.value.length });
+export const facts = () => ({ network: fieldOf("backend") === NETWORK, listed: included.value.length });
 
 /**
  * Whether step `id` does not apply to the copy.
@@ -107,7 +119,7 @@ const facts = () => ({ network: fieldOf("backend") === NETWORK, listed: included
  * @param {string} id
  * @returns {boolean}
  */
-const skipped = (id) => isSkipped(id, facts());
+export const skipped = (id) => isSkipped(id, facts());
 
 /** The device field of the backend the copy is on; empty where the backend lists no devices. */
 const deviceField = () => /** @type {Record<string, string>} */ (DEVICE_FIELD)[fieldOf("backend")] ?? "";
@@ -247,7 +259,10 @@ const hardwareOf = (engine) =>
  *
  * @returns {Promise<void>}
  */
-export const openStationBuilder = () => pick(stations().length ? home() : NEW);
+export function openStationBuilder() {
+  page.value = OVERVIEW;
+  return pick(stations().length ? home() : NEW);
+}
 
 /**
  * Re-read what the plate shows of the stations.
