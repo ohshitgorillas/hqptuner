@@ -251,12 +251,23 @@ export function setName(name) {
   refused.value = false;
 }
 
+/** Counts the copy's resets, so an answer that left for an earlier copy can tell it landed after one. */
+let epoch = 0;
+
+/**
+ * The copy's reset count now.
+ *
+ * @returns {number}
+ */
+export const copyEpoch = () => epoch;
+
 /**
  * Put the copy back to what the station shown was opened with; the refusal clears.
  *
  * @returns {void}
  */
 export function discardCopy() {
+  epoch += 1;
   typed.value = opened.value.name;
   answers.value = opened.value.answers;
   hardware.value = opened.value.hardware;

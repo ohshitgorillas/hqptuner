@@ -4,9 +4,11 @@
 
 import { html } from "../../../lib/dom.js";
 import { checkOf, runCheck } from "../../../store/faceplate/builders/station-checks.js";
+import { copyEpoch } from "../../../store/faceplate/builders/station.js";
 
 /**
- * Run check `kind` and hand its answer to `write` once the answer has landed; a refused call writes nothing.
+ * Run check `kind` and hand its answer to `write` once the answer has landed; a refused call writes nothing, and nor
+ * does an answer that lands after a later tap, a clear or a reset of the copy.
  *
  * @param {import("../../../store/faceplate/builders/station-checks.js").Kind} kind
  * @param {object | undefined} body  what the route is asked
@@ -14,9 +16,10 @@ import { checkOf, runCheck } from "../../../store/faceplate/builders/station-che
  * @returns {Promise<void>}
  */
 export async function ran(kind, body, write) {
-  await runCheck(kind, body);
+  const copy = copyEpoch();
+  const current = await runCheck(kind, body);
   const state = checkOf(kind);
-  if (state.phase === "done") write(state.answer);
+  if (current && copy === copyEpoch() && state.phase === "done") write(state.answer);
 }
 
 /**

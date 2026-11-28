@@ -94,21 +94,23 @@ const hold = (kind, state) => {
 };
 
 /**
- * Forget every check's state: each reads idle again.
+ * Forget every check's state: each reads idle again, and an answer still out for any check is dropped when it lands.
  *
  * @returns {void}
  */
 export function clearChecks() {
+  for (const kind of Object.keys(CHECKS)) taps[kind] = (taps[kind] ?? 0) + 1;
   states.value = {};
 }
 
 /**
  * Run check `kind` now: its state names the running lines, then holds the verdict or the failure. Whatever is playing,
- * and whether or not the check already runs, the route is called.
+ * and whether or not the check already runs, the route is called. Resolves true when the call settled as the check's
+ * latest, false when a later tap or a clear superseded it.
  *
  * @param {Kind} kind
  * @param {object} [body]  what the route is asked
- * @returns {Promise<void>}
+ * @returns {Promise<boolean>}
  */
 export async function runCheck(kind, body) {
   const { call, running, verdict } = CHECKS[kind];
@@ -116,7 +118,7 @@ export async function runCheck(kind, body) {
   hold(kind, { phase: "running", lines: running });
   try {
     const result = await call(body);
-    if (taps[kind] !== tap) return;
+    if (taps[kind] !== tap) return false;
     hold(kind, {
       phase: "done",
       lines: running,
@@ -124,9 +126,11 @@ export async function runCheck(kind, body) {
       answer: result.answer,
       readback: result.readback ?? result.restored ?? null,
     });
+    return true;
   } catch (caught) {
-    if (taps[kind] === tap)
-      hold(kind, { phase: "failed", lines: running, why: failText(STATION_COPY.checkFailed, caught) });
+    if (taps[kind] !== tap) return false;
+    hold(kind, { phase: "failed", lines: running, why: failText(STATION_COPY.checkFailed, caught) });
+    return true;
   }
 }
 

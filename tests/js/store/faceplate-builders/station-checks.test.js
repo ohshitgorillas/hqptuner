@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
 import { answers, copy } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
-import { checkOf, runCheck } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
+import { checkOf, clearChecks, runCheck } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { heldReply } from "../../support/readings.js";
 import { stagingWire, ok, bad } from "../../support/wire/wire.js";
 
@@ -142,4 +142,14 @@ test("a check writes nothing into the builder's copy", async () => {
   await runCheck("ipv6", { naa: "naa: Dac" });
   await runCheck("usb", { backend: "network", first: "a", second: "b" });
   assert.deepEqual([answers.value, copy.value], before);
+});
+
+test("clearing the checks drops an answer still out: it settles as superseded and the check reads idle", async () => {
+  const held = heldReply();
+  answered["/api/station/checks/connection"] = held.reply;
+  const out = runCheck("connection", { backend: "alsa", device: "hw:1" });
+  await reached(1);
+  clearChecks();
+  held.answer(ok({ answer: null, readback: CHECKED }));
+  assert.deepEqual([await out, checkOf("connection").phase], [false, "idle"]);
 });

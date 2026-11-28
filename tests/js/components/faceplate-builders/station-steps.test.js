@@ -24,6 +24,7 @@ import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builde
 import { DISCOVERY } from "../../../../hqptuner/static/store/schema/options.js";
 import {
   bringUp,
+  discardCopy,
   fieldOf,
   limits,
   page,
@@ -710,4 +711,70 @@ test("Hint 2 shows in place with its link, and the rest of it stays in a closed 
     [shown(String(STATION_COPY.volume.hint2[1])), closed, hasAttr(panel(), "hidden")],
     [true, [true, true], false],
   );
+});
+
+// --- a check answer that lands late ------------------------------------------------------------------------------
+
+/**
+ * Tap `v` with the check's route held, run `meanwhile`, then answer the held check and let it land.
+ *
+ * @param {() => VNode | undefined} v  the tap that starts the check
+ * @param {string} route
+ * @param {unknown} answer
+ * @param {() => Promise<void> | void} meanwhile  what the user does while the check is out
+ */
+async function answerLate(v, route, answer, meanwhile) {
+  const held = heldReply();
+  answered[route] = held.reply;
+  const started = fireNow(v(), "onClick", {});
+  await reached(1);
+  await meanwhile();
+  held.answer(ok({ answer, readback: CHECKED }));
+  await started;
+  await quiesce(w);
+}
+
+test("a Connection answer that lands after another answer was picked writes nothing", async () => {
+  onConnection();
+  await answerLate(
+    () => vradio("connection", "usb"),
+    CONNECTION_ROUTE,
+    ANNOUNCED,
+    () => fireNow(vradio("connection", "coax"), "onClick", {}),
+  );
+  assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{ pcm: 4 * 48000, sdm: 64 * 48000 }, String(4 * 48000)]);
+});
+
+test("an IPv6 answer that lands after No was picked leaves IPv4", async () => {
+  onNaa();
+  setField("net_device", NAA);
+  await answerLate(
+    () => vradio("ipv6", "yes"),
+    IPV6_ROUTE,
+    true,
+    () => fireNow(vradio("ipv6", "no"), "onClick", {}),
+  );
+  assert.equal(fieldOf("net_ipv6"), IPV4);
+});
+
+test("a Connection answer that lands after Discard writes nothing into the reset copy", async () => {
+  onConnection();
+  await answerLate(
+    () => vradio("connection", "usb"),
+    CONNECTION_ROUTE,
+    ANNOUNCED,
+    () => discardCopy(),
+  );
+  assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{}, ""]);
+});
+
+test("a Connection answer that lands after another station was picked writes nothing into its copy", async () => {
+  onConnection();
+  await answerLate(
+    () => vradio("connection", "usb"),
+    CONNECTION_ROUTE,
+    ANNOUNCED,
+    () => pick(LOADED),
+  );
+  assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{}, ""]);
 });
