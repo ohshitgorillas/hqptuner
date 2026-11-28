@@ -22,10 +22,11 @@ from hqptuner.api.errors import InvalidInputError, refuse
 from hqptuner.api.models import StationSaveBody
 from hqptuner.conf import engineconf
 from hqptuner.core import stationsave
-from hqptuner.core.checks import netchecks, usbcheck
+from hqptuner.core.checks import limitchecks, netchecks, usbcheck
 from hqptuner.core.checks.checkbracket import Checked
 from hqptuner.core.checks.rescanbracket import Rescanned
 from hqptuner.core.stationsave import StationSaved
+from hqptuner.engine.devicecaps import DeviceCaps
 from hqptuner.presets import stationops
 
 router = APIRouter(prefix="/api")
@@ -80,6 +81,13 @@ class UsbListingsBody(BaseModel):
     second: str = Field(min_length=1)
 
 
+class DeviceCheckBody(BaseModel):
+    """Carry the backend and the device the station's limit checks restart the daemon on."""
+
+    backend: str = Field(min_length=1)
+    device: str = Field(min_length=1)
+
+
 @router.post("/station/checks/refresh-devices")
 async def refresh_devices(manager: HttpMgr) -> Rescanned[list[netchecks.Listing]]:
     """Rescan the daemon's devices and answer the network listings it then offers.
@@ -111,4 +119,32 @@ async def check_usb_listings(body: UsbListingsBody, manager: HttpMgr) -> Rescann
         try:
             return await usbcheck.usb_listings(manager, body.backend, body.first, body.second)
         except usbcheck.NoDeviceFieldError as exc:
+            raise refuse(InvalidInputError(error=exc)) from exc
+
+
+@router.post("/station/checks/connection")
+async def check_connection(body: DeviceCheckBody, manager: HttpMgr) -> Checked[DeviceCaps | None]:
+    """Restart the daemon on the backend and device and answer the PCM and DSD rates the device announces.
+
+    ``answer`` is ``null`` when the device announced nothing. Two restarts: the daemon is restored to the config it
+    had, and ``readback`` says it reads it again. 422 for a backend or device the check cannot write.
+    """
+    with deps.preset_refusals():
+        try:
+            return await limitchecks.connection(manager, body.backend, body.device)
+        except limitchecks.DeviceNotCheckableError as exc:
+            raise refuse(InvalidInputError(error=exc)) from exc
+
+
+@router.post("/station/checks/dsd48")
+async def check_dsd48(body: DeviceCheckBody, manager: HttpMgr) -> Checked[limitchecks.Dsd48]:
+    """Restart the daemon on the backend and device and answer whether the device announces a 48k-family DSD rate.
+
+    ``answer`` is ``yes``, ``no`` or ``nothing`` (the device announced nothing). Two restarts, restored and read back
+    as the connection check's are. 422 for a backend or device the check cannot write.
+    """
+    with deps.preset_refusals():
+        try:
+            return await limitchecks.dsd48(manager, body.backend, body.device)
+        except limitchecks.DeviceNotCheckableError as exc:
             raise refuse(InvalidInputError(error=exc)) from exc

@@ -457,6 +457,41 @@
         "title": "Bounds",
         "type": "object"
       },
+      "Checked_Dsd48_": {
+        "description": "A check's observation, beside the readback that says the daemon is back on the config it had.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/Dsd48"
+          },
+          "readback": {
+            "$ref": "#/components/schemas/Readback"
+          }
+        },
+        "required": ["answer", "readback"],
+        "title": "Checked",
+        "type": "object"
+      },
+      "Checked_Union_DeviceCaps__NoneType__": {
+        "description": "A check's observation, beside the readback that says the daemon is back on the config it had.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceCaps"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readback": {
+            "$ref": "#/components/schemas/Readback"
+          }
+        },
+        "required": ["answer", "readback"],
+        "title": "Checked",
+        "type": "object"
+      },
       "Checked_bool_": {
         "description": "A check's observation, beside the readback that says the daemon is back on the config it had.",
         "properties": {
@@ -707,6 +742,24 @@
         "title": "DeviceCaps",
         "type": "object"
       },
+      "DeviceCheckBody": {
+        "description": "Carry the backend and the device the station's limit checks restart the daemon on.",
+        "properties": {
+          "backend": {
+            "minLength": 1,
+            "title": "Backend",
+            "type": "string"
+          },
+          "device": {
+            "minLength": 1,
+            "title": "Device",
+            "type": "string"
+          }
+        },
+        "required": ["backend", "device"],
+        "title": "DeviceCheckBody",
+        "type": "object"
+      },
       "DropBody": {
         "description": "Entries to REMOVE from the staged buffer, named rather than valued.\n\nThe client sends these for edits that have returned to their baseline: the value is no longer a change, so it must\nnot ride along on the next apply and restart the daemon for nothing. `live` names arguments within a live key;\n`http` names whole fields.",
         "properties": {
@@ -756,6 +809,12 @@
         },
         "title": "DroppedFields",
         "type": "object"
+      },
+      "Dsd48": {
+        "description": "The 48k-family DSD check's answer: the device announces such a rate, announces none, or announced nothing.",
+        "enum": ["yes", "no", "nothing"],
+        "title": "Dsd48",
+        "type": "string"
       },
       "EasyDb": {
         "additionalProperties": {
@@ -5058,6 +5117,84 @@
           }
         },
         "summary": "State Import"
+      }
+    },
+    "/api/station/checks/connection": {
+      "post": {
+        "description": "Restart the daemon on the backend and device and answer the PCM and DSD rates the device announces.\n\n``answer`` is ``null`` when the device announced nothing. Two restarts: the daemon is restored to the config it\nhad, and ``readback`` says it reads it again. 422 for a backend or device the check cannot write.",
+        "operationId": "check_connection_api_station_checks_connection_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCheckBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checked_Union_DeviceCaps__NoneType__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Connection"
+      }
+    },
+    "/api/station/checks/dsd48": {
+      "post": {
+        "description": "Restart the daemon on the backend and device and answer whether the device announces a 48k-family DSD rate.\n\n``answer`` is ``yes``, ``no`` or ``nothing`` (the device announced nothing). Two restarts, restored and read back\nas the connection check's are. 422 for a backend or device the check cannot write.",
+        "operationId": "check_dsd48_api_station_checks_dsd48_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCheckBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checked_Dsd48_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Dsd48"
       }
     },
     "/api/station/checks/ipv6": {
