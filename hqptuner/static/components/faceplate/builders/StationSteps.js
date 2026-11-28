@@ -5,10 +5,10 @@
 
 import { html } from "../../../lib/dom.js";
 import { OVERVIEW } from "../../../model/builders/builder.js";
-import { STEP_IDS, backOf, limitsOf, nextOf } from "../../../model/builders/station.js";
+import { STEP_IDS, backOf, limitsOf, nextOf, volumeAnswers } from "../../../model/builders/station.js";
 import { truthy } from "../../../lib/coerce.js";
 import { schema } from "../../../store/schema.js";
-import { DSD_RATES, PCM_RATES } from "../../../store/schema/options.js";
+import { DSD_RATES, ISO_LEVELS, PCM_RATES } from "../../../store/schema/options.js";
 import { describe } from "../../../store/prose.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
 import { clearChecks } from "../../../store/faceplate/builders/station-checks.js";
@@ -34,6 +34,7 @@ import {
 import { showBody } from "../../../store/faceplate/view.js";
 import { rowOptions } from "../../../store/faceplate/drawer.js";
 import { labelHead } from "../drawer/controls.js";
+import { MoreNote, seeMore } from "../SeeMore.js";
 import { CheckLines, ran } from "./StationChecks.js";
 import { DeviceStep, parts } from "./StationDevice.js";
 import { BitsStep, RatesStep } from "./StationRates.js";
@@ -92,7 +93,7 @@ const choiceRow = ({ id, label, lines, cur, pick, man }) => html`
   <div class="chlist" role="radiogroup" aria-label=${label} data-ask=${id}>
     ${lines.map((l) => choiceLine(l, l.v === cur, pick))}
   </div>
-  <div class="man"><p>${man}</p></div>
+  ${man ? html`<div class="man"><p>${man}</p></div>` : null}
 `;
 
 /** The Backend step's row: the wizard's answers the daemon offers, the copy's backend lit, the manual's paragraph. */
@@ -230,6 +231,90 @@ function connectionRow() {
   `;
 }
 
+/** Auto headroom's values as the file writes them: off, -3 dB, -6 dB. */
+const LEVELS = ISO_LEVELS.map((o) => o.value);
+
+/**
+ * Write the settings a Volume answer fixes into the copy.
+ *
+ * @param {string} answer
+ * @param {boolean} clipped
+ * @returns {void}
+ */
+function writeVolume(answer, clipped) {
+  for (const [key, value] of Object.entries(volumeAnswers(answer, clipped, LEVELS))) setField(key, value);
+}
+
+/**
+ * Volume answered: Yes hands volume to the daemon's control; No fixes it with Auto headroom, at -3 dB until the
+ * clipped-material question is answered.
+ *
+ * @param {string} v
+ * @returns {void}
+ */
+function pickVolume(v) {
+  ask("volume", v);
+  ask("clipped", "");
+  writeVolume(v, false);
+}
+
+/**
+ * The clipped-material question answered: Auto headroom at -6 dB for yes, -3 dB for no.
+ *
+ * @param {string} v
+ * @returns {void}
+ */
+function pickClipped(v) {
+  ask("clipped", v);
+  writeVolume("no", v === "yes");
+}
+
+/** The two hints under the clipped-material question: Hint 1 in place, Hint 2 with the rest of it behind see more. */
+function hints() {
+  const { hint1, hint2, hint2More } = STATION_COPY.volume;
+  const name = /** @type {{ b: string }} */ (hint2[0]).b;
+  return html`
+    <p class="pbcap">${parts(hint1)}</p>
+    <p class="pbcap">${parts(hint2)} ${seeMore("station-hint2")}</p>
+    <${MoreNote} id="station-hint2" label=${name} paras=${/** @type {string[]} */ (/** @type {unknown} */ (hint2More.map((p) => parts(p))))} />
+  `;
+}
+
+/** The Volume step's rows: the wizard's question with its warning, and on No the clipped question and the hints. */
+function volumeRow() {
+  const { volume } = STATION_COPY;
+  const no = asked.value.volume === "no";
+  const line = (/** @type {Record<string, string>} */ answers) =>
+    Object.keys(answers).map((v) => ({ v, label: answers[v] }));
+  return html`
+    <div class="drow drow-full pbchoice stchoice" data-field="volume">
+      ${choiceRow({
+        id: "volume",
+        label: STATION_COPY.steps.volume.title,
+        lines: line(volume.answers),
+        cur: asked.value.volume ?? "",
+        pick: pickVolume,
+        man: volume.warning,
+      })}
+      ${
+        no
+          ? [
+              choiceRow({
+                id: "clipped",
+                label: volume.clipped,
+                lines: line(volume.clippedAnswers),
+                cur: asked.value.clipped ?? "",
+                pick: pickClipped,
+                man: "",
+              }),
+              hints(),
+            ]
+          : null
+      }
+    </div>
+  `;
+}
+
 /** Each step's rows. @type {Record<string, () => unknown>} */
 const ROWS = {
   name: nameRow,
@@ -240,6 +325,7 @@ const ROWS = {
   connection: connectionRow,
   rates: () => html`<${RatesStep} />`,
   bits: () => html`<${BitsStep} />`,
+  volume: volumeRow,
 };
 
 /**

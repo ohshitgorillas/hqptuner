@@ -33,7 +33,7 @@ import {
 } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
 import { clearChecks, include } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { metadata } from "../../../../hqptuner/static/store/signals.js";
-import { body } from "../../../../hqptuner/static/store/faceplate/view.js";
+import { body, openPopover } from "../../../../hqptuner/static/store/faceplate/view.js";
 import { elements, attr, text, classes, hasAttr } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
@@ -289,9 +289,11 @@ const [IPV4, IPV6_ON] = DISCOVERY.map((o) => o.value);
 /** The vnode on step `id` carrying test id `tid`. @param {string} id @param {string} tid */
 const vtest = (id, tid) => seen(html`<${StepPage} id=${id} />`).find((v) => v.props?.["data-testid"] === tid);
 
-/** The radio vnode of choice line `v` on step `id`. @param {string} id @param {string} v */
-const vradio = (id, v) => {
-  const line = seen(html`<${StepPage} id=${id} />`).find((x) => isV(x, "div", "chline") && x.props["data-v"] === v);
+/** The radio vnode of choice line `v` on step `id`, within the choice row `row` where the step holds several. @param {string} id @param {string} v @param {string} [row] */
+const vradio = (id, v, row) => {
+  const all = seen(html`<${StepPage} id=${id} />`);
+  const list = row ? all.find((x) => isV(x, "div", "chlist") && x.props["data-ask"] === row) : undefined;
+  const line = (list ? descend(list) : all).find((x) => isV(x, "div", "chline") && x.props["data-v"] === v);
   return descend(line).find((x) => isV(x, "button", "radio"));
 };
 
@@ -612,4 +614,100 @@ test("a number typed into the PCM gain compensation box writes the copy", async 
   const box = seen(html`<${StepPage} id="bits" />`).find((v) => v.props?.["aria-label"] === "PCM gain compensation");
   await fireNow(box, "onChange", { currentTarget: { value: "-3" } });
   assert.equal(fieldOf("gain_comp"), "-3");
+});
+
+/** What each volume answer writes into the copy, as the daemon's file holds it. */
+const VOLUME_YES = {
+  fixed_volume_enabled: "0",
+  volume_fixed: "0",
+  volume_min: "-60",
+  volume_max: "-3",
+  defaults_volume: "-40",
+};
+
+/** The copy's volume answers. */
+const volumeNow = () => Object.fromEntries(Object.keys(VOLUME_YES).map((k) => [k, fieldOf(k)]));
+
+/** The lit and unlit lines of the choice row `id` on the volume step. @param {string} id */
+const asking = (id) =>
+  every(
+    inside(every(inside(stepOf("volume")), "div", "chlist").find((e) => attr(e, "data-ask") === id)),
+    "div",
+    "chline",
+  );
+
+test("the Volume step offers the wizard's question with its warning, and holds the clipped question back", () => {
+  page.value = "volume";
+  const step = stepOf("volume");
+  assert.deepEqual(
+    [
+      asking("volume").map((l) => [attr(l, "data-v"), said(first(l, "span", "chn"))]),
+      (said(first(step, "div", "man")) ?? "").includes(STATION_COPY.volume.warning),
+      asking("clipped"),
+    ],
+    [
+      [
+        ["yes", STATION_COPY.volume.answers.yes],
+        ["no", STATION_COPY.volume.answers.no],
+      ],
+      true,
+      [],
+    ],
+  );
+});
+
+test("Yes writes fixed volume off, range -60 to -3 dB and startup -40 dB into the copy", async () => {
+  page.value = "volume";
+  await tap(vradio("volume", "yes", "volume"));
+  assert.deepEqual([volumeNow(), w.stages], [VOLUME_YES, []]);
+});
+
+test("No sets fixed volume Auto at -3 dB headroom, shows the clipped question and Hint 1 in place", async () => {
+  page.value = "volume";
+  await tap(vradio("volume", "no", "volume"));
+  const step = said(first(stepOf("volume"), "div", "pbsrows")) ?? "";
+  assert.deepEqual(
+    [
+      [fieldOf("fixed_volume_enabled"), fieldOf("volume_fixed")],
+      asking("clipped").map((l) => [attr(l, "data-v"), said(first(l, "span", "chn"))]),
+      step.includes(STATION_COPY.volume.clipped),
+      step.includes(String(STATION_COPY.volume.hint1[1])),
+    ],
+    [
+      ["0", "1"],
+      [
+        ["yes", STATION_COPY.volume.clippedAnswers.yes],
+        ["no", STATION_COPY.volume.clippedAnswers.no],
+      ],
+      true,
+      true,
+    ],
+  );
+});
+
+test("the clipped-material answer sets Auto headroom at -6 dB for yes and -3 dB for no", async () => {
+  page.value = "volume";
+  await tap(vradio("volume", "no", "volume"));
+  await tap(vradio("volume", "yes", "clipped"));
+  const heavy = fieldOf("volume_fixed");
+  await tap(vradio("volume", "no", "clipped"));
+  assert.deepEqual([heavy, fieldOf("volume_fixed")], ["2", "1"]);
+});
+
+test("Hint 2 shows in place with its link, and the rest of it stays in a closed note until `… see more` opens it", async () => {
+  openPopover.value = null;
+  page.value = "volume";
+  await tap(vradio("volume", "no", "volume"));
+  const panel = () =>
+    /** @type {never} */ (
+      every(inside(stepOf("volume")), "div", "pop").find((e) => attr(e, "data-pop") === "station-hint2")
+    );
+  const shown = (/** @type {string} */ part) => (said(first(stepOf("volume"), "div", "pbsrows")) ?? "").includes(part);
+  const closed = [hasAttr(panel(), "hidden"), said(panel())?.includes(String(STATION_COPY.volume.hint2More[0][0]))];
+  const link = seen(html`<${StepPage} id="volume" />`).find((v) => isV(v, "button", "seemore"));
+  await tap(link);
+  assert.deepEqual(
+    [shown(String(STATION_COPY.volume.hint2[1])), closed, hasAttr(panel(), "hidden")],
+    [true, [true, true], false],
+  );
 });

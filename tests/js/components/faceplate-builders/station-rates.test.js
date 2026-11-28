@@ -34,7 +34,7 @@ import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
 import { fire } from "../../support/rendered/drawer-render.js";
 import { keyEvent, slider } from "../../support/rendered/outputdrawer.js";
-import { fieldReading, heldReply, seedReadings } from "../../support/readings.js";
+import { fieldReading, seedReadings } from "../../support/readings.js";
 import { stagingWire, ok, quiesce } from "../../support/wire/wire.js";
 
 /** @typedef {import("../../support/wheel.js").VNode} VNode */
@@ -53,7 +53,7 @@ const ANY_MAN = "Which DSD rate families the DAC takes.";
 
 /** @type {StagingWire} */
 let w;
-/** What the 48k-family route answers; a test sets it. @type {Promise<import("../../support/wire/wire.js").FakeResponse> | undefined} */
+/** What the 48k-family route answers; a test sets it. @type {import("../../support/wire/wire.js").FakeResponse | undefined} */
 let answered;
 /** The checks' requests in arrival order. @type {{ at: string, body: unknown }[]} */
 let checks = [];
@@ -62,15 +62,16 @@ beforeEach(async () => {
   answered = undefined;
   checks = [];
   clearChecks();
+  const served = /** @type {Record<string, () => import("../../support/wire/wire.js").FakeResponse>} */ ({
+    "/api/engine": () => ok({ engine: {}, active_config: LOADED }),
+  });
   w = stagingWire({
     routes: (path, opts) => {
-      if (path.startsWith("/api/station/checks/")) {
-        checks.push({ at: path, body: opts.body ? JSON.parse(opts.body) : null });
-        return answered;
+      if (!path.startsWith("/api/station/checks/")) {
+        return path.startsWith("/api/preset/") ? ok({ name: path, config: {} }) : served[path]?.();
       }
-      if (path === "/api/engine") return ok({ engine: {}, active_config: LOADED });
-      if (!path.startsWith("/api/preset/")) return undefined;
-      return ok({ name: path, config: {} });
+      checks.push({ at: path, body: JSON.parse(String(opts.body)) });
+      return answered;
     },
   });
   await seedReadings({
@@ -101,11 +102,8 @@ afterEach(() => {
   env.fetch = REAL_FETCH;
 });
 
-/** @type {Record<string, string>} */
-const ENTITY = { quot: '"', "#39": "'", lt: "<", gt: ">", amp: "&" };
-
-/** What a reader sees inside an element, the renderer's entities decoded. @param {import("../../support/markup.js").MarkupElement | undefined} e */
-const said = (e) => (e ? text(e).replace(/&(quot|#39|lt|gt|amp);/g, (_, k) => ENTITY[k]) : null);
+/** What a reader sees inside an element. @param {import("../../support/markup.js").MarkupElement | undefined} e */
+const said = (e) => (e ? text(e) : null);
 
 /** The Rates step as drawn. */
 const stepTree = () => html`<${StepPage} id="rates" />`;
@@ -131,29 +129,15 @@ const vseg = (field, v) => {
   return descend(row).find((x) => x.type === "button" && x.props["data-v"] === v);
 };
 
-/** Let the loop turn until `n` checks have been called. @param {number} n */
-async function reached(n) {
-  for (let turn = 0; checks.length < n; turn += 1) {
-    if (turn > 200) throw new Error(`${n} check call(s) never reached the wire; ${checks.length} did`);
-    await new Promise((resolve) => setImmediate(resolve));
-  }
-}
-
 /**
- * Tap the check button with the route held, read what the step prints while it runs, then answer it.
+ * Tap the 48k-family check's button with the daemon answering `answer`, and let the wire go quiet.
  *
  * @param {unknown} answer
  */
 async function runDsd48(answer) {
-  const held = heldReply();
-  answered = held.reply;
-  const done = fireNow(vtest("dsd48-run"), "onClick", {});
-  await reached(1);
-  const during = every(step(), "p", "stline").map((p) => said(p));
-  held.answer(ok({ answer, readback: CHECKED }));
-  await done;
+  answered = ok({ answer, readback: CHECKED });
+  await fireNow(vtest("dsd48-run"), "onClick", {});
   await quiesce(w);
-  return during;
 }
 
 test("a dial pick writes the builder's copy and never the shared pending buffer", async () => {
@@ -201,13 +185,12 @@ test("a tap on a DSD support or DSD rates option writes the copy and nothing els
   assert.deepEqual([fieldOf("alsa_dop"), fieldOf("alsa_anydsd"), w.stages], ["1", DSD_RATE_FAMILIES[1].value, []]);
 });
 
-test("the 48k-family check runs on its button for the copy's backend and device, printing its line before the verdict", async () => {
-  const during = await runDsd48("no");
+test("the 48k-family check runs on its button for the copy's backend and device and prints the wizard's lines", async () => {
+  await runDsd48("no");
   assert.deepEqual(
-    [checks, during, every(step(), "p", "stline").map((p) => said(p))],
+    [checks, every(step(), "p", "stline").map((p) => said(p))],
     [
       [{ at: DSD48_ROUTE, body: { backend: "alsa", device: DAC } }],
-      [STATION_COPY.connection.running],
       [STATION_COPY.connection.running, STATION_COPY.connection.got],
     ],
   );

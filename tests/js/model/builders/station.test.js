@@ -8,8 +8,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { OVERVIEW } from "../../../../hqptuner/static/model/builders/builder.js";
-import { STEP_IDS, isSkipped, nextOf, backOf, limitsOf } from "../../../../hqptuner/static/model/builders/station.js";
-import { DSD_RATES, PCM_RATES } from "../../../../hqptuner/static/store/schema/options.js";
+import {
+  STEP_IDS,
+  isSkipped,
+  nextOf,
+  backOf,
+  limitsOf,
+  volumeAnswers,
+} from "../../../../hqptuner/static/model/builders/station.js";
+import { DSD_RATES, ISO_LEVELS, PCM_RATES } from "../../../../hqptuner/static/store/schema/options.js";
 
 /** The walk as the spec lists it. */
 const SPEC_ORDER = ["name", "backend", "device", "ipv6", "usb", "connection", "rates", "bits", "volume", "hardware"];
@@ -110,4 +117,27 @@ test("a device announcing no DSD carries none, unless DoP rides on a PCM carrier
 
 test("USB or I2S with nothing announced fixes nothing, so the dial stays whole", () => {
   assert.deepEqual(limitsOf("usb", TIERS, null), {});
+});
+
+/** Auto headroom's three values as the daemon's file writes them: off, -3 dB, -6 dB. */
+const LEVELS = ISO_LEVELS.map((o) => o.value);
+
+test("Yes to the daemon's volume control: fixed volume off, range -60 to -3 dB, startup -40 dB", () => {
+  assert.deepEqual(volumeAnswers("yes", false, LEVELS), {
+    fixed_volume_enabled: "0",
+    volume_fixed: "0",
+    volume_min: "-60",
+    volume_max: "-3",
+    defaults_volume: "-40",
+  });
+});
+
+test("No sets fixed volume Auto at -6 dB headroom for heavily clipped material and at -3 dB otherwise", () => {
+  assert.deepEqual(
+    [volumeAnswers("no", true, LEVELS), volumeAnswers("no", false, LEVELS)],
+    [
+      { fixed_volume_enabled: "0", volume_fixed: "2" },
+      { fixed_volume_enabled: "0", volume_fixed: "1" },
+    ],
+  );
 });

@@ -105,3 +105,27 @@ export function limitsOf(answer, tiers, caps = null, dop = false) {
     sdm: top("sdm", (hz) => carries(caps.dsd_rates, hz) || (dop && carries(caps.pcm_rates, hz / DOP_DIVISOR))),
   };
 }
+
+/**
+ * The settings the Volume step's answers write, as the daemon's file holds them. Yes hands volume to the daemon's own
+ * control: fixed volume off, range -60 to -3 dB, startup -40 dB. No fixes the volume with Auto headroom at -6 dB for
+ * heavily clipped material and at -3 dB otherwise.
+ *
+ * @param {string} answer  `yes` or `no`
+ * @param {boolean} clipped  whether the user often plays heavily clipped material
+ * @param {string[]} levels  Auto headroom's values as the file writes them: off, -3 dB, -6 dB
+ * @returns {Record<string, string>}
+ */
+export function volumeAnswers(answer, clipped, levels) {
+  const [off, minus3, minus6] = levels;
+  if (answer === "yes") {
+    return {
+      fixed_volume_enabled: "0",
+      volume_fixed: off,
+      volume_min: "-60",
+      volume_max: "-3",
+      defaults_volume: "-40",
+    };
+  }
+  return { fixed_volume_enabled: "0", volume_fixed: clipped ? minus6 : minus3 };
+}
