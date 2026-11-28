@@ -12,6 +12,18 @@ files:
   - tests/js/components/faceplate-builders/station.test.js
   - hqptuner/static/store/faceplate/builders/station-data.js
   - .filepawl.toml
+  - hqptuner/static/components/faceplate/builders/StationRates.js
+  - hqptuner/static/components/faceplate/builders/StationHardware.js
+  - hqptuner/static/components/faceplate/builders/StationSteps.js
+  - hqptuner/static/components/faceplate/builders/StationChecks.js
+  - hqptuner/static/components/faceplate/builders/StationDevice.js
+  - hqptuner/static/components/faceplate/builders/StationBuilder.js
+  - tests/js/components/faceplate-builders/station-steps.test.js
+  - tests/js/components/faceplate-builders/station-device.test.js
+  - tests/js/components/faceplate-builders/station-rates.test.js
+  - tests/js/components/faceplate-builders/station-hardware.test.js
+  - tests/js/components/faceplate-builders/builder.test.js
+  - docs/spec/faceplate.md
 ---
 
 # Phase 12: Station builder - Plan 8: The Overview whole, the copy approved, the hand-back
@@ -55,13 +67,21 @@ A user can build a station from scratch in the Station builder, change one, and 
 
 ### Task 3: The owner approves the builder's copy and no line stays marked DRAFT
 
-- **Files:** hqptuner/static/store/faceplate/builders/station-data.js
+- **Files:** hqptuner/static/store/faceplate/builders/station-data.js, hqptuner/static/components/faceplate/builders/StationRates.js, hqptuner/static/components/faceplate/builders/StationHardware.js
 - **Reads:** hqptuner/static/store/faceplate/builders/station-data.js, docs/spec/wizard/wizard.md, .claude/skills/copy-rules/SKILL.md
 - **Decisions:** D-19, D-02
 - **Action:** Load `copy-rules`. Put every line in `station-data.js` that carries a `// DRAFT` mark before the owner as a short list, each with where it shows and, for the corrected USB listings lines, the wizard's original beside it and the D-02 reason; list separately the wizard lines where `preset` became `station` and the silent "possbile" fix, so the owner sees every change to the wizard's wording. Land the owner's approved wording character for character, then remove every DRAFT mark. A line the owner rejects without new wording stays out of the build and the task stays open; nothing ships marked.
 - **Verify:** human-verify: the owner's approval of each listed line, in their own words, is quoted in the task's commit message body. `grep -c "DRAFT" hqptuner/static/store/faceplate/builders/station-data.js` prints `0`, which it does not before this task. `scripts/gate.sh make check` prints `exit=0` (the em-dash gate included). Testing scope: copy is data; no test asserts it.
 
-### Task 4: The owner builds, changes, renames and deletes a station at the hand-back URL
+### Task 4: A new station says once that the engine will restart, and the steps carry no cost lines
+
+- **Files:** hqptuner/static/store/faceplate/builders/station-data.js, hqptuner/static/store/faceplate/builders/station.js, hqptuner/static/components/faceplate/builders/StationBuilder.js, hqptuner/static/components/faceplate/builders/StationSteps.js, hqptuner/static/components/faceplate/builders/StationChecks.js, hqptuner/static/components/faceplate/builders/StationDevice.js, tests/js/components/faceplate-builders/station-steps.test.js, tests/js/components/faceplate-builders/station-device.test.js, tests/js/components/faceplate-builders/builder.test.js, docs/spec/faceplate.md
+- **Reads:** hqptuner/static/store/signals.js, docs/spec/faceplate.md, docs/spec/design-system.md, .claude/skills/copy-rules/SKILL.md
+- **Decisions:** D-19
+- **Action:** Tests first, run red. Behavior, the owner's ruling of 2026-11-28: when a new station is started while playback is running, the builder says once, up front, `Building a station restarts the engine several times. We recommend stopping playback first.` (owner-approved, verbatim). With no playback running it says nothing. It is a line, not a gate: nothing is disabled, nothing waits, and every action proceeds as before. The per-step cost lines go: the one under Refresh devices and under the USB listings button, the IPv6 step's and the Connection step's. A skipped step prints no line saying it was skipped (the owner rejected both "Skipped:" guide lines): the walk just skips it. `docs/spec/faceplate.md` "Station builder" says the same.
+- **Verify:** the touched component test files print `exit=0` through `scripts/gate.sh`, and the new tests fail against Task 3's tree. `scripts/gate.sh make check` prints `exit=0`. Testing scope: the line shown for a new station while playing, absent while not playing and absent for Change something; stop there.
+
+### Task 5: The owner builds, changes, renames and deletes a station at the hand-back URL
 
 - **Files:** hqptuner/static/store/faceplate/builders/station-data.js
 - **Reads:** .claude/skills/hand-back/SKILL.md, .claude/skills/live-daemon/SKILL.md, .claude/task-check.sh
