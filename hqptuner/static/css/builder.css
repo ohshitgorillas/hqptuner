@@ -234,3 +234,4 @@ input.vfd.pq.peqq{width:100%;height:var(--ctl-h-sm);font-size:var(--fs-4);text-a
 .stlines,.stdetect{grid-column:1/-1;margin-top:var(--sp-4);font-size:var(--fs-4);line-height:1.45;color:var(--ink-2)}
 .stdetect p,.stline,.stinstr,.stdevice{margin:0 0 var(--sp-2)}
 .stcost{margin-top:var(--sp-3);color:var(--ink-2)}
+.stblock{grid-column:1/-1;margin:var(--sp-4) 0;padding-left:var(--sp-9);font-family:var(--f-mono);font-size:var(--fs-3);color:var(--ink)}
