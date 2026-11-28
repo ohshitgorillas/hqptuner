@@ -1,15 +1,20 @@
-"""Station surface: deleting and saving a station.
+"""Station surface: deleting and saving a station, and the builder's checks.
 
 A station is a saved config preset. ``GET /api/preset/{name}`` previews one (``routes/config.py``); the delete and the
 save sit here, on the same path. A delete takes the daemon's mirror, the store file and every record kept under the
 name in one operation (``presets/stationops.py``). The loaded station is deleted like any other: the active pointer
 clears and the engine keeps running what it runs. A save is the Station builder's (``core/stationsave.py``), which
-decides what it costs and answers whether the engine restarted. No route here idle-gates.
+decides what it costs and answers whether the engine restarted.
+
+The builder's checks are ``POST`` routes under ``/station/checks``, never ``GET``: each restarts or rescans the daemon.
+Each runs when called whatever is playing, restores what it changed and answers its result beside the readback
+(``core/checks``). No route here idle-gates.
 """
 
 from dataclasses import dataclass
 
 from fastapi import APIRouter
+from pydantic import BaseModel, Field
 
 from hqptuner.api import deps
 from hqptuner.api.deps import HttpMgr
@@ -17,6 +22,9 @@ from hqptuner.api.errors import InvalidInputError, refuse
 from hqptuner.api.models import StationSaveBody
 from hqptuner.conf import engineconf
 from hqptuner.core import stationsave
+from hqptuner.core.checks import netchecks, usbcheck
+from hqptuner.core.checks.checkbracket import Checked
+from hqptuner.core.checks.rescanbracket import Rescanned
 from hqptuner.core.stationsave import StationSaved
 from hqptuner.presets import stationops
 
@@ -56,3 +64,51 @@ async def save_station(name: str, body: StationSaveBody, manager: HttpMgr) -> St
         return await stationsave.save_station(
             manager, name, source=body.source or None, answers=body.answers, hardware=body.hardware
         )
+
+
+class Ipv6CheckBody(BaseModel):
+    """Carry the NAA listing the IPv6 check looks for after the daemon restarts with IPv6 on."""
+
+    naa: str = Field(min_length=1)
+
+
+class UsbListingsBody(BaseModel):
+    """Carry the backend whose device listings the check compares, and the two listings of the one device."""
+
+    backend: str = Field(min_length=1)
+    first: str = Field(min_length=1)
+    second: str = Field(min_length=1)
+
+
+@router.post("/station/checks/refresh-devices")
+async def refresh_devices(manager: HttpMgr) -> Rescanned[list[netchecks.Listing]]:
+    """Rescan the daemon's devices and answer the network listings it then offers.
+
+    The rescan stops the engine; the live settings it dropped are put back and ``restored`` reports each readback
+    (``null`` when the engine's chain is unknown and there was nothing to put back).
+    """
+    with deps.preset_refusals():
+        return await netchecks.bring_up(manager)
+
+
+@router.post("/station/checks/ipv6")
+async def check_ipv6(body: Ipv6CheckBody, manager: HttpMgr) -> Checked[bool]:
+    """Restart the daemon with IPv6 on and answer whether the NAA stays listed (``true``: keep IPv6 on).
+
+    Two restarts: the daemon is restored to the config it had, and ``readback`` says it reads it again.
+    """
+    with deps.preset_refusals():
+        return await netchecks.ipv6(manager, body.naa)
+
+
+@router.post("/station/checks/usb-listings")
+async def check_usb_listings(body: UsbListingsBody, manager: HttpMgr) -> Rescanned[usbcheck.Verdict]:
+    """Rescan the daemon's devices and answer the verdict on two listings of one device.
+
+    422 for a backend that has no device listings.
+    """
+    with deps.preset_refusals():
+        try:
+            return await usbcheck.usb_listings(manager, body.backend, body.first, body.second)
+        except usbcheck.NoDeviceFieldError as exc:
+            raise refuse(InvalidInputError(error=exc)) from exc

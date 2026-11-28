@@ -90,6 +90,16 @@ It answers 200 with `{"name": <name the station is kept under>, "restarted": <wh
 
 The refusals are `name_invalid` (a name the store refuses), `not_found` (a `source` the store does not hold), `invalid_input` (an answer that is not a config field, or an override that is not an `<engine>` attribute or is outside its domain), `daemon_read_failed` (the daemon's settings could not be read, or its restore failed), `daemon_write_failed` and `store_unwritable`. A refusal before the write changes nothing; a daemon failure during the restart leaves the station saved.
 
+## Station builder checks
+
+Three `POST` routes run the Station builder's checks on the daemon. They are `POST`, never `GET`: each rescans or restarts the daemon. None is refused and none waits for idle: each runs when called, whether or not something is playing, and sets no idle gate. Two checks called together run one after the other. A check never writes a station; its answer is the builder's to write into its own copy.
+
+- `POST /api/station/checks/refresh-devices` (no body) rescans the daemon's devices and answers `{"answer": [{"value", "label"}], "restored": <report>}`: the network listings the daemon then offers, in its order, an empty list being an answer. The rescan stops the engine, so the live settings it dropped are put back and `restored` is the live apply's readback report, or `null` when the engine's chain is unknown and there was nothing to put back. It costs a rescan.
+- `POST /api/station/checks/ipv6` with `{"naa": <listing>}` restarts the daemon on the network backend with IPv6 on and answers `{"answer": <bool>, "readback": {"restored": <bool>, "unrestored": [<field>]}}`. `answer` is true when the NAA stays listed, so the builder writes IPv6 on. The daemon is restored to the config it had and read back: `readback` names any field that does not read its before-value again. It costs two restarts.
+- `POST /api/station/checks/usb-listings` with `{"backend": <backend>, "first": <listing>, "second": <listing>}` rescans the daemon's devices and answers `{"answer": <verdict>, "restored": <report>}`, `restored` as for refresh-devices. The verdict is `{"device": <listing>}`, the one of the two that went, or `{"reason": <text>}` when both are gone or neither is. It costs a rescan.
+
+The refusals are `invalid_input` (a backend that has no device listings) and `daemon_read_failed`.
+
 ## Errors
 
 Every refusal the REST API sends is `{"detail": ..., "code": ...}`. `detail` is FastAPI's field, a sentence or the live lane's per-field reasons dict, user-facing and reworded at will; nothing branches on it and no test asserts it (`docs/spec/testing.md` rule 9). `code` is the stable identifier a client acts on. The status is a property of the code, so a route names the cause and never picks a status.

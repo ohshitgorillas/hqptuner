@@ -457,6 +457,21 @@
         "title": "Bounds",
         "type": "object"
       },
+      "Checked_bool_": {
+        "description": "A check's observation, beside the readback that says the daemon is back on the config it had.",
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "boolean"
+          },
+          "readback": {
+            "$ref": "#/components/schemas/Readback"
+          }
+        },
+        "required": ["answer", "readback"],
+        "title": "Checked",
+        "type": "object"
+      },
       "ConfigReading": {
         "description": "Registered settings at one lifecycle generation.",
         "properties": {
@@ -1146,6 +1161,18 @@
         "title": "Facets",
         "type": "object"
       },
+      "Failed": {
+        "description": "The check could not tell: both listings are gone, or neither is.",
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": ["reason"],
+        "title": "Failed",
+        "type": "object"
+      },
       "FavoritesBody": {
         "description": "The starred names for ``PUT /api/favorites`` \u2014 the filter set, the modulator set, or both.\n\nA sibling surface keeps its own body (``models`` is the main surface's). Each field the body carries is the whole\nset the client wants stored for that kind, not a diff against the set it last read. A field the body omits is left\nalone: absent means \"not part of this write\", never \"empty it\", so a client that knows only about filters cannot\nwipe the modulator stars.",
         "properties": {
@@ -1598,6 +1625,19 @@
         "title": "HealthReport",
         "type": "object"
       },
+      "Ipv6CheckBody": {
+        "description": "Carry the NAA listing the IPv6 check looks for after the daemon restarts with IPv6 on.",
+        "properties": {
+          "naa": {
+            "minLength": 1,
+            "title": "Naa",
+            "type": "string"
+          }
+        },
+        "required": ["naa"],
+        "title": "Ipv6CheckBody",
+        "type": "object"
+      },
       "Json": {
         "anyOf": [
           {
@@ -1654,6 +1694,22 @@
         },
         "required": ["filter", "reason", "ceiling_khz"],
         "title": "JunkVerdict",
+        "type": "object"
+      },
+      "Listing": {
+        "description": "One device the daemon offers, as it names it: the value a station keeps and the label the daemon shows.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": ["value", "label"],
+        "title": "Listing",
         "type": "object"
       },
       "LiveApplyReport": {
@@ -2374,6 +2430,25 @@
         "title": "ProfileSelect",
         "type": "object"
       },
+      "Readback": {
+        "description": "Whether every field a check changed reads its before-value again, and the fields that do not.",
+        "properties": {
+          "restored": {
+            "title": "Restored",
+            "type": "boolean"
+          },
+          "unrestored": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unrestored",
+            "type": "array"
+          }
+        },
+        "required": ["restored", "unrestored"],
+        "title": "Readback",
+        "type": "object"
+      },
       "Reported_ApplyReport_": {
         "description": "A write's report, answered alone: no preset save followed it.",
         "properties": {
@@ -2416,6 +2491,52 @@
         },
         "required": ["report"],
         "title": "Reported",
+        "type": "object"
+      },
+      "Rescanned_Verdict_": {
+        "description": "A check's observation, beside the readback report of the live settings put back; ``None`` when none were.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "restored": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveApplyReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["answer", "restored"],
+        "title": "Rescanned",
+        "type": "object"
+      },
+      "Rescanned_list_Listing__": {
+        "description": "A check's observation, beside the readback report of the live settings put back; ``None`` when none were.",
+        "properties": {
+          "answer": {
+            "items": {
+              "$ref": "#/components/schemas/Listing"
+            },
+            "title": "Answer",
+            "type": "array"
+          },
+          "restored": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveApplyReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["answer", "restored"],
+        "title": "Rescanned",
         "type": "object"
       },
       "RestoreAnswer": {
@@ -3079,6 +3200,18 @@
         "title": "StaticDb",
         "type": "object"
       },
+      "Station": {
+        "description": "The listing that went: the station's device.",
+        "properties": {
+          "device": {
+            "title": "Device",
+            "type": "string"
+          }
+        },
+        "required": ["device"],
+        "title": "Station",
+        "type": "object"
+      },
       "StationDeleted": {
         "description": "``DELETE /api/preset/{name}``: the name the store held the station under.",
         "properties": {
@@ -3262,6 +3395,29 @@
         "enum": ["source_not_current", "limits_incomplete", "no_source"],
         "type": "string"
       },
+      "UsbListingsBody": {
+        "description": "Carry the backend whose device listings the check compares, and the two listings of the one device.",
+        "properties": {
+          "backend": {
+            "minLength": 1,
+            "title": "Backend",
+            "type": "string"
+          },
+          "first": {
+            "minLength": 1,
+            "title": "First",
+            "type": "string"
+          },
+          "second": {
+            "minLength": 1,
+            "title": "Second",
+            "type": "string"
+          }
+        },
+        "required": ["backend", "first", "second"],
+        "title": "UsbListingsBody",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -3297,6 +3453,16 @@
         "required": ["loc", "msg", "type"],
         "title": "ValidationError",
         "type": "object"
+      },
+      "Verdict": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Station"
+          },
+          {
+            "$ref": "#/components/schemas/Failed"
+          }
+        ]
       },
       "VolumeBody": {
         "description": "Carry the playback-volume level ``POST /api/volume`` writes to the live lane.",
@@ -4892,6 +5058,103 @@
           }
         },
         "summary": "State Import"
+      }
+    },
+    "/api/station/checks/ipv6": {
+      "post": {
+        "description": "Restart the daemon with IPv6 on and answer whether the NAA stays listed (``true``: keep IPv6 on).\n\nTwo restarts: the daemon is restored to the config it had, and ``readback`` says it reads it again.",
+        "operationId": "check_ipv6_api_station_checks_ipv6_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Ipv6CheckBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checked_bool_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Ipv6"
+      }
+    },
+    "/api/station/checks/refresh-devices": {
+      "post": {
+        "description": "Rescan the daemon's devices and answer the network listings it then offers.\n\nThe rescan stops the engine; the live settings it dropped are put back and ``restored`` reports each readback\n(``null`` when the engine's chain is unknown and there was nothing to put back).",
+        "operationId": "refresh_devices_api_station_checks_refresh_devices_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rescanned_list_Listing__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Refresh Devices"
+      }
+    },
+    "/api/station/checks/usb-listings": {
+      "post": {
+        "description": "Rescan the daemon's devices and answer the verdict on two listings of one device.\n\n422 for a backend that has no device listings.",
+        "operationId": "check_usb_listings_api_station_checks_usb_listings_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsbListingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rescanned_Verdict_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Usb Listings"
       }
     },
     "/api/status": {
