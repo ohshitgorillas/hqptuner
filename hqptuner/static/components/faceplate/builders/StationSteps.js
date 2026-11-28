@@ -9,7 +9,12 @@ import { STEP_IDS, backOf, nextOf } from "../../../model/builders/station.js";
 import { schema } from "../../../store/schema.js";
 import { describe } from "../../../store/prose.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
+import { clearChecks } from "../../../store/faceplate/builders/station-checks.js";
 import {
+  IPV4,
+  IPV6,
+  ask,
+  asked,
   facts,
   fieldOf,
   openBringUp,
@@ -22,6 +27,7 @@ import {
 import { showBody } from "../../../store/faceplate/view.js";
 import { rowOptions } from "../../../store/faceplate/drawer.js";
 import { labelHead } from "../drawer/controls.js";
+import { CheckLines, ran } from "./StationChecks.js";
 import { DeviceStep, parts } from "./StationDevice.js";
 
 /** The Name step's row: the name window over the copy's Name, beside the wizard's tips and its device line. */
@@ -49,13 +55,14 @@ const nameRow = () => html`
 `;
 
 /**
- * One backend answer as a choice line: its radio and the wizard's answer, a tap on either writes it unless it is lit.
+ * One answer as a choice line: its radio and the wizard's answer, a tap on either picks it.
  *
  * @param {{ v: string, label: string }} l
  * @param {boolean} on
+ * @param {(v: string) => unknown} pick
  */
-function backendLine(l, on) {
-  const tap = () => (on ? undefined : setField("backend", l.v));
+function choiceLine(l, on, pick) {
+  const tap = () => pick(l.v);
   return html`
     <div class=${on ? "chline cur" : "chline"} data-v=${l.v}>
       <div class="chl">
@@ -66,26 +73,98 @@ function backendLine(l, on) {
   `;
 }
 
+/**
+ * A choice row: the setting's label over the answers, then the manual's paragraph beside them.
+ *
+ * @param {{ id: string, label: string, lines: { v: string, label: string }[], cur: string, pick: (v: string) => unknown,
+ *   man: string }} c
+ */
+const choiceRow = ({ id, label, lines, cur, pick, man }) => html`
+  <div class="ctl">${labelHead(label)}</div>
+  <div class="chlist" role="radiogroup" aria-label=${label} data-ask=${id}>
+    ${lines.map((l) => choiceLine(l, l.v === cur, pick))}
+  </div>
+  <div class="man"><p>${man}</p></div>
+`;
+
 /** The Backend step's row: the wizard's answers the daemon offers, the copy's backend lit, the manual's paragraph. */
 function backendRow() {
   const answers = /** @type {Record<string, string>} */ (STATION_COPY.backends);
   const lines = rowOptions("backend")
     .filter((o) => String(o.value) in answers)
     .map((o) => ({ v: String(o.value), label: answers[String(o.value)] }));
-  const label = describe(schema.backend, "backend").label;
+  const { label, tooltip } = describe(schema.backend, "backend");
+  const lit = fieldOf("backend");
   return html`
     <div class="drow drow-full pbchoice stchoice" data-field="backend">
-      <div class="ctl">${labelHead(label)}</div>
-      <div class="chlist" role="radiogroup" aria-label=${label}>
-        ${lines.map((l) => backendLine(l, l.v === fieldOf("backend")))}
-      </div>
-      <div class="man"><p>${describe(schema.backend, "backend").tooltip}</p></div>
+      ${choiceRow({ id: "backend", label, lines, cur: lit, man: tooltip, pick: (v) => (v === lit ? undefined : setField("backend", v)) })}
+    </div>
+  `;
+}
+
+/** The IPv6 answers' ids, in the wizard's order. */
+const IPV6_ANSWERS = /** @type {const} */ (["yes", "no", "unknown"]);
+
+/**
+ * The IPv6 check run on the copy's NAA, its answer written as the copy's Discovery: IPv6 on only when the NAA stayed
+ * listed.
+ *
+ * @returns {Promise<void>}
+ */
+const runIpv6 = () => ran("ipv6", { naa: fieldOf("net_device") }, (kept) => setField("net_ipv6", kept ? IPV6 : IPV4));
+
+/**
+ * An IPv6 answer picked: Yes runs the check at once, No keeps IPv4, I don't know opens the explanation with Start and
+ * Skip.
+ *
+ * @param {string} v
+ * @returns {Promise<void> | void}
+ */
+function pickIpv6(v) {
+  clearChecks();
+  ask("ipv6", v);
+  if (v === "yes") return runIpv6();
+  if (v !== "unknown") setField("net_ipv6", IPV4);
+  return undefined;
+}
+
+/** What "I don't know" shows: the wizard's explanation, Start and Skip. */
+const detect = () => html`
+  <div class="stdetect">
+    <p>${STATION_COPY.ipv6.detect}</p>
+    <p>${STATION_COPY.ipv6.skipHint}</p>
+    <div class="dact">
+      <button type="button" class="btn xs" data-testid="ipv6-start" onClick=${runIpv6}>${STATION_COPY.ipv6.start}</button>
+      <button type="button" class="btn xs" data-testid="ipv6-skip" onClick=${() => pickIpv6("no")}>${STATION_COPY.ipv6.skip}</button>
+    </div>
+  </div>
+`;
+
+/** The IPv6 step's row: the wizard's three answers over the manual's Discovery paragraph, and the check's lines. */
+function ipv6Row() {
+  const { label, tooltip } = describe(schema.net_ipv6, "net_ipv6");
+  const cur = asked.value.ipv6 ?? "";
+  const lines = IPV6_ANSWERS.map((v) => ({ v, label: STATION_COPY.ipv6.answers[v] }));
+  const yes = cur === "yes";
+  return html`
+    <div class="drow drow-full pbchoice stchoice" data-field="ipv6">
+      ${choiceRow({ id: "ipv6", label, lines, cur, man: tooltip, pick: pickIpv6 })} ${cur === "unknown" ? detect() : null}
+      ${
+        yes || cur === "unknown"
+          ? html`<${CheckLines}
+              kind="ipv6"
+              cost=${STATION_COPY.ipv6.cost}
+              lines=${yes ? [STATION_COPY.ipv6.yesRunning] : undefined}
+              say=${yes ? (/** @type {unknown} */ kept) => (kept ? STATION_COPY.ipv6.yesGot : STATION_COPY.ipv6.yesFailed) : undefined}
+            />`
+          : null
+      }
     </div>
   `;
 }
 
 /** Each step's rows. @type {Record<string, () => unknown>} */
-const ROWS = { name: nameRow, backend: backendRow, device: () => html`<${DeviceStep} />` };
+const ROWS = { name: nameRow, backend: backendRow, device: () => html`<${DeviceStep} />`, ipv6: ipv6Row };
 
 /**
  * A page's title row in the section header grammar, its count after the name, the close at its end.

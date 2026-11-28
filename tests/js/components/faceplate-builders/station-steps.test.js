@@ -21,6 +21,7 @@ import { StepPage } from "../../../../hqptuner/static/components/faceplate/build
 import { OVERVIEW } from "../../../../hqptuner/static/model/builders/builder.js";
 import { STEP_IDS } from "../../../../hqptuner/static/model/builders/station.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
+import { DISCOVERY } from "../../../../hqptuner/static/store/schema/options.js";
 import {
   bringUp,
   fieldOf,
@@ -29,12 +30,13 @@ import {
   setField,
   typed,
 } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import { clearChecks } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { body } from "../../../../hqptuner/static/store/faceplate/view.js";
 import { elements, attr, text, classes } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
-import { fieldReading, seedReadings } from "../../support/readings.js";
+import { fieldReading, heldReply, seedReadings } from "../../support/readings.js";
 import { stagingWire, ok, quiesce } from "../../support/wire/wire.js";
 
 /** @typedef {import("../../support/wheel.js").VNode} VNode */
@@ -55,12 +57,27 @@ const BACKENDS = [
 /** The manual's paragraph for the backend setting, as the metadata the page serves holds it. */
 const BACKEND_MAN = "Where the sound is sent.";
 
+/** The manual's paragraph for Discovery. */
+const DISCOVERY_MAN = "How the daemon finds NAAs.";
+
 /** @type {StagingWire} */
 let w;
 
+/** What each check route answers; a test sets it. @type {Record<string, import("../../support/wire/wire.js").FakeResponse | Promise<import("../../support/wire/wire.js").FakeResponse>>} */
+let answered = {};
+/** The checks' requests in arrival order. @type {{ at: string, body: unknown }[]} */
+let checks = [];
+
 beforeEach(async () => {
+  answered = {};
+  checks = [];
+  clearChecks();
   w = stagingWire({
-    routes: (path) => {
+    routes: (path, opts) => {
+      if (path.startsWith("/api/station/checks/")) {
+        checks.push({ at: path, body: opts.body ? JSON.parse(opts.body) : null });
+        return answered[path];
+      }
       if (path === "/api/engine") return ok({ engine: {}, active_config: LOADED });
       if (!path.startsWith("/api/preset/")) return undefined;
       return ok({ name: path, config: {} });
@@ -71,7 +88,14 @@ beforeEach(async () => {
     profiles: { value: { options: [{ value: "" }, { value: LOADED }] }, readonly: true },
     backend: fieldReading("alsa", { choices: BACKENDS }),
   });
-  metadata.value = { settings: { output: { backend: { label: "Backend", tooltip: BACKEND_MAN } } } };
+  metadata.value = {
+    settings: {
+      output: {
+        backend: { label: "Backend", tooltip: BACKEND_MAN },
+        ipv6: { label: "Discovery", tooltip: DISCOVERY_MAN },
+      },
+    },
+  };
   bringUp.value = false;
   body.value = "station";
   await pick(LOADED);
@@ -247,4 +271,149 @@ test("a backend tap writes nothing but the copy", async () => {
   const lines = seen(html`<${StepPage} id="backend" />`).filter((v) => isV(v, "div", "chline"));
   await tap(descend(lines[0]).find((v) => isV(v, "button", "radio")));
   assert.deepEqual(w.stages, []);
+});
+
+const CHECKED = { restored: true, unrestored: [] };
+const NAA = "naa: Dac";
+const IPV6_ROUTE = "/api/station/checks/ipv6";
+const [IPV4, IPV6_ON] = DISCOVERY.map((o) => o.value);
+
+/** The vnode on step `id` carrying test id `tid`. @param {string} id @param {string} tid */
+const vtest = (id, tid) => seen(html`<${StepPage} id=${id} />`).find((v) => v.props?.["data-testid"] === tid);
+
+/** The radio vnode of choice line `v` on step `id`. @param {string} id @param {string} v */
+const vradio = (id, v) => {
+  const line = seen(html`<${StepPage} id=${id} />`).find((x) => isV(x, "div", "chline") && x.props["data-v"] === v);
+  return descend(line).find((x) => isV(x, "button", "radio"));
+};
+
+/** The lines a step prints for its check, in order. @param {string} id */
+const printed = (id) => every(inside(stepOf(id)), "p", "stline").map((p) => said(p));
+
+/** Let the loop turn until `n` checks have been called. @param {number} n */
+async function reached(n) {
+  for (let turn = 0; checks.length < n; turn += 1) {
+    if (turn > 200) throw new Error(`${n} check call(s) never reached the wire; ${checks.length} did`);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+/**
+ * Tap `v` with the check's route held, read what the step prints while the check runs, then answer it.
+ *
+ * @param {() => VNode | undefined} v  the tap
+ * @param {string} route
+ * @param {unknown} answer
+ */
+async function tapHeld(v, route, answer) {
+  const held = heldReply();
+  answered[route] = held.reply;
+  const done = fireNow(v(), "onClick", {});
+  await reached(1);
+  const during = [...printed(page.value)];
+  held.answer(ok({ answer, readback: CHECKED }));
+  await done;
+  await quiesce(w);
+  return during;
+}
+
+/** Put the copy on the network backend and open the IPv6 step, which applies only there. */
+function onNaa() {
+  setField("backend", "network");
+  page.value = "ipv6";
+}
+
+test("the IPv6 step offers the wizard's three answers beside the manual's Discovery paragraph", () => {
+  onNaa();
+  const step = stepOf("ipv6");
+  assert.deepEqual(
+    [
+      every(inside(step), "div", "chline").map((l) => [attr(l, "data-v"), said(first(l, "span", "chn"))]),
+      said(first(step, "div", "man")),
+    ],
+    [
+      [
+        ["yes", STATION_COPY.ipv6.answers.yes],
+        ["no", STATION_COPY.ipv6.answers.no],
+        ["unknown", STATION_COPY.ipv6.answers.unknown],
+      ],
+      DISCOVERY_MAN,
+    ],
+  );
+});
+
+test("Yes runs the IPv6 check at once on the copy's NAA, printing the wizard's line before the verdict", async () => {
+  onNaa();
+  setField("net_device", NAA);
+  const during = await tapHeld(() => vradio("ipv6", "yes"), IPV6_ROUTE, true);
+  assert.deepEqual(
+    [checks, during, printed("ipv6"), fieldOf("net_ipv6")],
+    [
+      [{ at: IPV6_ROUTE, body: { naa: NAA } }],
+      [STATION_COPY.ipv6.yesRunning],
+      [STATION_COPY.ipv6.yesRunning, STATION_COPY.ipv6.yesGot],
+      IPV6_ON,
+    ],
+  );
+});
+
+test("Yes keeps IPv4 and prints the wizard's failure line when the NAA does not stay listed", async () => {
+  onNaa();
+  setField("net_device", NAA);
+  setField("net_ipv6", IPV4);
+  await tapHeld(() => vradio("ipv6", "yes"), IPV6_ROUTE, false);
+  assert.deepEqual([printed("ipv6").at(-1), fieldOf("net_ipv6")], [STATION_COPY.ipv6.yesFailed, IPV4]);
+});
+
+test("I don't know shows the wizard's explanation with Start and Skip, and runs nothing until Start", async () => {
+  onNaa();
+  await tap(vradio("ipv6", "unknown"));
+  const step = stepOf("ipv6");
+  const shown = said(first(step, "div", "stdetect")) ?? "";
+  assert.deepEqual(
+    [
+      shown.includes(STATION_COPY.ipv6.detect),
+      shown.includes(STATION_COPY.ipv6.skipHint),
+      every(inside(step), "button")
+        .filter((b) => ["ipv6-start", "ipv6-skip"].includes(attr(b, "data-testid") ?? ""))
+        .map((b) => said(b)),
+      checks,
+    ],
+    [true, true, [STATION_COPY.ipv6.start, STATION_COPY.ipv6.skip], []],
+  );
+});
+
+test("Start prints the wizard's running lines, then its verdict and cost, and a kept verdict writes IPv6 on", async () => {
+  onNaa();
+  setField("net_device", NAA);
+  await tap(vradio("ipv6", "unknown"));
+  const during = await tapHeld(() => vtest("ipv6", "ipv6-start"), IPV6_ROUTE, true);
+  assert.deepEqual(
+    [during, printed("ipv6"), said(first(stepOf("ipv6"), "p", "stcost")), fieldOf("net_ipv6")],
+    [
+      STATION_COPY.ipv6.running,
+      [...STATION_COPY.ipv6.running, STATION_COPY.ipv6.confirmed],
+      STATION_COPY.ipv6.cost,
+      IPV6_ON,
+    ],
+  );
+});
+
+test("Start with the NAA not staying listed prints the wizard's failure line and leaves IPv4", async () => {
+  onNaa();
+  setField("net_device", NAA);
+  await tap(vradio("ipv6", "unknown"));
+  await tapHeld(() => vtest("ipv6", "ipv6-start"), IPV6_ROUTE, false);
+  assert.deepEqual([printed("ipv6").at(-1), fieldOf("net_ipv6")], [STATION_COPY.ipv6.failed, IPV4]);
+});
+
+test("No and Skip keep IPv4 without calling the check", async () => {
+  onNaa();
+  setField("net_ipv6", IPV6_ON);
+  await tap(vradio("ipv6", "no"));
+  const afterNo = fieldOf("net_ipv6");
+  setField("net_ipv6", IPV6_ON);
+  await tap(vradio("ipv6", "unknown"));
+  await tap(vtest("ipv6", "ipv6-skip"));
+  assert.deepEqual([afterNo, fieldOf("net_ipv6"), checks], [IPV4, IPV4, []]);
 });

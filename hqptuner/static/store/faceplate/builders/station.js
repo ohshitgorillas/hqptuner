@@ -33,8 +33,8 @@ export const NETWORK = "network";
 /** The device field of each backend the walk writes a device for. */
 export const DEVICE_FIELD = { [NETWORK]: "net_device", alsa: "alsa_device" };
 
-/** IPv4, the Discovery option a New station starts on. */
-const IPV4 = DISCOVERY[0].value;
+/** IPv4, the Discovery option a New station starts on, and +IPv6, the one a kept IPv6 check writes. */
+export const [IPV4, IPV6] = DISCOVERY.map((o) => o.value);
 
 /** The engine attributes the Hardware step writes. */
 const HARDWARE_ANSWERS = ["cuda", "multicore", "ecores", "cuda_dev", "cuda_cdev"];
@@ -48,6 +48,8 @@ export const typed = signal("");
 export const answers = signal(/** @type {Answers} */ ({}));
 /** The Hardware answers: the engine attributes, opened as the running engine holds them. */
 export const hardware = signal(/** @type {Answers} */ ({}));
+/** The answer each step's choice lines hold lit, by step id: a question's answer is not a config field, so never saved. */
+export const asked = signal(/** @type {Record<string, string>} */ ({}));
 /** The page showing: the overview, or a step's id. */
 export const page = signal(OVERVIEW);
 /** Whether the NAA bring-up is open on the Device step: the user's choice, or null while it opens by itself. */
@@ -97,6 +99,17 @@ export const fieldOf = (name) => answers.value[name] ?? copy.value?.[name] ?? ""
 export function setField(name, value) {
   if (name === "backend" && value !== fieldOf(name)) included.value = [];
   answers.value = { ...answers.value, [name]: value };
+}
+
+/**
+ * Light `answer` on step `id`'s choice lines.
+ *
+ * @param {string} id
+ * @param {string} answer
+ * @returns {void}
+ */
+export function ask(id, answer) {
+  asked.value = { ...asked.value, [id]: answer };
 }
 
 /**
@@ -213,6 +226,7 @@ export function discardCopy() {
   typed.value = opened.value.name;
   answers.value = opened.value.answers;
   hardware.value = opened.value.hardware;
+  asked.value = {};
   refused.value = false;
 }
 
