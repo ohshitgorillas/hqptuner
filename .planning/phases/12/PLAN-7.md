@@ -21,6 +21,8 @@ files:
   - tests/js/components/faceplate-builders/station-hardware.test.js
   - hqptuner/static/css/builder.css
   - .filepawl.toml
+  - hqptuner/static/store/faceplate/builders/station-checks.js
+  - tests/js/store/faceplate-builders/station-checks.test.js
 ---
 
 # Phase 12: Station builder - Plan 7: IPv6 to Hardware
