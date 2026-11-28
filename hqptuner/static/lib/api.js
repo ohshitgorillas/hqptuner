@@ -287,6 +287,16 @@ export const api = {
     /** @type {string} */ name,
     /** @type {{ source: string, answers: Record<string, string>, hardware?: Record<string, string> }} */ body,
   ) => send(`/api/preset/${encodeURIComponent(name)}`, "PUT", body),
+  // The Station builder's checks. Each is a POST that restarts or rescans the daemon, and answers its observation
+  // beside the readback that says the daemon is back on what it had.
+  checkRefreshDevices: () => send("/api/station/checks/refresh-devices", "POST"),
+  checkIpv6: (/** @type {{ naa: string }} */ body) => send("/api/station/checks/ipv6", "POST", body),
+  checkUsbListings: (/** @type {{ backend: string, first: string, second: string }} */ body) =>
+    send("/api/station/checks/usb-listings", "POST", body),
+  checkConnection: (/** @type {{ backend: string, device: string }} */ body) =>
+    send("/api/station/checks/connection", "POST", body),
+  checkDsd48: (/** @type {{ backend: string, device: string }} */ body) =>
+    send("/api/station/checks/dsd48", "POST", body),
   autoeq: () => getJSON("/api/autoeq"),
   uploadFilter: (/** @type {File} */ file) => upload("/api/matrix/filter", "file", file),
   matrixProfile: (/** @type {string} */ name) => send("/api/matrix/profile", "POST", { name }),

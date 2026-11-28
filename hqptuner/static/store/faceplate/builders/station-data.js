@@ -121,6 +121,7 @@ export const STATION_COPY = {
     "If there are multiple endpoints of the same device/style and you can't tell which is which (e.g., two Holo Reds on the same network), power the other(s) down and click Refresh devices so that only the correct device is left.",
     "If there is only one physical device but multiple listings, select both and we'll disambiguate them in a minute.",
   ],
+  checkFailed: "The check failed: ", // DRAFT
   listings: "Devices", // DRAFT
   include: "Include", // DRAFT
   noListings: "No devices listed.", // DRAFT
@@ -214,7 +215,6 @@ export const STATION_COPY = {
     got: "Got it.",
     cost: "Restarts the daemon twice on this device, then puts it back on the config it had. What is playing stops.", // DRAFT
     checking: "Checking which rates your hardware announces...", // DRAFT
-    failed: "The check could not finish.", // DRAFT
   },
   /** The Rates step: the block of what the hardware supports, and the wizard's note on a transport or DDC. */
   rates: {
