@@ -34,7 +34,7 @@ import {
 import { clearChecks, include } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { body } from "../../../../hqptuner/static/store/faceplate/view.js";
-import { elements, attr, text, classes } from "../../support/markup.js";
+import { elements, attr, text, classes, hasAttr } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
 import { fieldReading, heldReply, seedReadings } from "../../support/readings.js";
@@ -57,6 +57,10 @@ const BACKENDS = [
 
 /** The manual's paragraph for the backend setting, as the metadata the page serves holds it. */
 const BACKEND_MAN = "Where the sound is sent.";
+
+/** The manual's paragraphs for DAC bits and PCM gain compensation. */
+const BITS_MAN = "Where the DAC's noise floor sits.";
+const GAIN_MAN = "Evens the level between PCM and DSD.";
 
 /** The manual's paragraph for Discovery. */
 const DISCOVERY_MAN = "How the daemon finds NAAs.";
@@ -94,7 +98,10 @@ beforeEach(async () => {
       output: {
         backend: { label: "Backend", tooltip: BACKEND_MAN },
         ipv6: { label: "Discovery", tooltip: DISCOVERY_MAN },
+        dac_bits: { label: "DAC bits", tooltip: BITS_MAN },
+        dop: { label: "DSD support", tooltip: "" },
       },
+      volume: { gain_compensation: { label: "PCM gain compensation", tooltip: GAIN_MAN } },
     },
   };
   bringUp.value = false;
@@ -540,4 +547,69 @@ test("a device that announced nothing fixes nothing, and clears the limits a ear
   await tap(vradio("connection", "toslink"));
   await tapHeld(() => vradio("connection", "usb"), CONNECTION_ROUTE, null);
   assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{}, String(2 * 48000)]);
+});
+
+/** The wizard's known DAC bits values, as the manual lists them. */
+const KNOWN_BITS = ["20", "19", "18", "16"];
+
+/** The control named `label` on the step, by its accessible name. @param {string} id @param {string} label */
+const control = (id, label) => every(inside(stepOf(id)), "input").find((e) => attr(e, "aria-label") === label);
+
+/** Open the DAC bits · Gain step on ALSA with the copy sending native DSD or DoP. @param {boolean} dop */
+function onBits(dop) {
+  setField("backend", "alsa");
+  setField("alsa_dop", dop ? "1" : "0");
+  page.value = "bits";
+}
+
+test("the DAC bits step offers each of the manual's known values with one tap, beside the control and its paragraph", () => {
+  onBits(false);
+  setField("alsa_bits", "18");
+  const step = stepOf("bits");
+  assert.deepEqual(
+    [
+      every(inside(step), "button", "stknown").map((b) => said(b)),
+      attr(/** @type {never} */ (control("bits", "DAC bits")), "value"),
+      said(first(first(step, "div", "drow"), "div", "man")),
+    ],
+    [STATION_COPY.bits.values, "18", BITS_MAN],
+  );
+});
+
+test("a tap on a known value writes it into the copy's backend DAC bits and nothing else", async () => {
+  onBits(false);
+  const taps = seen(html`<${StepPage} id="bits" />`).filter((v) => isV(v, "button", "stknown"));
+  const written = [];
+  for (const t of taps) {
+    await tap(t);
+    written.push(fieldOf("alsa_bits"));
+  }
+  assert.deepEqual([written, w.stages], [KNOWN_BITS, []]);
+});
+
+test("PCM gain compensation is live with native DSD and grayed with its gray line without it", () => {
+  onBits(false);
+  const live = [
+    hasAttr(/** @type {never} */ (control("bits", "PCM gain compensation")), "disabled"),
+    every(inside(stepOf("bits")), "span", "gr").length,
+  ];
+  onBits(true);
+  const grayed = [
+    hasAttr(/** @type {never} */ (control("bits", "PCM gain compensation")), "disabled"),
+    every(inside(stepOf("bits")), "span", "gr").length,
+  ];
+  assert.deepEqual(
+    [live, grayed],
+    [
+      [false, 0],
+      [true, 1],
+    ],
+  );
+});
+
+test("a number typed into the PCM gain compensation box writes the copy", async () => {
+  onBits(false);
+  const box = seen(html`<${StepPage} id="bits" />`).find((v) => v.props?.["aria-label"] === "PCM gain compensation");
+  await fireNow(box, "onChange", { currentTarget: { value: "-3" } });
+  assert.equal(fieldOf("gain_comp"), "-3");
 });

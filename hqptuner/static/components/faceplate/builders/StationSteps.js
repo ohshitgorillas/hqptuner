@@ -36,7 +36,7 @@ import { rowOptions } from "../../../store/faceplate/drawer.js";
 import { labelHead } from "../drawer/controls.js";
 import { CheckLines, ran } from "./StationChecks.js";
 import { DeviceStep, parts } from "./StationDevice.js";
-import { RatesStep } from "./StationRates.js";
+import { BitsStep, RatesStep } from "./StationRates.js";
 
 /** The Name step's row: the name window over the copy's Name, beside the wizard's tips and its device line. */
 const nameRow = () => html`
@@ -239,6 +239,7 @@ const ROWS = {
   usb: usbRow,
   connection: connectionRow,
   rates: () => html`<${RatesStep} />`,
+  bits: () => html`<${BitsStep} />`,
 };
 
 /**

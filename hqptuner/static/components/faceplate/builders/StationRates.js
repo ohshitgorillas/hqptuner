@@ -3,8 +3,10 @@
 // paragraphs, bound to the copy. The 48k-family DSD check runs on its button and prints the wizard's block of what the
 // hardware supports, its verdict as the block's 48kHz DSD line. Nothing here reaches the shared pending buffer.
 
-import { html } from "../../../lib/dom.js";
+import { html, TypedInput } from "../../../lib/dom.js";
 import { truthy } from "../../../lib/coerce.js";
+import { committed } from "../../../model/store/bounds.js";
+import { field } from "../../../store/core/readings.js";
 import { schema } from "../../../store/schema.js";
 import { describe } from "../../../store/prose.js";
 import { DSD_RATES, PCM_RATES } from "../../../store/schema/options.js";
@@ -13,7 +15,7 @@ import { checkOf } from "../../../store/faceplate/builders/station-checks.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
 import { backendKey, deviceField, fieldOf, limits, setField } from "../../../store/faceplate/builders/station.js";
 import { rowOptions } from "../../../store/faceplate/drawer.js";
-import { labelHead, segButtons } from "../drawer/controls.js";
+import { grayLine, labelHead, segButtons } from "../drawer/controls.js";
 import { RateDial } from "../drawers/output/RateDial.js";
 import { CheckLines, ran } from "./StationChecks.js";
 
@@ -117,6 +119,70 @@ export function RatesStep() {
       </div>
       <${CheckLines} kind="dsd48" cost=${STATION_COPY.connection.cost} />
       ${checkOf("dsd48").phase === "done" ? html`<${Block} />` : null}
+    </div>
+  `;
+}
+
+/** The gray line PCM gain compensation gives while the copy holds no native DSD. // DRAFT */
+const GAIN_GRAY = "Only when native DSD is possible.";
+
+/**
+ * A number box bound to the copy: the copy's value in, a typed number committed inside the field's bounds out.
+ *
+ * @param {string} key  the setting, as the daemon's form names it
+ * @param {string} label  the box's accessible name
+ * @param {boolean} off  grayed and disabled
+ */
+function copyNumber(key, label, off) {
+  const bounds = field(key).value.bounds;
+  return html`
+    <div class="num">
+      <${TypedInput}
+        type="number"
+        class=${off ? "vfd grayed" : "vfd"}
+        aria-label=${label}
+        value=${fieldOf(key)}
+        min=${bounds?.min}
+        max=${bounds?.max}
+        step=${bounds?.step}
+        disabled=${off}
+        onChange=${(/** @type {{ currentTarget: { value: string } }} */ e) => {
+          const value = committed(e.currentTarget.value, bounds ?? null);
+          return value === null ? undefined : setField(key, value);
+        }}
+      />
+      ${schema[key].unit ? html`<span class="u">${schema[key].unit}</span>` : null}
+    </div>
+  `;
+}
+
+/** One of the manual's known DAC bits values: its line, one tap writing the number it ends on. @param {string} line */
+const knownBits = (line) => html`
+  <button type="button" class="btn xs stknown" onClick=${() => setField(backendKey("bits"), line.slice(line.lastIndexOf(" ") + 1))}>
+    ${line}
+  </button>
+`;
+
+/** The DAC bits · Gain step's rows: DAC bits with the manual's known values, then PCM gain compensation. */
+export function BitsStep() {
+  const bits = describe(schema[backendKey("bits")], backendKey("bits"));
+  const gain = describe(schema.gain_comp, "gain_comp");
+  const gated = truthy(fieldOf(backendKey("dop")));
+  return html`
+    <div class="drow" data-field="bits">
+      <div class="ctl">${labelHead(bits.label)} ${copyNumber(backendKey("bits"), bits.label, false)}</div>
+      <div class="man"><p>${bits.tooltip}</p></div>
+    </div>
+    <div class="drow drow-full" data-field="known">
+      <p class="stinstr">${STATION_COPY.bits.known}</p>
+      <div class="dact">${STATION_COPY.bits.values.map(knownBits)}</div>
+    </div>
+    <div class="drow" data-field="gain">
+      <div class="ctl">
+        ${labelHead(gain.label)} ${copyNumber("gain_comp", gain.label, gated)}
+        ${grayLine(gated ? GAIN_GRAY : "", { drawer: "output", tab: "format" })}
+      </div>
+      <div class="man"><p>${gain.tooltip}</p></div>
     </div>
   `;
 }
