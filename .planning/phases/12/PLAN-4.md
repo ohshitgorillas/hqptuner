@@ -5,14 +5,16 @@ depends_on: [1, 3]
 requirements:
   - STAT-01
 files:
+  - hqptuner/core/checks/__init__.py
+  - hqptuner/core/checks/checkbracket.py
   - hqptuner/core/checkbracket.py
   - tests/core/test_check_bracket.py
-  - hqptuner/core/rescanbracket.py
+  - hqptuner/core/checks/rescanbracket.py
   - tests/core/test_rescan_bracket.py
-  - hqptuner/core/netchecks.py
+  - hqptuner/core/checks/netchecks.py
   - tests/core/test_naa_bringup.py
   - tests/core/test_ipv6_check.py
-  - hqptuner/core/usbcheck.py
+  - hqptuner/core/checks/usbcheck.py
   - tests/core/test_usb_listings.py
   - hqptuner/api/routes/stations.py
   - tests/api/errors/test_station_check_routes.py
@@ -47,7 +49,7 @@ A user can build a station from scratch in the Station builder, change one, and 
 
 ### Task 1: The restore bracket puts back the running config and confirms it
 
-- **Files:** hqptuner/core/checkbracket.py, tests/core/test_check_bracket.py
+- **Files:** hqptuner/core/checks/checkbracket.py, tests/core/test_check_bracket.py
 - **Reads:** hqptuner/presets/presetlane.py#save, hqptuner/presets/presetlane.py#load, hqptuner/presets/realized.py#realized_config, hqptuner/conf/engineconf.py#base_config_xml, hqptuner/conf/presetconf.py#apply_edits, hqptuner/conf/presetzip.py#restore_zip_with_working, hqptuner/presets/presetops.py#PresetOps, hqptuner/presets/fileconfig.py, hqptuner/lanes/settle.py, hqptuner/core/manager.py, tests/support/fake_http.py, docs/spec/testing.md
 - **Decisions:** D-11, D-12, D-01
 - **Action:** Tests first, against `tests/support/fake_http.py`, run red. Behavior: given the config fields a check needs changed and the observation it makes, the bracket takes a safety backup (as `PresetOps.persist_backup_for_apply` does), captures the realized running config, restores it with the check's fields written over it (restart), awaits ready, runs the observation, then restores the captured config (restart), awaits ready, re-reads the file config and answers, as one typed result, the observation's answer beside whether every field the check changed reads its before-value again (and which do not). The restore back runs even when the observation raised, and the error then propagates after it. Checks are serialized: a second check started while one runs waits until the first has restored and read back, then captures, so it can never capture the first check's probe config as "before"; it is never refused (D-01). No idle gate.
@@ -55,32 +57,32 @@ A user can build a station from scratch in the Station builder, change one, and 
 
 ### Task 2: The rescan bracket puts back the live settings a rescan drops
 
-- **Files:** hqptuner/core/rescanbracket.py, tests/core/test_rescan_bracket.py
-- **Reads:** hqptuner/core/engineread.py#refresh_devices, hqptuner/lanes/live/snapshot.py#live_snapshot, hqptuner/lanes/live/lane.py#apply_preset, hqptuner/presets/livesnapshots.py#apply, hqptuner/core/checkbracket.py, tests/support/fake_control.py, tests/support/fake_http.py
+- **Files:** hqptuner/core/checks/rescanbracket.py, tests/core/test_rescan_bracket.py
+- **Reads:** hqptuner/core/engineread.py#refresh_devices, hqptuner/lanes/live/snapshot.py#live_snapshot, hqptuner/lanes/live/lane.py#apply_preset, hqptuner/presets/livesnapshots.py#apply, hqptuner/core/checks/checkbracket.py, tests/support/fake_control.py, tests/support/fake_http.py
 - **Decisions:** D-11, D-12, D-01
 - **Action:** Tests first, against the fake daemons, run red. Behavior: the bracket captures the live settings the engine runs (`live_snapshot`), rescans through `engineread.refresh_devices` (restart, forms refetched), runs the observation on the refreshed forms, then puts the captured live settings back through `lane.apply_preset` and answers, as one typed result, the observation's answer beside the live apply's readback report. When the engine's chain is unknown (`ChainUnknownError`) there is nothing to capture; the rescan still runs and the result says no live settings were put back. It shares Task 1's serialization, so a rescan never runs inside another check's bracket. No idle gate.
 - **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/core/test_rescan_bracket.py` prints `exit=0`, and the file fails at the base. Testing scope: one rescan reaching the fake HTTP daemon, the fake control daemon's State afterwards carrying the captured live values, the unknown-chain case rescanning with nothing put back, a rescan and a restore bracket started together running one after the other; stop there.
 
 ### Task 3: NAA bring-up answers the network listings after Refresh devices
 
-- **Files:** hqptuner/core/netchecks.py, tests/core/test_naa_bringup.py
-- **Reads:** hqptuner/core/rescanbracket.py, hqptuner/conf/httpforms.py, hqptuner/fields/query.py#device_field, hqptuner/static/store/faceplate/drawers/output.js#deviceView, docs/spec/wizard/wizard.md
+- **Files:** hqptuner/core/checks/netchecks.py, tests/core/test_naa_bringup.py
+- **Reads:** hqptuner/core/checks/rescanbracket.py, hqptuner/conf/httpforms.py, hqptuner/fields/query.py#device_field, hqptuner/static/store/faceplate/drawers/output.js#deviceView, docs/spec/wizard/wizard.md
 - **Decisions:** D-12, D-11, D-16
 - **Action:** Tests first, run red. Behavior: the bring-up runs Task 2's rescan bracket and answers the network device listings the refreshed `/config` form offers for `net_device`, in the daemon's order (the engine is the enumeration authority), each as the daemon names it; an empty list is an answer, not an error (the builder opens the bring-up on its own when an NAA backend lists nothing). The grouping by host is the frontend's, as `deviceView` does it today.
 - **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/core/test_naa_bringup.py` prints `exit=0`, and the file fails at the base. Testing scope: the listings the fake's refreshed form offers, an empty list answered as empty; the bracket is Task 2's; stop there.
 
 ### Task 4: The IPv6 check keeps IPv6 only if the NAA stays listed
 
-- **Files:** hqptuner/core/netchecks.py, tests/core/test_ipv6_check.py
-- **Reads:** hqptuner/core/checkbracket.py, hqptuner/fields/register.py, hqptuner/static/store/schema/options.js#DISCOVERY, docs/spec/wizard/wizard.md, tests/support/fake_config_xml.py
+- **Files:** hqptuner/core/checks/netchecks.py, tests/core/test_ipv6_check.py
+- **Reads:** hqptuner/core/checks/checkbracket.py, hqptuner/fields/register.py, hqptuner/static/store/schema/options.js#DISCOVERY, docs/spec/wizard/wizard.md, tests/support/fake_config_xml.py
 - **Decisions:** D-13, D-11, D-01
 - **Action:** Tests first, run red. Behavior: given the station's NAA listing, the check runs Task 1's restore bracket with the network backend and `net_ipv6` on as the probe config; its observation is whether that listing is among the `net_device` listings the restarted daemon offers. It answers kept (the listing stayed: the builder writes IPv6 on) or not kept (the builder keeps IPv4), and in both cases the running config reads its before-value of `net_ipv6` and `backend` afterwards, confirmed by the bracket's readback. Read the `net_ipv6` values from the register and the Discovery options, never a literal guessed here. Before writing, look up IPv6 discovery with the hqpdoc tools (`hqp_find` "IPv6"); the readme gives only "Enable/disable IPv6 support", so the check restarts as the wizard says rather than rescanning (flagged assumption).
 - **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/core/test_ipv6_check.py` prints `exit=0`, and the file fails against Task 3's tree. Testing scope: kept when the fake lists the NAA under IPv6, not kept when it does not, the fake's `net_ipv6` reading IPv4 again after a failed check that started on IPv4; stop there.
 
 ### Task 5: The USB listings check keeps the listing that went
 
-- **Files:** hqptuner/core/usbcheck.py, tests/core/test_usb_listings.py
-- **Reads:** hqptuner/core/rescanbracket.py, hqptuner/fields/query.py#device_field, docs/spec/wizard/wizard.md, docs/spec/faceplate.md, docs/spec/testing.md
+- **Files:** hqptuner/core/checks/usbcheck.py, tests/core/test_usb_listings.py
+- **Reads:** hqptuner/core/checks/rescanbracket.py, hqptuner/fields/query.py#device_field, docs/spec/wizard/wizard.md, docs/spec/faceplate.md, docs/spec/testing.md
 - **Decisions:** D-02, D-15, D-11
 - **Action:** Tests first, run red. Plan the split first: a pure verdict function takes the two listings and the listings offered after the rescan and returns one typed verdict: the station's device (exactly one of the two gone: the one that went, D-02), or the failure naming both gone or neither gone. The check runs Task 2's rescan bracket for the station's backend and applies the verdict to the device listings of that backend's device field (`query.device_field`). It stores nothing about either listing (D-15). `docs/spec/wizard/wizard.md` §1.5 says the reverse of D-02; D-02 binds, and the wizard text is not edited here.
 - **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/core/test_usb_listings.py` prints `exit=0`, and the file fails at the base. Testing scope: the verdict for first-gone, second-gone, both-gone and neither-gone (one parametrized case each), and one check run against the fake whose rescan drops one listing answering that listing; stop there.

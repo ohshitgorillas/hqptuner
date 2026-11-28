@@ -5,7 +5,7 @@ depends_on: [4]
 requirements:
   - STAT-01
 files:
-  - hqptuner/core/limitchecks.py
+  - hqptuner/core/checks/limitchecks.py
   - tests/core/test_connection_check.py
   - tests/core/test_dsd48_check.py
   - hqptuner/api/routes/stations.py
@@ -40,16 +40,16 @@ A user can build a station from scratch in the Station builder, change one, and 
 
 ### Task 1: The Connection check reads the station device's announced limits
 
-- **Files:** hqptuner/core/limitchecks.py, tests/core/test_connection_check.py
-- **Reads:** hqptuner/core/checkbracket.py, hqptuner/engine/devicecaps.py#DeviceCaps, hqptuner/engine/devicecaps.py#caps_for, hqptuner/core/engineread.py#refresh_device_caps, hqptuner/fields/query.py#device_field, tests/support/fake_http.py, docs/spec/wizard/wizard.md
+- **Files:** hqptuner/core/checks/limitchecks.py, tests/core/test_connection_check.py
+- **Reads:** hqptuner/core/checks/checkbracket.py, hqptuner/engine/devicecaps.py#DeviceCaps, hqptuner/engine/devicecaps.py#caps_for, hqptuner/core/engineread.py#refresh_device_caps, hqptuner/fields/query.py#device_field, tests/support/fake_http.py, docs/spec/wizard/wizard.md
 - **Decisions:** D-14, D-11, D-12, D-01
 - **Action:** Tests first, against `tests/support/fake_http.py` with a `/log` table carrying an announcement, run red. Behavior: given the station's backend and device, the check runs Plan 4's restore bracket with that backend and device as the probe config; its observation is a forced log read (no held text) and `devicecaps.caps_for` for that device. It answers the announced PCM and DSD rates, or "announced nothing" when the log holds no announcement for that device; the bracket's readback shows backend and device back to their before-values. A single read after ready, no polling on a clock (`docs/spec/testing.md` rule 7). Coax and Toslink answers never call it: their limits are fixed by the answer (the builder's, Plan 7).
 - **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/core/test_connection_check.py` prints `exit=0`, and the file fails at the base. Testing scope: the announced rates answered, "announced nothing" for a log without that device's block and for one naming another device, the fake's backend and device back after; stop there.
 
 ### Task 2: The 48k-family DSD check answers yes or no
 
-- **Files:** hqptuner/core/limitchecks.py, tests/core/test_dsd48_check.py
-- **Reads:** hqptuner/core/limitchecks.py, hqptuner/engine/devicecaps.py#DeviceCaps, docs/spec/wizard/wizard.md
+- **Files:** hqptuner/core/checks/limitchecks.py, tests/core/test_dsd48_check.py
+- **Reads:** hqptuner/core/checks/limitchecks.py, hqptuner/engine/devicecaps.py#DeviceCaps, docs/spec/wizard/wizard.md
 - **Decisions:** D-14, D-11, D-12
 - **Action:** Tests first, run red. Plan the split first: a pure function takes announced DSD rates and returns whether any is 48k-family (a whole multiple of 48000 times 64). The check runs the same bracket and log read as Task 1 for the station's device and answers yes, no, or "announced nothing". Share Task 1's bracket and read rather than copying them (jscpd gates at 2.3%).
 - **Verify:** `scripts/gate.sh .venv/bin/pytest -m "not live" -q tests/core/test_dsd48_check.py` prints `exit=0`, and the new tests fail against Task 1's tree. Testing scope: the pure function on a 44.1k-only list, a list with a 48k-family rate and an empty list; one check run against the fake answering yes; stop there.

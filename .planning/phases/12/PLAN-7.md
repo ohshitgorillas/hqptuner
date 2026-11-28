@@ -68,7 +68,7 @@ A user can build a station from scratch in the Station builder, change one, and 
 ### Task 3: The USB listings step writes the listing that went
 
 - **Files:** hqptuner/static/components/faceplate/builders/StationSteps.js, tests/js/components/faceplate-builders/station-steps.test.js
-- **Reads:** hqptuner/static/components/faceplate/builders/StationChecks.js, hqptuner/core/usbcheck.py, docs/spec/faceplate.md
+- **Reads:** hqptuner/static/components/faceplate/builders/StationChecks.js, hqptuner/core/checks/usbcheck.py, docs/spec/faceplate.md
 - **Decisions:** D-02, D-15, D-01
 - **Action:** Component tests first, run red. Behavior: with two listings included, the step shows the instruction to unplug the DAC and the check's button; a tap runs the USB listings check with the two listings; on the device verdict the copy's device becomes the listing that went (D-02) and the step reads that device; on either failure verdict the step prints the failure line naming which (both gone, neither gone) and the device stays unset. Nothing records a hidden listing (D-15).
 - **Verify:** `scripts/gate.sh node --import ./tests/js/support/vendor-resolve.js --test tests/js/components/faceplate-builders/station-steps.test.js` prints `exit=0`, and the new tests fail against Task 2's tree. Testing scope: the device verdict writing the listing that went, each failure verdict leaving the device unset; stop there.
@@ -76,7 +76,7 @@ A user can build a station from scratch in the Station builder, change one, and 
 ### Task 4: The Connection step runs the check or fixes the limits
 
 - **Files:** hqptuner/static/model/builders/station.js, tests/js/model/builders/station.test.js, hqptuner/static/components/faceplate/builders/StationSteps.js, tests/js/components/faceplate-builders/station-steps.test.js
-- **Reads:** hqptuner/static/model/builders/station.js, hqptuner/static/store/faceplate/drawers/output.js#dialView, hqptuner/core/limitchecks.py, docs/spec/wizard/wizard.md
+- **Reads:** hqptuner/static/model/builders/station.js, hqptuner/static/store/faceplate/drawers/output.js#dialView, hqptuner/core/checks/limitchecks.py, docs/spec/wizard/wizard.md
 - **Decisions:** D-14, D-18, D-01
 - **Action:** Tests first, run red. In the model, the limits each answer fixes, as a value: coax (AES/EBU or S/PDIF) 4x PCM and DSD64 via DoP; Toslink 2x PCM and no DSD; and, for USB or I2S, the limits the Connection check's answer announces (an "announced nothing" answer fixes nothing, so the dial stays whole). Rates are read from the dial's tiers, never written as literals. The step offers the wizard's three answers as choice lines; USB or I2S runs the Connection check through the check-lines component; every answer writes the limits it fixes into the copy, which Task 5's dial hatches beyond.
 - **Verify:** `scripts/gate.sh node --import ./tests/js/support/vendor-resolve.js --test tests/js/model/builders/station.test.js tests/js/components/faceplate-builders/station-steps.test.js` prints `exit=0`, and the new tests fail against Task 3's tree. Testing scope: the model's limits for each answer and for an announced and an unannounced check answer; the step running the check only for USB or I2S; stop there.
