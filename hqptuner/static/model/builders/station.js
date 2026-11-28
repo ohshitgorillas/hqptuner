@@ -53,3 +53,55 @@ export const nextOf = (id, facts) => nextStep(STEP_IDS, STEP_IDS.indexOf(id), (s
  * @returns {string}
  */
 export const backOf = (id, facts) => prevStep(STEP_IDS, STEP_IDS.indexOf(id), (s) => isSkipped(s, facts));
+
+/** The 48k base every dial tier is a multiple of, in Hz. */
+const BASE = 48000;
+
+/** The multiple of the base each fixed Connection answer carries per band; 0 is a band that carries none. */
+const FIXED = { coax: { pcm: 4, sdm: 64 }, toslink: { pcm: 2, sdm: 0 } };
+
+/** DoP carries one DSD bit per carrier bit at 16 carrier bits per sample, so a DSD rate rides a PCM rate a sixteenth of it. */
+const DOP_DIVISOR = 16;
+
+/**
+ * Whether `list` holds a tier's 48k member or its 44.1k twin.
+ *
+ * @param {number[]} list  announced rates, integer Hz
+ * @param {number} hz  the tier's 48k member
+ * @returns {boolean}
+ */
+const carries = (list, hz) => list.includes(hz) || list.includes(Math.round((hz * 44100) / BASE));
+
+/**
+ * @typedef {object} Limits  the highest tier of each band a connection carries, as the 48k member's Hz; 0 for a band it
+ *   carries none of, and a band left out is not limited
+ * @property {number} [pcm]
+ * @property {number} [sdm]
+ */
+
+/**
+ * The rate limits a Connection answer fixes. Coax and Toslink fix them themselves. USB or I2S takes the highest tier of
+ * each band the device announced, either member of a tier counting and, with DoP on, a DSD tier whose PCM carrier was
+ * announced; a device that announced nothing fixes nothing.
+ *
+ * @param {string} answer  `usb`, `coax` or `toslink`
+ * @param {{ pcm: string[], sdm: string[] }} tiers  the dial's menus, each tier's 48k member, lowest first
+ * @param {{ pcm_rates: number[], dsd_rates: number[] } | null} [caps]  what the Connection check announced
+ * @param {boolean} [dop]  whether the copy sends DSD over PCM
+ * @returns {Limits}
+ */
+export function limitsOf(answer, tiers, caps = null, dop = false) {
+  const fixed = FIXED[/** @type {keyof typeof FIXED} */ (answer)];
+  if (fixed) {
+    const at = (/** @type {"pcm" | "sdm"} */ band) =>
+      Number(tiers[band].find((v) => Number(v) === fixed[band] * BASE) ?? 0);
+    return { pcm: at("pcm"), sdm: at("sdm") };
+  }
+  if (!caps) return {};
+  const top = (/** @type {"pcm" | "sdm"} */ band, /** @type {(hz: number) => boolean} */ reach) =>
+    Number(tiers[band].filter((v) => reach(Number(v))).at(-1) ?? 0);
+  return {
+    pcm: top("pcm", (hz) => carries(caps.pcm_rates, hz)),
+    sdm: top("sdm", (hz) => carries(caps.dsd_rates, hz) || (dop && carries(caps.pcm_rates, hz / DOP_DIVISOR))),
+  };
+}

@@ -25,6 +25,7 @@ import { DISCOVERY } from "../../../../hqptuner/static/store/schema/options.js";
 import {
   bringUp,
   fieldOf,
+  limits,
   page,
   pick,
   setField,
@@ -472,4 +473,71 @@ test("each failure verdict prints the line naming which and writes no device", a
     [STATION_COPY.usb.failed(STATION_COPY.usb.bothGone), true],
     [STATION_COPY.usb.failed(STATION_COPY.usb.neitherGone), true],
   ]);
+});
+
+const CONNECTION_ROUTE = "/api/station/checks/connection";
+const DAC = "hw:CARD=Dac,DEV=0";
+
+/** What a DAC announces: PCM to 8x through the 44.1k member of 8x, DSD to DSD128. */
+const ANNOUNCED = {
+  device: DAC,
+  pcm_rates: [44100, 48000, 88200, 96000, 176400, 192000, 352800],
+  dsd_rates: [2822400, 3072000, 5644800, 6144000],
+};
+
+/** Open the Connection step on ALSA with a device in the copy. */
+function onConnection() {
+  setField("backend", "alsa");
+  setField("alsa_device", DAC);
+  page.value = "connection";
+}
+
+test("the Connection step offers the wizard's three answers", () => {
+  onConnection();
+  assert.deepEqual(
+    every(inside(stepOf("connection")), "div", "chline").map((l) => [attr(l, "data-v"), said(first(l, "span", "chn"))]),
+    [
+      ["usb", STATION_COPY.connection.answers.usb],
+      ["coax", STATION_COPY.connection.answers.coax],
+      ["toslink", STATION_COPY.connection.answers.toslink],
+    ],
+  );
+});
+
+test("coax and Toslink fix the limits themselves, writing them as the copy's rates and hatching beyond them", async () => {
+  onConnection();
+  await tap(vradio("connection", "coax"));
+  const coax = [limits.value, fieldOf("pcm_rate"), fieldOf("sdm_rate")];
+  await tap(vradio("connection", "toslink"));
+  assert.deepEqual(
+    [coax, [limits.value, fieldOf("pcm_rate")], checks],
+    [
+      [{ pcm: 4 * 48000, sdm: 64 * 48000 }, String(4 * 48000), String(64 * 48000)],
+      [{ pcm: 2 * 48000, sdm: 0 }, String(2 * 48000)],
+      [],
+    ],
+  );
+});
+
+test("USB or I2S runs the Connection check on the copy's device and its answer sets the limits", async () => {
+  onConnection();
+  const during = await tapHeld(() => vradio("connection", "usb"), CONNECTION_ROUTE, ANNOUNCED);
+  assert.deepEqual(
+    [checks, during, printed("connection"), limits.value, fieldOf("pcm_rate"), fieldOf("sdm_rate")],
+    [
+      [{ at: CONNECTION_ROUTE, body: { backend: "alsa", device: DAC } }],
+      [STATION_COPY.connection.checking],
+      [STATION_COPY.connection.checking, STATION_COPY.connection.got],
+      { pcm: 8 * 48000, sdm: 128 * 48000 },
+      String(8 * 48000),
+      String(128 * 48000),
+    ],
+  );
+});
+
+test("a device that announced nothing fixes nothing, and clears the limits a earlier answer fixed", async () => {
+  onConnection();
+  await tap(vradio("connection", "toslink"));
+  await tapHeld(() => vradio("connection", "usb"), CONNECTION_ROUTE, null);
+  assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{}, String(2 * 48000)]);
 });

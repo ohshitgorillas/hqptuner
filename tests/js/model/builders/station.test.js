@@ -8,7 +8,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { OVERVIEW } from "../../../../hqptuner/static/model/builders/builder.js";
-import { STEP_IDS, isSkipped, nextOf, backOf } from "../../../../hqptuner/static/model/builders/station.js";
+import { STEP_IDS, isSkipped, nextOf, backOf, limitsOf } from "../../../../hqptuner/static/model/builders/station.js";
+import { DSD_RATES, PCM_RATES } from "../../../../hqptuner/static/store/schema/options.js";
 
 /** The walk as the spec lists it. */
 const SPEC_ORDER = ["name", "backend", "device", "ipv6", "usb", "connection", "rates", "bits", "volume", "hardware"];
@@ -71,4 +72,42 @@ test("Back from Connection steps over a skipped IPv6 and USB to Device, and stop
 
 test("Next from the last step and Back from the first both land on the Overview", () => {
   assert.deepEqual([nextOf("hardware", facts(true, 2)), backOf("name", facts(true, 2))], [OVERVIEW, OVERVIEW]);
+});
+
+/** The dial's two menus, as the menu values the dial lists. */
+const TIERS = { pcm: PCM_RATES.map((o) => o.value), sdm: DSD_RATES.map((o) => o.value) };
+
+/** What a device announces, in integer Hz: both members of each tier it can carry. */
+const ANNOUNCED = {
+  pcm_rates: [44100, 48000, 88200, 96000, 176400, 192000, 352800],
+  dsd_rates: [2822400, 3072000, 5644800, 6144000],
+};
+
+test("coax fixes 4x PCM and DSD64, and Toslink fixes 2x PCM and no DSD", () => {
+  assert.deepEqual(
+    [limitsOf("coax", TIERS), limitsOf("toslink", TIERS)],
+    [
+      { pcm: 4 * 48000, sdm: 64 * 48000 },
+      { pcm: 2 * 48000, sdm: 0 },
+    ],
+  );
+});
+
+test("USB or I2S fixes the highest tier of each band the device announced, either member of a tier counting", () => {
+  assert.deepEqual(limitsOf("usb", TIERS, ANNOUNCED), { pcm: 8 * 48000, sdm: 128 * 48000 });
+});
+
+test("a device announcing no DSD carries none, unless DoP rides on a PCM carrier the device announced", () => {
+  const caps = { pcm_rates: ANNOUNCED.pcm_rates, dsd_rates: [] };
+  assert.deepEqual(
+    [limitsOf("usb", TIERS, caps), limitsOf("usb", TIERS, caps, true)],
+    [
+      { pcm: 8 * 48000, sdm: 0 },
+      { pcm: 8 * 48000, sdm: 128 * 48000 },
+    ],
+  );
+});
+
+test("USB or I2S with nothing announced fixes nothing, so the dial stays whole", () => {
+  assert.deepEqual(limitsOf("usb", TIERS, null), {});
 });

@@ -50,6 +50,8 @@ export const answers = signal(/** @type {Answers} */ ({}));
 export const hardware = signal(/** @type {Answers} */ ({}));
 /** The answer each step's choice lines hold lit, by step id: a question's answer is not a config field, so never saved. */
 export const asked = signal(/** @type {Record<string, string>} */ ({}));
+/** The rate limits the Connection answer fixed, hatched beyond on the Rates step's dial; empty while it fixed none. */
+export const limits = signal(/** @type {import("../../../model/builders/station.js").Limits} */ ({}));
 /** The page showing: the overview, or a step's id. */
 export const page = signal(OVERVIEW);
 /** Whether the NAA bring-up is open on the Device step: the user's choice, or null while it opens by itself. */
@@ -102,6 +104,19 @@ export function setField(name, value) {
 }
 
 /**
+ * Fix the rate limits `fixed` names: the dial hatches beyond them and each band's rate is written at its limit. A band
+ * with no limit, or one that carries none, writes no rate.
+ *
+ * @param {import("../../../model/builders/station.js").Limits} fixed
+ * @returns {void}
+ */
+export function setLimits(fixed) {
+  limits.value = fixed;
+  if (fixed.pcm) setField("pcm_rate", String(fixed.pcm));
+  if (fixed.sdm) setField("sdm_rate", String(fixed.sdm));
+}
+
+/**
  * Light `answer` on step `id`'s choice lines.
  *
  * @param {string} id
@@ -146,6 +161,14 @@ export const facts = () => ({ network: fieldOf("backend") === NETWORK, listed: i
  * @returns {boolean}
  */
 export const skipped = (id) => isSkipped(id, facts());
+
+/**
+ * The setting `suffix` of the backend the copy is on: `net_dop` on the network backend, `alsa_dop` otherwise.
+ *
+ * @param {string} suffix
+ * @returns {string}
+ */
+export const backendKey = (suffix) => `${fieldOf("backend") === NETWORK ? "net" : "alsa"}_${suffix}`;
 
 /** The device field of the backend the copy is on; empty where the backend lists no devices. */
 export const deviceField = () => /** @type {Record<string, string>} */ (DEVICE_FIELD)[fieldOf("backend")] ?? "";
@@ -227,6 +250,7 @@ export function discardCopy() {
   answers.value = opened.value.answers;
   hardware.value = opened.value.hardware;
   asked.value = {};
+  limits.value = {};
   refused.value = false;
 }
 

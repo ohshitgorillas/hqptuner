@@ -5,8 +5,10 @@
 
 import { html } from "../../../lib/dom.js";
 import { OVERVIEW } from "../../../model/builders/builder.js";
-import { STEP_IDS, backOf, nextOf } from "../../../model/builders/station.js";
+import { STEP_IDS, backOf, limitsOf, nextOf } from "../../../model/builders/station.js";
+import { truthy } from "../../../lib/coerce.js";
 import { schema } from "../../../store/schema.js";
+import { DSD_RATES, PCM_RATES } from "../../../store/schema/options.js";
 import { describe } from "../../../store/prose.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
 import { clearChecks } from "../../../store/faceplate/builders/station-checks.js";
@@ -15,6 +17,7 @@ import {
   IPV6,
   ask,
   asked,
+  backendKey,
   deviceField,
   facts,
   fieldOf,
@@ -22,6 +25,7 @@ import {
   openBringUp,
   railReading,
   setField,
+  setLimits,
   setName,
   show,
   skipped,
@@ -191,8 +195,49 @@ const usbRow = () => html`
   </div>
 `;
 
+/** The dial's menus, each tier's 48k member, which the Connection answers' limits are read from. */
+const TIERS = { pcm: PCM_RATES.map((o) => o.value), sdm: DSD_RATES.map((o) => o.value) };
+
+/**
+ * A Connection answer picked: coax and Toslink fix the limits themselves; USB or I2S runs the Connection check on the
+ * copy's device and the limits are what it announced, none when it announced nothing.
+ *
+ * @param {string} v
+ * @returns {Promise<void> | void}
+ */
+function pickConnection(v) {
+  clearChecks();
+  ask("connection", v);
+  if (v !== "usb") return setLimits(limitsOf(v, TIERS));
+  const body = { backend: fieldOf("backend"), device: fieldOf(deviceField()) };
+  return ran("connection", body, (caps) => setLimits(limitsOf(v, TIERS, caps, truthy(fieldOf(backendKey("dop"))))));
+}
+
+/** The Connection step's row: the wizard's three answers, and for USB or I2S the check's lines. */
+function connectionRow() {
+  const cur = asked.value.connection ?? "";
+  const answers = /** @type {Record<string, string>} */ (STATION_COPY.connection.answers);
+  const lines = Object.keys(answers).map((v) => ({ v, label: answers[v] }));
+  return html`
+    <div class="drow drow-full pbchoice stchoice" data-field="connection">
+      <div class="ctl">${labelHead(STATION_COPY.steps.connection.title)}</div>
+      <div class="chlist" role="radiogroup" aria-label=${STATION_COPY.steps.connection.title}>
+        ${lines.map((l) => choiceLine(l, l.v === cur, pickConnection))}
+      </div>
+      ${cur === "usb" ? html`<${CheckLines} kind="connection" cost=${STATION_COPY.connection.cost} />` : null}
+    </div>
+  `;
+}
+
 /** Each step's rows. @type {Record<string, () => unknown>} */
-const ROWS = { name: nameRow, backend: backendRow, device: () => html`<${DeviceStep} />`, ipv6: ipv6Row, usb: usbRow };
+const ROWS = {
+  name: nameRow,
+  backend: backendRow,
+  device: () => html`<${DeviceStep} />`,
+  ipv6: ipv6Row,
+  usb: usbRow,
+  connection: connectionRow,
+};
 
 /**
  * A page's title row in the section header grammar, its count after the name, the close at its end.
