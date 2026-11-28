@@ -14,6 +14,8 @@ files:
   - docs/spec/api.md
   - hqptuner/engine/devicecaps.py
   - tests/engine/test_devicecaps.py
+  - hqptuner/core/checks/checkbracket.py
+  - tests/core/test_check_bracket.py
 ---
 
 # Phase 12: Station builder - Plan 5: The device limit checks
