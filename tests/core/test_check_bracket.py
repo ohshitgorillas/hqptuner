@@ -7,15 +7,20 @@ this file holds what the bracket owes every check: the probe is what the observa
 what the daemon is left on, a disagreement on the way back is named field by field, and two checks never overlap.
 """
 
-import asyncio
-from typing import Any
+from __future__ import annotations
 
+import asyncio
+from typing import TYPE_CHECKING, Any
+
+import httpx
 import pytest
 
 from hqptuner.conf import engineconf, presetconf
 from hqptuner.conf.presetconf import UnknownFieldError
 from hqptuner.core.checks import checkbracket
-from hqptuner.core.manager import ConnectionManager
+
+if TYPE_CHECKING:
+    from hqptuner.core.manager import ConnectionManager
 
 BEFORE = "Opal"
 ONE = "One"
@@ -65,6 +70,35 @@ async def test_an_observation_that_raises_still_leaves_the_daemon_on_the_config_
     with pytest.raises(ObservationRaisedError):
         await checkbracket.run(http_manager, {"title": ONE}, fails)
     assert http_daemon["title"] == BEFORE
+
+
+async def test_a_probe_restore_that_fails_after_the_daemon_took_it_still_leaves_the_daemon_on_the_config_it_had(
+    http_manager: ConnectionManager, http_daemon: dict[str, Any]
+) -> None:
+    arrivals = 0
+
+    def drops_the_first_answer() -> None:
+        nonlocal arrivals
+        arrivals += 1
+        if arrivals == 1:  # the probe's restore: adopted, then the connection dies before the answer
+            raise ConnectionAbortedError
+
+    http_daemon["_on_restore"] = drops_the_first_answer
+    with pytest.raises(httpx.HTTPError):
+        await checkbracket.run(http_manager, {"title": ONE}, lambda: title_seen(http_daemon))
+    assert http_daemon["title"] == BEFORE
+
+
+async def test_a_failed_restore_back_does_not_hide_the_error_that_sent_it(
+    http_manager: ConnectionManager, http_daemon: dict[str, Any]
+) -> None:
+    async def fails_and_takes_the_backup_down() -> None:
+        await asyncio.sleep(0)
+        http_daemon["_fail_paths"] = ["/backup/settings.zip"]
+        raise ObservationRaisedError
+
+    with pytest.raises(ObservationRaisedError):
+        await checkbracket.run(http_manager, {"title": ONE}, fails_and_takes_the_backup_down)
 
 
 async def test_a_field_that_does_not_read_its_before_value_after_the_restore_back_is_named(

@@ -16,6 +16,7 @@ waits for idle: interrupting playback is the user's call to spend.
 from __future__ import annotations
 
 import asyncio
+import logging
 import weakref
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -32,6 +33,8 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from hqptuner.core.manager import ConnectionManager
+
+log = logging.getLogger(__name__)
 
 _LOCKS: weakref.WeakKeyDictionary[ConnectionManager, asyncio.Lock] = weakref.WeakKeyDictionary()
 
@@ -111,11 +114,15 @@ async def run[T](mgr: ConnectionManager, probe: dict[str, str], observe: Callabl
         backup, captured = await _running(mgr)
         mgr.presetops.persist_backup_for_apply(backup)
         before = _values(captured, list(probe))
-        await _restore(mgr, backup, presetconf.apply_edits(captured, probe))
         try:
+            await _restore(mgr, backup, presetconf.apply_edits(captured, probe))
             answer = await observe()
         except BaseException:
-            await _put_back(mgr, captured)
+            # The daemon may have taken the probe archive before the call failed or was canceled.
+            try:
+                await _put_back(mgr, captured)
+            except Exception:
+                log.exception("a check could not put the daemon's config back; the check's own error follows")
             raise
         after = _values(await _put_back(mgr, captured), list(probe))
     unrestored = [field for field in probe if after.get(field) != before.get(field)]
