@@ -14,7 +14,7 @@ import pytest
 
 from hqptuner.conf import engineconf, presetconf
 from hqptuner.conf.presetconf import UnknownFieldError
-from hqptuner.core import checkbracket
+from hqptuner.core.checks import checkbracket
 from hqptuner.core.manager import ConnectionManager
 
 BEFORE = "Opal"
