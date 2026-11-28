@@ -50,6 +50,12 @@ function titleRow() {
   `;
 }
 
+/** Start from scratch: open New station, the running config with no answers written, at the first step. */
+async function scratch() {
+  await pick(NEW);
+  show(STEP_IDS[0]);
+}
+
 /**
  * One line of what the station holds: its title, its reading, › to where it is set.
  *
@@ -68,12 +74,13 @@ function holdRow(cls, title, value, onClick) {
   `;
 }
 
-/** The holds: one row per step with its reading. */
+/** The holds: one row per step with its reading, then Matrix profiles opening the Profile builder. */
 function holds() {
   return html`
     <div class="pbholds">
       <div class="pbhh">${STATION_COPY.holds}</div>
       ${STEP_IDS.map((id) => holdRow("pbhold", STATION_COPY.steps[id].title, railReading(id), () => show(id)))}
+      ${holdRow("pbhold pbpl", STATION_COPY.matrix, "", () => showBody("profile"))}
     </div>
   `;
 }
@@ -165,6 +172,8 @@ function foot() {
         </div>
       </div>
       <span class="grow"></span>
+      <button type="button" class="btn sm" onClick=${() => void scratch()}>${STATION_COPY.scratch}</button>
+      <button type="button" class="btn sm" onClick=${() => show(STEP_IDS[0])}>${STATION_COPY.change}</button>
       ${deletable() ? html`<button type="button" class="btn sm" onClick=${askDelete}>${STATION_COPY.remove}</button>` : null}
       <button type="button" class="btn sm" disabled=${s.discardOff} onClick=${discardCopy}>${STATION_COPY.discard}</button>
       <button type="button" class="btn sm" disabled=${s.saveOff} onClick=${() => void save()}>${STATION_COPY.save}</button>

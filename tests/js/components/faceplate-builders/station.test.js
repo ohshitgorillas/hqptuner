@@ -114,8 +114,11 @@ const footButtons = () => every(inside(one("div", "pbfoot")), "button");
  */
 const seen = () => /** @type {VNode[]} */ (renderTree(overviewTree()).seen);
 
+/** The foot's button vnodes, in document order. */
+const vfoot = () => descend(seen().find((v) => isV(v, "div", "pbfoot"))).filter((v) => v.type === "button");
+
 /** The foot's Delete button vnode, if drawn. */
-const vdelete = () => descend(seen().find((v) => isV(v, "div", "pbfoot"))).find((v) => v.type === "button");
+const vdelete = () => vfoot()[2];
 
 /** Tap a vnode and let the wire settle. @param {VNode | undefined} v */
 async function tap(v) {
@@ -171,8 +174,8 @@ test("Delete is not drawn for the loaded station and is drawn for another", asyn
   assert.deepEqual(
     [loaded, labels()],
     [
-      [STATION_COPY.discard, STATION_COPY.save],
-      [STATION_COPY.remove, STATION_COPY.discard, STATION_COPY.save],
+      [STATION_COPY.scratch, STATION_COPY.change, STATION_COPY.discard, STATION_COPY.save],
+      [STATION_COPY.scratch, STATION_COPY.change, STATION_COPY.remove, STATION_COPY.discard, STATION_COPY.save],
     ],
   );
 });
@@ -285,7 +288,7 @@ test("what the station holds lists each step with its reading, Skipped where the
   const at = (/** @type {string} */ id) => rows[STEP_IDS.indexOf(id)];
   assert.deepEqual(
     [rows.map((r) => r[0]), at("ipv6")[1], at("name")[1]],
-    [STEP_IDS.map((id) => STATION_COPY.steps[id].title), STATION_COPY.skipped, LOADED],
+    [[...STEP_IDS.map((id) => STATION_COPY.steps[id].title), STATION_COPY.matrix], STATION_COPY.skipped, LOADED],
   );
 });
 
@@ -293,4 +296,22 @@ test("a hold's › opens its step", async () => {
   page.value = OVERVIEW;
   await tap(vholds()[STEP_IDS.indexOf("volume")]);
   assert.equal(page.value, "volume");
+});
+
+test("Matrix profiles' › swaps the body to the Profile builder", async () => {
+  await tap(vholds().at(-1));
+  assert.equal(body.value, "profile");
+});
+
+test("Start from scratch opens New station at the Name step", async () => {
+  await onStation(OTHER);
+  await tap(vfoot()[0]);
+  assert.deepEqual([picked.value, page.value], [NEW, STEP_IDS[0]]);
+});
+
+test("Change something opens the shown station at the Name step", async () => {
+  await onStation(OTHER);
+  page.value = OVERVIEW;
+  await tap(vfoot()[1]);
+  assert.deepEqual([picked.value, page.value], [OTHER, STEP_IDS[0]]);
 });
