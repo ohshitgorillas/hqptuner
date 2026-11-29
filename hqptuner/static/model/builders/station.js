@@ -124,6 +124,19 @@ export const onUsbOrI2s = (caps, device) =>
   caps !== null && caps.device === device && caps.pcm_rates.some((hz) => hz > FIXED.coax.pcm * BASE);
 
 /**
+ * The limits a device on USB or I2S takes from the announcement the app holds, or null where the announcement is not that
+ * device's or carries no PCM rate above 4x.
+ *
+ * @param {{ device: string, pcm_rates: number[], dsd_rates: number[] } | null} caps  the announcement the app holds
+ * @param {string} device  the station's device, as the announcement names devices
+ * @param {{ pcm: string[], sdm: string[] }} tiers  the dial's menus, each tier's 48k member, lowest first
+ * @param {boolean} dop  whether the copy sends DSD over PCM
+ * @returns {Limits | null}
+ */
+export const announcedLimits = (caps, device, tiers, dop) =>
+  onUsbOrI2s(caps, device) ? limitsOf("usb", tiers, caps, dop) : null;
+
+/**
  * The settings the Volume step's answers write, as the daemon's file holds them. Yes hands volume to the daemon's own
  * control: fixed volume off, range -60 to -3 dB, startup -40 dB. No fixes the volume with Auto headroom at -6 dB for
  * heavily clipped material and at -3 dB otherwise.
@@ -206,6 +219,19 @@ export function openedAsks({ mode, discovery, running }, { ipv4, ipv6 }) {
   if ("ecores" in running) asks.ecores = running.ecores === "default" ? "no" : "yes";
   return asks;
 }
+
+/**
+ * The Fixed volume mode a copy holds, "" while it holds neither Fixed volume setting. Auto headroom reads from the copy's
+ * `volume_fixed`, in the form the daemon's own rule takes.
+ *
+ * @param {(key: string) => string} read  the copy's setting by form field
+ * @param {(get: (key: string) => string) => string} modeOf  the daemon's rule over a getter
+ * @returns {string}
+ */
+export const volumeModeOf = (read, modeOf) =>
+  read("volume_fixed") || read("fixed_volume_enabled")
+    ? modeOf((key) => read(key === "optimal_iso" ? "volume_fixed" : key))
+    : "";
 
 /**
  * A reading built from the parts that hold a value, in the order given, the way a step's title joins its two halves.

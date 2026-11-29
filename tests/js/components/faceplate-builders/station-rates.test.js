@@ -29,7 +29,7 @@ import {
 import { effective } from "../../../../hqptuner/static/store/resolve.js";
 import { DSD_RATE_FAMILIES } from "../../../../hqptuner/static/store/schema/options.js";
 import { metadata } from "../../../../hqptuner/static/store/signals.js";
-import { elements, attr, text, classes } from "../../support/markup.js";
+import { elements, attr, text, classes, hasAttr } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
 import { fire } from "../../support/rendered/drawer-render.js";
@@ -49,6 +49,8 @@ const DAC = "hw:CARD=Dac,DEV=0";
 const DSD48_ROUTE = "/api/station/checks/dsd48";
 const CHECKED = { restored: true, unrestored: [] };
 const DOP_MAN = "How DSD reaches the DAC.";
+const BITS_MAN = "Where the DAC's noise floor sits.";
+const GAIN_MAN = "Evens the level between PCM and DSD.";
 const ANY_MAN = "Which DSD rate families the DAC takes.";
 
 /** @type {StagingWire} */
@@ -86,7 +88,9 @@ beforeEach(async () => {
       output: {
         dop: { label: "DSD support", tooltip: DOP_MAN },
         dsd_48k: { label: "DSD rates", tooltip: ANY_MAN },
+        dac_bits: { label: "DAC bits", tooltip: BITS_MAN },
       },
+      volume: { gain_compensation: { label: "PCM gain compensation", tooltip: GAIN_MAN } },
     },
   };
   await pick(LOADED);
@@ -226,4 +230,74 @@ test("a device that announced nothing writes nothing and says so on the block's 
     [fieldOf("alsa_anydsd"), lines[2].endsWith(BLOCK_WORDS.nothing)],
     [DSD_RATE_FAMILIES[1].value, true],
   );
+});
+
+/** The wizard's known DAC bits values, as the manual lists them. */
+const KNOWN_BITS = ["20", "19", "18", "16"];
+
+/** The DAC bits · Gain step as drawn. */
+const bitsTree = () => html`<${StepPage} id="bits" />`;
+
+/** The control named `label` on the DAC bits · Gain step, by its accessible name. @param {string} label */
+const control = (label) =>
+  /** @type {import("../../support/markup.js").MarkupElement} */ (
+    every(elements(render(bitsTree())), "input").find((e) => attr(e, "aria-label") === label)
+  );
+
+/** Open the DAC bits · Gain step on ALSA with the copy sending native DSD or DoP. @param {boolean} dop */
+function onBits(dop) {
+  setField("alsa_dop", dop ? "1" : "0");
+  page.value = "bits";
+}
+
+test("the DAC bits step offers each of the manual's known values with one tap, beside the control and its paragraph", () => {
+  onBits(false);
+  setField("alsa_bits", "18");
+  const drawn = elements(render(bitsTree()));
+  assert.deepEqual(
+    [
+      every(drawn, "button", "stknown").map((b) => said(b)),
+      attr(control("DAC bits"), "value"),
+      said(first(every(drawn, "div", "drow")[0], "div", "man")),
+    ],
+    [STATION_COPY.bits.values, "18", BITS_MAN],
+  );
+});
+
+test("a tap on a known value writes it into the copy's backend DAC bits and nothing else", async () => {
+  onBits(false);
+  const taps = /** @type {VNode[]} */ (renderTree(bitsTree()).seen).filter((v) => isV(v, "button", "stknown"));
+  const written = [];
+  for (const t of taps) {
+    await fireNow(t, "onClick", {});
+    await quiesce(w);
+    written.push(fieldOf("alsa_bits"));
+  }
+  assert.deepEqual([written, w.stages], [KNOWN_BITS, []]);
+});
+
+test("PCM gain compensation is live with native DSD and grayed with its gray line without it", () => {
+  const read = () => [
+    hasAttr(control("PCM gain compensation"), "disabled"),
+    every(elements(render(bitsTree())), "span", "gr").length,
+  ];
+  onBits(false);
+  const live = read();
+  onBits(true);
+  assert.deepEqual(
+    [live, read()],
+    [
+      [false, 0],
+      [true, 1],
+    ],
+  );
+});
+
+test("a number typed into the PCM gain compensation box writes the copy", async () => {
+  onBits(false);
+  const box = /** @type {VNode[]} */ (renderTree(bitsTree()).seen).find(
+    (v) => v.props?.["aria-label"] === "PCM gain compensation",
+  );
+  await fireNow(box, "onChange", { currentTarget: { value: "-3" } });
+  assert.equal(fieldOf("gain_comp"), "-3");
 });

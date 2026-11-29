@@ -73,13 +73,17 @@ let w;
 let answered = {};
 /** The checks' requests in arrival order. @type {{ at: string, body: unknown }[]} */
 let checks = [];
+/** Every request that is not a GET, as `METHOD path`, in arrival order. @type {string[]} */
+let writes = [];
 
 beforeEach(async () => {
   answered = {};
   checks = [];
+  writes = [];
   clearChecks();
   w = stagingWire({
     routes: (path, opts) => {
+      if ((opts.method ?? "GET") !== "GET") writes.push(`${opts.method} ${path}`);
       if (path.startsWith("/api/station/checks/")) {
         checks.push({ at: path, body: opts.body ? JSON.parse(opts.body) : null });
         return answered[path];
@@ -353,10 +357,29 @@ test("the IPv6 step offers the wizard's three answers beside the manual's Discov
   );
 });
 
-test("Yes runs the IPv6 check at once on the copy's NAA, printing the wizard's line before the verdict", async () => {
+test("Yes only selects: it shows the explanation with Start and Skip and sends the daemon nothing", async () => {
   onNaa();
   setField("net_device", NAA);
-  const during = await tapHeld(() => vradio("ipv6", "yes"), IPV6_ROUTE, true);
+  await tap(vradio("ipv6", "yes"));
+  const step = stepOf("ipv6");
+  assert.deepEqual(
+    [
+      every(inside(step), "div", "chline", "cur").map((l) => attr(l, "data-v")),
+      every(inside(step), "button")
+        .filter((b) => ["ipv6-start", "ipv6-skip"].includes(attr(b, "data-testid") ?? ""))
+        .map((b) => said(b)),
+      printed("ipv6"),
+      [checks, writes, fieldOf("net_ipv6")],
+    ],
+    [["yes"], [STATION_COPY.ipv6.start, STATION_COPY.ipv6.skip], [], [[], [], ""]],
+  );
+});
+
+test("Start after Yes runs the IPv6 check on the copy's NAA, printing the wizard's line before the verdict", async () => {
+  onNaa();
+  setField("net_device", NAA);
+  await tap(vradio("ipv6", "yes"));
+  const during = await tapHeld(() => vtest("ipv6", "ipv6-start"), IPV6_ROUTE, true);
   assert.deepEqual(
     [checks, during, printed("ipv6"), fieldOf("net_ipv6")],
     [
@@ -368,11 +391,12 @@ test("Yes runs the IPv6 check at once on the copy's NAA, printing the wizard's l
   );
 });
 
-test("Yes keeps IPv4 and prints the wizard's failure line when the NAA does not stay listed", async () => {
+test("Start after Yes keeps IPv4 and prints the wizard's failure line when the NAA does not stay listed", async () => {
   onNaa();
   setField("net_device", NAA);
   setField("net_ipv6", IPV4);
-  await tapHeld(() => vradio("ipv6", "yes"), IPV6_ROUTE, false);
+  await tap(vradio("ipv6", "yes"));
+  await tapHeld(() => vtest("ipv6", "ipv6-start"), IPV6_ROUTE, false);
   assert.deepEqual([printed("ipv6").at(-1), fieldOf("net_ipv6")], [STATION_COPY.ipv6.yesFailed, IPV4]);
 });
 
@@ -524,9 +548,37 @@ test("coax and Toslink fix the limits themselves, writing them as the copy's rat
   );
 });
 
-test("USB or I2S runs the Connection check on the copy's device and its answer sets the limits", async () => {
+/** The Connection check's button vnode. */
+const vcheck = () => vtest("connection", "connection-run");
+
+test("picking USB or I2S only selects it: no check, no limits, nothing sent, the check's button under it", async () => {
   onConnection();
-  const during = await tapHeld(() => vradio("connection", "usb"), CONNECTION_ROUTE, ANNOUNCED);
+  await tap(vradio("connection", "usb"));
+  const step = stepOf("connection");
+  assert.deepEqual(
+    [
+      every(inside(step), "div", "chline", "cur").map((l) => attr(l, "data-v")),
+      every(inside(step), "button")
+        .filter((b) => attr(b, "data-testid") === "connection-run")
+        .map((b) => said(b)),
+      [checks, writes, limits.value, fieldOf("pcm_rate")],
+    ],
+    [["usb"], [STATION_COPY.connection.check], [[], [], {}, ""]],
+  );
+});
+
+test("the Connection check's button is drawn only with the USB or I2S answer", async () => {
+  onConnection();
+  const unanswered = vcheck();
+  await tap(vradio("connection", "coax"));
+  const coax = vcheck();
+  assert.deepEqual([unanswered, coax], [undefined, undefined]);
+});
+
+test("the Connection check runs on its button for the copy's device and its answer sets the limits", async () => {
+  onConnection();
+  await tap(vradio("connection", "usb"));
+  const during = await tapHeld(vcheck, CONNECTION_ROUTE, ANNOUNCED);
   assert.deepEqual(
     [checks, during, printed("connection"), limits.value, fieldOf("pcm_rate"), fieldOf("sdm_rate")],
     [
@@ -543,86 +595,53 @@ test("USB or I2S runs the Connection check on the copy's device and its answer s
 test("a device that announced nothing fixes nothing, and clears the limits a earlier answer fixed", async () => {
   onConnection();
   await tap(vradio("connection", "toslink"));
-  await tapHeld(() => vradio("connection", "usb"), CONNECTION_ROUTE, null);
+  await tap(vradio("connection", "usb"));
+  await tapHeld(vcheck, CONNECTION_ROUTE, null);
   assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{}, String(2 * 48000)]);
+});
+
+/** The network station's device and the announcement the app holds for it. */
+const NAA_DEVICE = "naa.local/Dac";
+const NAA_ANNOUNCED = { device: NAA_DEVICE, pcm_rates: [44100, 48000, 352800], dsd_rates: [6144000] };
+
+/** Hold `caps` as the announcement the app holds, and put the copy on the network backend with its device. @param {Record<string, unknown>} caps */
+async function holding(caps) {
+  await seedReadings({
+    active_preset: { value: LOADED, readonly: true },
+    profiles: { value: { options: [{ value: "" }, { value: LOADED }] }, readonly: true },
+    device_caps: { value: caps, readonly: true },
+  });
+  setField("backend", "network");
+  setField("net_device", NAA_DEVICE);
+  page.value = "connection";
+}
+
+test("picking USB or I2S with the held announcement naming the station's device sets its limits and sends nothing", async () => {
+  await holding(NAA_ANNOUNCED);
+  await tap(vradio("connection", "usb"));
+  assert.deepEqual(
+    [checks, writes, limits.value, fieldOf("pcm_rate"), fieldOf("sdm_rate")],
+    [[], [], { pcm: 8 * 48000, sdm: 128 * 48000 }, String(8 * 48000), String(128 * 48000)],
+  );
+});
+
+test("picking USB or I2S with another device's announcement fixes no limits", async () => {
+  await holding({ ...NAA_ANNOUNCED, device: "naa.local/Other" });
+  await tap(vradio("connection", "usb"));
+  assert.deepEqual([checks, writes, limits.value], [[], [], {}]);
 });
 
 test("Next from Connection lands on USB listings for USB or I2S and past it on Rates for coax, two listings included", async () => {
   onConnection();
   include(FIRST, true);
   include(SECOND, true);
-  await tapHeld(() => vradio("connection", "usb"), CONNECTION_ROUTE, ANNOUNCED);
+  await tap(vradio("connection", "usb"));
   await tap(vnav("connection").next);
   const usb = page.value;
   page.value = "connection";
   await tap(vradio("connection", "coax"));
   await tap(vnav("connection").next);
   assert.deepEqual([usb, page.value], ["usb", "rates"]);
-});
-
-/** The wizard's known DAC bits values, as the manual lists them. */
-const KNOWN_BITS = ["20", "19", "18", "16"];
-
-/** The control named `label` on the step, by its accessible name. @param {string} id @param {string} label */
-const control = (id, label) => every(inside(stepOf(id)), "input").find((e) => attr(e, "aria-label") === label);
-
-/** Open the DAC bits · Gain step on ALSA with the copy sending native DSD or DoP. @param {boolean} dop */
-function onBits(dop) {
-  setField("backend", "alsa");
-  setField("alsa_dop", dop ? "1" : "0");
-  page.value = "bits";
-}
-
-test("the DAC bits step offers each of the manual's known values with one tap, beside the control and its paragraph", () => {
-  onBits(false);
-  setField("alsa_bits", "18");
-  const step = stepOf("bits");
-  assert.deepEqual(
-    [
-      every(inside(step), "button", "stknown").map((b) => said(b)),
-      attr(/** @type {never} */ (control("bits", "DAC bits")), "value"),
-      said(first(first(step, "div", "drow"), "div", "man")),
-    ],
-    [STATION_COPY.bits.values, "18", BITS_MAN],
-  );
-});
-
-test("a tap on a known value writes it into the copy's backend DAC bits and nothing else", async () => {
-  onBits(false);
-  const taps = seen(html`<${StepPage} id="bits" />`).filter((v) => isV(v, "button", "stknown"));
-  const written = [];
-  for (const t of taps) {
-    await tap(t);
-    written.push(fieldOf("alsa_bits"));
-  }
-  assert.deepEqual([written, w.stages], [KNOWN_BITS, []]);
-});
-
-test("PCM gain compensation is live with native DSD and grayed with its gray line without it", () => {
-  onBits(false);
-  const live = [
-    hasAttr(/** @type {never} */ (control("bits", "PCM gain compensation")), "disabled"),
-    every(inside(stepOf("bits")), "span", "gr").length,
-  ];
-  onBits(true);
-  const grayed = [
-    hasAttr(/** @type {never} */ (control("bits", "PCM gain compensation")), "disabled"),
-    every(inside(stepOf("bits")), "span", "gr").length,
-  ];
-  assert.deepEqual(
-    [live, grayed],
-    [
-      [false, 0],
-      [true, 1],
-    ],
-  );
-});
-
-test("a number typed into the PCM gain compensation box writes the copy", async () => {
-  onBits(false);
-  const box = seen(html`<${StepPage} id="bits" />`).find((v) => v.props?.["aria-label"] === "PCM gain compensation");
-  await fireNow(box, "onChange", { currentTarget: { value: "-3" } });
-  assert.equal(fieldOf("gain_comp"), "-3");
 });
 
 /** What each volume answer writes into the copy, as the daemon's file holds it. */
@@ -744,20 +763,17 @@ async function answerLate(v, route, answer, meanwhile) {
 
 test("a Connection answer that lands after another answer was picked writes nothing", async () => {
   onConnection();
-  await answerLate(
-    () => vradio("connection", "usb"),
-    CONNECTION_ROUTE,
-    ANNOUNCED,
-    () => fireNow(vradio("connection", "coax"), "onClick", {}),
-  );
+  await tap(vradio("connection", "usb"));
+  await answerLate(vcheck, CONNECTION_ROUTE, ANNOUNCED, () => fireNow(vradio("connection", "coax"), "onClick", {}));
   assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{ pcm: 4 * 48000, sdm: 64 * 48000 }, String(4 * 48000)]);
 });
 
 test("an IPv6 answer that lands after No was picked leaves IPv4", async () => {
   onNaa();
   setField("net_device", NAA);
+  await tap(vradio("ipv6", "yes"));
   await answerLate(
-    () => vradio("ipv6", "yes"),
+    () => vtest("ipv6", "ipv6-start"),
     IPV6_ROUTE,
     true,
     () => fireNow(vradio("ipv6", "no"), "onClick", {}),
@@ -767,22 +783,14 @@ test("an IPv6 answer that lands after No was picked leaves IPv4", async () => {
 
 test("a Connection answer that lands after Discard writes nothing into the reset copy", async () => {
   onConnection();
-  await answerLate(
-    () => vradio("connection", "usb"),
-    CONNECTION_ROUTE,
-    ANNOUNCED,
-    () => discardCopy(),
-  );
+  await tap(vradio("connection", "usb"));
+  await answerLate(vcheck, CONNECTION_ROUTE, ANNOUNCED, () => discardCopy());
   assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{}, ""]);
 });
 
 test("a Connection answer that lands after another station was picked writes nothing into its copy", async () => {
   onConnection();
-  await answerLate(
-    () => vradio("connection", "usb"),
-    CONNECTION_ROUTE,
-    ANNOUNCED,
-    () => pick(LOADED),
-  );
+  await tap(vradio("connection", "usb"));
+  await answerLate(vcheck, CONNECTION_ROUTE, ANNOUNCED, () => pick(LOADED));
   assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{}, ""]);
 });

@@ -25,6 +25,8 @@ import {
 import { StationOverview } from "../../../../hqptuner/static/components/faceplate/builders/StationOverview.js";
 import { NEW, OVERVIEW } from "../../../../hqptuner/static/model/builders/builder.js";
 import { STEP_IDS } from "../../../../hqptuner/static/model/builders/station.js";
+import { StepPage } from "../../../../hqptuner/static/components/faceplate/builders/StationSteps.js";
+import { include } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { ask } from "../../../../hqptuner/static/store/faceplate/builders/shell.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
 import {
@@ -32,6 +34,7 @@ import {
   picked,
   pick,
   page,
+  setField,
   typed,
   stateNow,
 } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
@@ -40,7 +43,7 @@ import { body } from "../../../../hqptuner/static/store/faceplate/view.js";
 import { elements, attr, text, hasAttr, classes } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
-import { seedReadings } from "../../support/readings.js";
+import { fieldReading, seedReadings } from "../../support/readings.js";
 import { stagingWire, ok, quiesce } from "../../support/wire/wire.js";
 
 /** @typedef {import("../../support/wheel.js").VNode} VNode */
@@ -374,4 +377,51 @@ test("the restart line shows nowhere past the first step, and nothing is switche
     ],
     [[], false],
   );
+});
+
+/** The test ids of the buttons that start a check: the only controls on a step that may send the daemon a write. */
+const CHECK_BUTTONS = ["refresh-devices", "bring-up-refresh", "usb-run", "ipv6-start", "connection-run", "dsd48-run"];
+
+/** The handlers a person's tap, tick, typing or key reaches. */
+const HANDLERS = ["onClick", "onChange", "onInput", "onKeyDown"];
+
+/** A network station's device, and two listings of one ALSA device. */
+const NAA = "naa: Dac";
+const LISTINGS = ["hw:CARD=Dac,DEV=0", "hw:CARD=Dac,DEV=1"];
+
+test("no answer line, segment, tick, number field or key on any of the ten steps sends the daemon a write", async () => {
+  await seedReadings({
+    active_preset: { value: LOADED, readonly: true },
+    profiles: { value: { options: [{ value: "" }, ...STATIONS.map((value) => ({ value }))] }, readonly: true },
+    backend: fieldReading("alsa", {
+      choices: [
+        { value: "network", label: "Network Audio" },
+        { value: "alsa", label: "ALSA" },
+      ],
+    }),
+    net_device: fieldReading(NAA, { choices: [{ value: NAA, label: "naa.local: Dac" }] }),
+  });
+  /** Every request that is not a GET, as `METHOD path`. @type {string[]} */
+  const writes = [];
+  const served = /** @type {(path: string, opts?: { method?: string }) => Promise<unknown>} */ (env.fetch);
+  env.fetch = (/** @type {string} */ path, /** @type {{ method?: string }} */ opts) => {
+    if ((opts?.method ?? "GET") !== "GET") writes.push(`${opts?.method} ${path}`);
+    return served(path, opts);
+  };
+  const event = { currentTarget: { checked: true, value: "3" }, key: "ArrowRight" };
+  for (const id of STEP_IDS) {
+    setField("backend", "network");
+    setField("net_device", NAA);
+    for (const listing of LISTINGS) include(listing, true);
+    for (let pass = 0; pass < 3; pass += 1) {
+      const controls = /** @type {VNode[]} */ (renderTree(html`<${StepPage} id=${id} />`).seen).filter(
+        (v) => typeof v.type === "string" && !CHECK_BUTTONS.includes(String(v.props?.["data-testid"])),
+      );
+      for (const v of controls) for (const handler of HANDLERS) await fireNow(v, handler, event);
+      await quiesce(w);
+      body.value = "station";
+      page.value = id;
+    }
+  }
+  assert.deepEqual([writes, w.stages, puts], [[], [], []]);
 });

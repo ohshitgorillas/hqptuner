@@ -216,6 +216,7 @@ export const STATION_COPY = {
     running: "Checking whether your hardware supports 48kHz-family DSD rates...",
     got: "Got it.",
     checking: "Checking which rates your hardware announces...",
+    check: "Check",
   },
   /** The Rates step: the block of what the hardware supports, and the wizard's note on a transport or DDC. */
   rates: {

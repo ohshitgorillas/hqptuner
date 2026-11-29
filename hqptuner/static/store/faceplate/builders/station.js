@@ -6,15 +6,15 @@
 import { computed, signal } from "@preact/signals";
 import { NEW, OVERVIEW, savePlan, stateOf } from "../../../model/builders/builder.js";
 import {
+  announcedLimits,
   answerLabel,
   hardwareOf,
   isSkipped,
   joined,
   labelIn,
-  limitsOf,
-  onUsbOrI2s,
   openedAsks,
   same,
+  volumeModeOf,
 } from "../../../model/builders/station.js";
 import { deviceParts } from "../../../model/gauges/output.js";
 import { api } from "../../../lib/api.js";
@@ -82,9 +82,6 @@ export const dirty = computed(
     !same(answers.value, opened.value.answers) ||
     !same(hardware.value, opened.value.hardware),
 );
-
-/** Whether the Hardware answers differ from what the engine runs. */
-const hardwareChanged = () => Object.entries(hardware.value).some(([key, value]) => running.value[key] !== value);
 
 /**
  * Setting `name` as the copy holds it: the answer written over what the station saved, else what it saved.
@@ -237,7 +234,8 @@ export const stateNow = () =>
     dirty: dirty.value,
     isNew: picked.value === NEW,
     ticked: true,
-    restarts: picked.value === home() || hardwareChanged(),
+    // the loaded station, or Hardware answers that differ from what the engine runs
+    restarts: picked.value === home() || !same({ ...running.value, ...hardware.value }, running.value),
     live: picked.value === home(),
   });
 
@@ -318,19 +316,20 @@ export async function pick(name) {
   included.value = [];
   bringUp.value = null;
   discardCopy();
-  const held = { mode: volumeMode(), discovery: fieldOf("net_ipv6"), running: read.hardware };
+  const held = { mode: volumeModeOf(fieldOf, fixedVolumeMode), discovery: fieldOf("net_ipv6"), running: read.hardware };
   asked.value = openedAsks(held, { ipv4: IPV4, ipv6: IPV6 });
-  const caps = /** @type {import("../../narrow/devicecaps.js").DeviceCaps | null} */ (metadataValue("device_caps"));
-  if (!onUsbOrI2s(caps, fieldOf("backend") === NETWORK ? fieldOf("net_device") : "")) return;
+  const fixed = heldLimits();
+  if (!fixed) return;
   ask("connection", "usb");
-  limits.value = limitsOf("usb", TIERS, caps, truthy(fieldOf("net_dop")));
+  limits.value = fixed;
 }
 
-/** The Fixed volume mode the copy holds (`off`, `auto` or `manual`), "" while it holds neither setting. */
-const volumeMode = () =>
-  fieldOf("volume_fixed") || fieldOf("fixed_volume_enabled")
-    ? fixedVolumeMode((k) => fieldOf(k === "optimal_iso" ? "volume_fixed" : k))
-    : "";
+/** The limits the held announcement fixes for the copy's device; null where it fixes none. */
+export const heldLimits = () => {
+  const caps = /** @type {import("../../narrow/devicecaps.js").DeviceCaps | null} */ (metadataValue("device_caps"));
+  const device = fieldOf("backend") === NETWORK ? fieldOf("net_device") : "";
+  return announcedLimits(caps, device, TIERS, truthy(fieldOf("net_dop")));
+};
 
 /**
  * Open on the loaded station, else on New station when none is saved.

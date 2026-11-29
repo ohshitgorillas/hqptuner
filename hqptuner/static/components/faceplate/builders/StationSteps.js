@@ -22,6 +22,7 @@ import {
   deviceField,
   facts,
   fieldOf,
+  heldLimits,
   included,
   openBringUp,
   railReading,
@@ -126,18 +127,16 @@ const IPV6_ANSWERS = /** @type {const} */ (["yes", "no", "unknown"]);
 const runIpv6 = () => ran("ipv6", { naa: fieldOf("net_device") }, (kept) => setField("net_ipv6", kept ? IPV6 : IPV4));
 
 /**
- * An IPv6 answer picked: Yes runs the check at once, No keeps IPv4, I don't know opens the explanation with Start and
- * Skip.
+ * An IPv6 answer picked: it only selects. No keeps IPv4; Yes and I don't know open the explanation with Start and Skip,
+ * and the check runs on Start.
  *
  * @param {string} v
- * @returns {Promise<void> | void}
+ * @returns {void}
  */
 function pickIpv6(v) {
   clearChecks();
   ask("ipv6", v);
-  if (v === "yes") return runIpv6();
-  if (v !== "unknown") setField("net_ipv6", IPV4);
-  return undefined;
+  if (v === "no") setField("net_ipv6", IPV4);
 }
 
 /** What "I don't know" shows: the wizard's explanation, Start and Skip. */
@@ -160,7 +159,7 @@ function ipv6Row() {
   const yes = cur === "yes";
   return html`
     <div class="drow drow-full pbchoice stchoice" data-field="ipv6">
-      ${choiceRow({ id: "ipv6", label, lines, cur, man: tooltip, pick: pickIpv6 })} ${cur === "unknown" ? detect() : null}
+      ${choiceRow({ id: "ipv6", label, lines, cur, man: tooltip, pick: pickIpv6 })} ${yes || cur === "unknown" ? detect() : null}
       ${
         yes || cur === "unknown"
           ? html`<${CheckLines}
@@ -200,21 +199,30 @@ const usbRow = () => html`
 `;
 
 /**
- * A Connection answer picked: coax and Toslink fix the limits themselves; USB or I2S runs the Connection check on the
- * copy's device and the limits are what it announced, none when it announced nothing.
+ * The Connection check run on the copy's device, the limits written from what it announced, none when it announced
+ * nothing.
+ *
+ * @returns {Promise<void>}
+ */
+function runConnection() {
+  const body = { backend: fieldOf("backend"), device: fieldOf(deviceField()) };
+  return ran("connection", body, (caps) => setLimits(limitsOf("usb", TIERS, caps, truthy(fieldOf(backendKey("dop"))))));
+}
+
+/**
+ * A Connection answer picked: it only selects. Coax and Toslink fix the limits themselves; USB or I2S takes them from the
+ * held announcement when it names the copy's device, and fixes none otherwise. The check runs on its button.
  *
  * @param {string} v
- * @returns {Promise<void> | void}
+ * @returns {void}
  */
 function pickConnection(v) {
   clearChecks();
   ask("connection", v);
-  if (v !== "usb") return setLimits(limitsOf(v, TIERS));
-  const body = { backend: fieldOf("backend"), device: fieldOf(deviceField()) };
-  return ran("connection", body, (caps) => setLimits(limitsOf(v, TIERS, caps, truthy(fieldOf(backendKey("dop"))))));
+  setLimits(v === "usb" ? (heldLimits() ?? {}) : limitsOf(v, TIERS));
 }
 
-/** The Connection step's row: the wizard's three answers, and for USB or I2S the check's lines. */
+/** The Connection step's row: the wizard's three answers, and under USB or I2S the check's button and lines. */
 function connectionRow() {
   const cur = asked.value.connection ?? "";
   const answers = /** @type {Record<string, string>} */ (STATION_COPY.connection.answers);
@@ -225,7 +233,18 @@ function connectionRow() {
       <div class="chlist" role="radiogroup" aria-label=${STATION_COPY.steps.connection.title}>
         ${lines.map((l) => choiceLine(l, l.v === cur, pickConnection))}
       </div>
-      ${cur === "usb" ? html`<${CheckLines} kind="connection" />` : null}
+      ${
+        cur === "usb"
+          ? html`
+              <div class="dact">
+                <button type="button" class="btn xs" data-testid="connection-run" onClick=${runConnection}>
+                  ${STATION_COPY.connection.check}
+                </button>
+              </div>
+              <${CheckLines} kind="connection" />
+            `
+          : null
+      }
     </div>
   `;
 }

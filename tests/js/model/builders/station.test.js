@@ -16,8 +16,10 @@ import {
   limitsOf,
   volumeAnswers,
   hardwareAnswers,
+  announcedLimits,
   onUsbOrI2s,
   openedAsks,
+  volumeModeOf,
 } from "../../../../hqptuner/static/model/builders/station.js";
 import { DSD_RATES, ISO_LEVELS, PCM_RATES } from "../../../../hqptuner/static/store/schema/options.js";
 
@@ -230,6 +232,35 @@ test("a device announcing a PCM rate above 4x is on USB or I2S, only when the an
       onUsbOrI2s(announced(BOX, [352800]), ""),
     ],
     [true, false, false, false, false],
+  );
+});
+
+test("a device on USB or I2S takes its limits from the announcement that names it, and no other device does", () => {
+  const tiers = { pcm: PCM_RATES.map((o) => o.value), sdm: DSD_RATES.map((o) => o.value) };
+  const caps = { ...announced(BOX, [44100, 48000, 352800]), dsd_rates: [6144000] };
+  assert.deepEqual(
+    [
+      announcedLimits(caps, BOX, tiers, false),
+      announcedLimits({ ...caps, device: "naa.local/Other" }, BOX, tiers, false),
+      announcedLimits(announced(BOX, [44100, 48000, 192000]), BOX, tiers, false),
+      announcedLimits(null, BOX, tiers, false),
+    ],
+    [limitsOf("usb", tiers, caps, false), null, null, null],
+  );
+});
+
+test("a copy's Fixed volume mode is read by the daemon's rule over the two settings, and is empty while it holds neither", () => {
+  /** The rule as the drawers hold it, over a getter: Auto headroom wins, then the manual level, else off. @param {(key: string) => string} get */
+  const rule = (get) => (get("optimal_iso") !== "0" ? "auto" : get("fixed_volume_enabled") === "1" ? "manual" : "off");
+  const modeOf = (/** @type {Record<string, string>} */ copy) => volumeModeOf((key) => copy[key] ?? "", rule);
+  assert.deepEqual(
+    [
+      modeOf({}),
+      modeOf({ fixed_volume_enabled: "0", volume_fixed: "0" }),
+      modeOf({ fixed_volume_enabled: "1", volume_fixed: "0" }),
+      modeOf({ fixed_volume_enabled: "0", volume_fixed: "2" }),
+    ],
+    ["", "off", "manual", "auto"],
   );
 });
 
