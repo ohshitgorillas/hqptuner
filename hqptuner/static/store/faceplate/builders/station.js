@@ -5,7 +5,17 @@
 
 import { computed, signal } from "@preact/signals";
 import { NEW, OVERVIEW, savePlan, stateOf } from "../../../model/builders/builder.js";
-import { hardwareOf, isSkipped, limitsOf, onUsbOrI2s, openedAsks } from "../../../model/builders/station.js";
+import {
+  answerLabel,
+  hardwareOf,
+  isSkipped,
+  joined,
+  labelIn,
+  limitsOf,
+  onUsbOrI2s,
+  openedAsks,
+  same,
+} from "../../../model/builders/station.js";
 import { deviceParts } from "../../../model/gauges/output.js";
 import { api } from "../../../lib/api.js";
 import { truthy } from "../../../lib/coerce.js";
@@ -14,7 +24,8 @@ import { metadataValue, refreshReadings } from "../../core/readings.js";
 import { refreshLivePresets } from "../../live/presets.js";
 import { hydrateMatrixModes } from "../../matrix/mode.js";
 import { fixedVolumeMode } from "../../schema/gray.js";
-import { DISCOVERY, DSD_RATES, PCM_RATES } from "../../schema/options.js";
+import { CUDA, DISCOVERY, DSD_RATES, ECORES, PCM_RATES } from "../../schema/options.js";
+import { schema } from "../../schema.js";
 import { rowOptions } from "../drawer.js";
 import { cancelAsk, confirm, refused } from "./shell.js";
 import { home, stations } from "./snapshot.js";
@@ -63,15 +74,6 @@ export const included = signal(/** @type {string[]} */ ([]));
 const running = signal(/** @type {Answers} */ ({}));
 /** What the station shown was opened with; the copy reads dirty when it differs from this. */
 const opened = signal(/** @type {Opened} */ ({ name: "", answers: {}, hardware: {} }));
-
-/**
- * Whether two answer sets hold the same entries.
- *
- * @param {Answers} a
- * @param {Answers} b
- * @returns {boolean}
- */
-const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
 /** Whether the copy differs from what the station shown was opened with, in its Name or its answers. */
 export const dirty = computed(
@@ -199,24 +201,22 @@ function deviceAnswer() {
 }
 
 /**
- * The label of the option `field` holds in a list, else "".
- *
- * @param {{ value?: string | number, label: string }[]} list
- * @param {string} field
- * @returns {string}
- */
-const labelIn = (list, field) => list.find((o) => String(o.value) === fieldOf(field))?.label ?? "";
-
-/**
- * Each step's answer as the copy holds it. A step the plan has not built reads nothing.
+ * Each step's answer as the copy holds it, built from words already approved: an answer's own label, an option's label
+ * and a value with its unit. A step with no answer yet reads nothing.
  *
  * @type {Record<string, () => string>}
  */
 const ANSWER = {
   name: () => typed.value,
-  backend: () => labelIn(rowOptions("backend"), "backend"),
+  backend: () => labelIn(rowOptions("backend"), fieldOf("backend")),
   device: deviceAnswer,
-  ipv6: () => labelIn(DISCOVERY, "net_ipv6"),
+  ipv6: () => labelIn(DISCOVERY, fieldOf("net_ipv6")),
+  connection: () => answerLabel(STATION_COPY.connection.answers, asked.value.connection),
+  rates: () => joined(labelIn(PCM_RATES, fieldOf("pcm_rate")), labelIn(DSD_RATES, fieldOf("sdm_rate"))),
+  bits: () =>
+    joined(fieldOf(backendKey("bits")), fieldOf("gain_comp") && `${fieldOf("gain_comp")} ${schema.gain_comp.unit}`),
+  volume: () => answerLabel(STATION_COPY.volume.answers, asked.value.volume),
+  hardware: () => joined(labelIn(CUDA, hardware.value.cuda), labelIn(ECORES, hardware.value.ecores)),
 };
 
 /**

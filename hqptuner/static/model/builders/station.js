@@ -206,3 +206,38 @@ export function openedAsks({ mode, discovery, running }, { ipv4, ipv6 }) {
   if ("ecores" in running) asks.ecores = running.ecores === "default" ? "no" : "yes";
   return asks;
 }
+
+/**
+ * A reading built from the parts that hold a value, in the order given, the way a step's title joins its two halves.
+ *
+ * @param {...string} parts
+ * @returns {string}
+ */
+export const joined = (...parts) => parts.filter(Boolean).join(" · ");
+
+/**
+ * The label of the option `value` names in a list, else "".
+ *
+ * @param {{ value?: string | number, label: string }[]} list
+ * @param {string | undefined} value
+ * @returns {string}
+ */
+export const labelIn = (list, value) => list.find((o) => String(o.value) === value)?.label ?? "";
+
+/**
+ * The label of `answer` among a question's answers, "" while it has none.
+ *
+ * @param {Record<string, string>} answers
+ * @param {string | undefined} answer
+ * @returns {string}
+ */
+export const answerLabel = (answers, answer) => answers[answer ?? ""] ?? "";
+
+/**
+ * Whether two answer sets hold the same entries.
+ *
+ * @param {Record<string, string>} a
+ * @param {Record<string, string>} b
+ * @returns {boolean}
+ */
+export const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());

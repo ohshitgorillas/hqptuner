@@ -79,7 +79,7 @@ function holdRow(cls, title, value, onClick) {
   return html`
     <button type="button" class=${cls} onClick=${onClick}>
       <b>${title}</b>
-      <span class="pa">${value}</span>
+      <span class="pa" title=${value}>${value}</span>
       <span class="pgo" aria-hidden="true">${GO}</span>
     </button>
   `;

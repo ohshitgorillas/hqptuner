@@ -275,7 +275,7 @@ The control set is **not enumerated in prose**.
 ## Station builder
 - The setup wizard's station walk (repo `docs/spec/wizard/wizard.md` §1–§1.7, §4), one station at a time, in the Profile builder's grammar. Edits a copy; Save writes the station. Saving the loaded station, or new Hardware answers, restarts the engine.
 - Wizard copy verbatim, `preset` renamed `station`. Agent copy ships only as the owner's approved wording.
-- **Rail:** Overview + steps with their answers (`Skipped` where a step doesn't apply); tap to jump, nothing forces the order. A skipped step prints no line saying why: the walk skips it, and its page shows only its title and Back / Next.
+- **Rail:** Overview + steps with their answers (`Skipped` where a step doesn't apply); tap to jump, nothing forces the order. Every step reads its value in the rail and on the Overview's holds, built from words already approved: Connection and Volume read the label of the answer given, Rates the PCM tier and the DSD tier, DAC bits · Gain the bits and the gain with its unit, Hardware the CUDA offload and the E-core allocation in Settings' labels; a step with no answer yet reads empty. A skipped step prints no line saying why: the walk skips it, and its page shows only its title and Back / Next.
 - **A new station says once, up front, while the engine plays:** `Building a station restarts the engine several times. We recommend stopping playback first.` On the Overview and the first step of a New station only; nothing while idle and nothing for a saved station. It is a line, not a gate: nothing is disabled, nothing waits. The steps carry no cost lines.
 - **Overview:**
   - The wizard's intro beside the chain picture with the station's part lit (Volume, Output).

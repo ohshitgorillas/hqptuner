@@ -20,7 +20,7 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { NEW } from "../../../../hqptuner/static/model/builders/builder.js";
-import { DISCOVERY } from "../../../../hqptuner/static/store/schema/options.js";
+import { CUDA, DISCOVERY, ECORES } from "../../../../hqptuner/static/store/schema/options.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
 import { answerAsk } from "../../../../hqptuner/static/store/faceplate/builders/shell.js";
 import { stations } from "../../../../hqptuner/static/store/faceplate/builders/snapshot.js";
@@ -483,6 +483,51 @@ test("opening a station with its questions lit leaves the copy clean, Save with 
   assert.deepEqual(
     [dirty.value, stateNow().saveOff, answers.value, hardware.value],
     [false, true, {}, { cuda: "1", multicore: "auto", ecores: "default", cuda_dev: "-1", cuda_cdev: "-1" }],
+  );
+});
+
+test("a step with no answer yet reads empty on the rail", async () => {
+  await pick(OTHER);
+  assert.deepEqual(["connection", "rates", "bits", "volume"].map(railReading), ["", "", "", ""]);
+});
+
+test("Connection reads the label of the answer given", () => {
+  ask("connection", "coax");
+  assert.equal(railReading("connection"), STATION_COPY.connection.answers.coax);
+});
+
+test("Volume reads the label of the answer the station opened with", async () => {
+  await pick(FIXED);
+  assert.equal(railReading("volume"), STATION_COPY.volume.answers.no);
+});
+
+test("Rates reads the PCM tier and the DSD tier the copy holds", () => {
+  setField("pcm_rate", "384000");
+  setField("sdm_rate", "6144000");
+  assert.equal(railReading("rates"), "8x · DSD128");
+});
+
+test("Rates reads the one tier it holds when the other is not set", () => {
+  setField("pcm_rate", "96000");
+  assert.equal(railReading("rates"), "2x");
+});
+
+test("DAC bits · Gain reads the bits and the gain with its unit", () => {
+  setField("backend", "alsa");
+  setField("alsa_bits", "24");
+  setField("gain_comp", "-3");
+  assert.equal(railReading("bits"), "24 · -3 dB");
+});
+
+test("Hardware reads the CUDA offload and the E-core allocation in Settings' labels", async () => {
+  await pick(OTHER);
+  const label = (/** @type {{ value: string, label: string }[]} */ list, /** @type {string} */ value) =>
+    list.find((o) => o.value === value)?.label;
+  const opened = railReading("hardware");
+  hardware.value = { ...hardware.value, cuda: "convolution", ecores: "pool" };
+  assert.deepEqual(
+    [opened, railReading("hardware")],
+    [`${label(CUDA, "1")} · ${label(ECORES, "default")}`, `${label(CUDA, "convolution")} · ${label(ECORES, "pool")}`],
   );
 });
 

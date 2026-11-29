@@ -245,3 +245,5 @@ input.vfd.pq.peqq{width:100%;height:var(--ctl-h-sm);font-size:var(--fs-4);text-a
 .stov .pbhold.pbpl{margin-top:0;border-top:0}
 /* DAC bits step: the known values wrap onto lines inside the page. */
 .stknowns{flex-wrap:wrap}
+/* Station builder rail: every step may read a value, so the entries sit tighter to keep the rail inside the plate at Compact. */
+.strail .st{padding:var(--sp-2) 0}

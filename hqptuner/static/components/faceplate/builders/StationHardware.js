@@ -153,7 +153,7 @@ export function HardwareStep() {
   const gpu = held("gpu") === "yes";
   const two = held("convolution") && held("resampling");
   return html`
-    <div class="drow drow-full" data-field="hardware">
+    <div class="drow drow-full stchoice" data-field="hardware">
       <p class="stinstr">${HARDWARE_WORDS.machine}</p>
       <div class="ctl">${labelHead(STATION_COPY.steps.hardware.title)} ${tickBox("gpu", STATION_COPY.hardware.has[0])} ${tickBox("ecores", STATION_COPY.hardware.has[1])}</div>
       ${

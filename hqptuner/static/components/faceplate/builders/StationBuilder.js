@@ -35,7 +35,7 @@ function Entry({ id, title, value }) {
 /** The rail: the overview reading the shown station's name, then each step reading its answer. */
 export function StationRail() {
   return html`
-    <nav class="rail prail" aria-label=${STATION_COPY.title}>
+    <nav class="rail prail strail" aria-label=${STATION_COPY.title}>
       <${Entry} id=${OVERVIEW} title=${STATION_COPY.overview} value=${shownName() || STATION_COPY.newLabel} />
       ${STEP_IDS.map(
         (id) => html`<${Entry} key=${id} id=${id} title=${STATION_COPY.steps[id].title} value=${railReading(id)} />`,

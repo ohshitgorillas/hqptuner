@@ -27,7 +27,14 @@ import { NEW, OVERVIEW } from "../../../../hqptuner/static/model/builders/builde
 import { STEP_IDS } from "../../../../hqptuner/static/model/builders/station.js";
 import { ask } from "../../../../hqptuner/static/store/faceplate/builders/shell.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
-import { picked, pick, page, typed, stateNow } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import {
+  ask as askStep,
+  picked,
+  pick,
+  page,
+  typed,
+  stateNow,
+} from "../../../../hqptuner/static/store/faceplate/builders/station.js";
 import { engineStatus } from "../../../../hqptuner/static/store/signals.js";
 import { body } from "../../../../hqptuner/static/store/faceplate/view.js";
 import { elements, attr, text, hasAttr, classes } from "../../support/markup.js";
@@ -293,6 +300,12 @@ test("what the station holds lists each step with its reading, Skipped where the
     [rows.map((r) => r[0]), at("ipv6")[1], at("name")[1]],
     [[...STEP_IDS.map((id) => STATION_COPY.steps[id].title), STATION_COPY.matrix], STATION_COPY.skipped, LOADED],
   );
+});
+
+test("what the station holds reads an answered step's value beside its title", () => {
+  askStep("connection", "usb");
+  const rows = every(inside(one("div", "pbholds")), "button", "pbhold");
+  assert.equal(said(first(rows[STEP_IDS.indexOf("connection")], "span", "pa")), STATION_COPY.connection.answers.usb);
 });
 
 test("a hold's › opens its step", async () => {
