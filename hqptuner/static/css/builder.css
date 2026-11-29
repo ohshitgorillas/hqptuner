@@ -162,6 +162,8 @@ label.vfd.pbpick{height:var(--vbrd-h);padding:var(--sp-2) var(--sp-9) 0 var(--sp
 .pbsrows .drow:last-child{border-bottom:0}
 .pbsrows .drow .man{font-size:var(--fs-4);color:var(--ink-2)}
 .pbsrows .drow .seg{align-self:flex-start}
+/* The rate dial's row spans the page, as in the Output drawer: its drawing scales with the row, and in the control column its text read 5 to 8 px. */
+.pbsrows .stdial{grid-template-columns:minmax(0,1fr)}
 .pbsrows .chline{grid-template-columns:var(--drow-col-pb) minmax(0,1fr);gap:0 var(--sp-10)}
 .pbchoice{padding-bottom:var(--sp-3)}
 .pbsrows select.vfd{width:100%}

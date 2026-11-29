@@ -109,7 +109,7 @@ function Block() {
 /** The Rates step's rows: the dial, the two DSD rows, the 48k-family check and, after its verdict, the block. */
 export function RatesStep() {
   return html`
-    <div class="drow drow-full" data-field="rates">
+    <div class="drow drow-full stdial" data-field="rates">
       <div class="ctl"><${RateDial} label=${RATE_LABEL} source=${dialSource()} /></div>
     </div>
     ${copySegment("dsd-dop", backendKey("dop"))} ${copySegment("dsd-anydsd", backendKey("anydsd"))}
