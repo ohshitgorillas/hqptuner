@@ -17,6 +17,7 @@ import {
   volumeAnswers,
   hardwareAnswers,
   onUsbOrI2s,
+  openedAsks,
 } from "../../../../hqptuner/static/model/builders/station.js";
 import { DSD_RATES, ISO_LEVELS, PCM_RATES } from "../../../../hqptuner/static/store/schema/options.js";
 
@@ -229,5 +230,36 @@ test("a device announcing a PCM rate above 4x is on USB or I2S, only when the an
       onUsbOrI2s(announced(BOX, [352800]), ""),
     ],
     [true, false, false, false, false],
+  );
+});
+
+/** The values the opened answers compare against: the Discovery pair. */
+const DISCOVERY_PAIR = { ipv4: "0", ipv6: "1" };
+
+test("a station's Fixed volume mode lights Volume: adjustable only with Fixed volume off", () => {
+  const lit = ["off", "auto", "manual", ""].map(
+    (mode) => openedAsks({ mode, discovery: "", running: {} }, DISCOVERY_PAIR).volume,
+  );
+  assert.deepEqual(lit, ["yes", "no", "no", undefined]);
+});
+
+test("a station's IPv6 setting lights IPv6: the IPv6 value is Yes and IPv4 is No, anything else lights nothing", () => {
+  const lit = ["1", "0", "", "2"].map(
+    (discovery) => openedAsks({ mode: "", discovery, running: {} }, DISCOVERY_PAIR).ipv6,
+  );
+  assert.deepEqual(lit, ["yes", "no", undefined, undefined]);
+});
+
+test("what the engine runs lights the GPU and E-core questions, and a run holding neither lights neither", () => {
+  const asks = (/** @type {Record<string, string>} */ running) =>
+    openedAsks({ mode: "", discovery: "", running }, DISCOVERY_PAIR);
+  assert.deepEqual(
+    [
+      asks({ cuda: "convolution", ecores: "pool" }),
+      asks({ cuda: "0", ecores: "default" }),
+      asks({ cuda: "1", ecores: "filter" }),
+      asks({}),
+    ],
+    [{ gpu: "yes", ecores: "yes" }, { gpu: "no", ecores: "no" }, { gpu: "yes", ecores: "yes" }, {}],
   );
 });

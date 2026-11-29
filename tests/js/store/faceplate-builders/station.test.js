@@ -65,6 +65,9 @@ const SPARE = "Spare";
 /** A station on the network backend, and the device the daemon's log announces for it. */
 const NAA_STATION = "Naa";
 const NAA_DEVICE = "naa.local/Dac";
+/** Stations holding Fixed volume off and IPv4, and Auto headroom with IPv6. */
+const ADJUSTABLE = "Adjustable";
+const FIXED = "Fixed";
 
 /** The Discovery option the daemon's own IPv4 and IPv6 values name. */
 const IPV4 = DISCOVERY[0];
@@ -77,6 +80,8 @@ const SAVED = {
   [SPARE]: { volume_level: "-40", net_ipv6: IPV6.value },
   "": { volume_level: "-10", net_ipv6: "1" },
   [NAA_STATION]: { backend: "network", net_device: NAA_DEVICE },
+  [ADJUSTABLE]: { fixed_volume_enabled: "0", volume_fixed: "0", net_ipv6: "0" },
+  [FIXED]: { fixed_volume_enabled: "0", volume_fixed: "2", net_ipv6: "1" },
 };
 
 /** The backends and devices the daemon's form lists. */
@@ -444,6 +449,41 @@ test("New station opens with Connection answered when the announcement names the
   } finally {
     SAVED[""] = running;
   }
+});
+
+/** The questions Volume, IPv6, GPU and E-cores hold, as the opened station lit them. */
+const lit = () => ["volume", "ipv6", "gpu", "ecores"].map((id) => asked.value[id]);
+
+test("a station opens with Volume and IPv6 lit from the settings it holds and the Hardware questions from the engine", async () => {
+  const opened = [];
+  for (const name of [ADJUSTABLE, FIXED]) {
+    await pick(name);
+    opened.push(lit());
+  }
+  assert.deepEqual(opened, [
+    ["yes", "no", "yes", "no"],
+    ["no", "yes", "yes", "no"],
+  ]);
+});
+
+test("a station holding none of those settings leaves Volume and IPv6 unlit, and New station opens on IPv4 lit No", async () => {
+  const opened = [];
+  for (const name of [OTHER, NEW]) {
+    await pick(name);
+    opened.push(lit().slice(0, 2));
+  }
+  assert.deepEqual(opened, [
+    [undefined, undefined],
+    [undefined, "no"],
+  ]);
+});
+
+test("opening a station with its questions lit leaves the copy clean, Save with nothing new to write and Hardware as the engine runs it", async () => {
+  await pick(FIXED);
+  assert.deepEqual(
+    [dirty.value, stateNow().saveOff, answers.value, hardware.value],
+    [false, true, {}, { cuda: "1", multicore: "auto", ecores: "default", cuda_dev: "-1", cuda_cdev: "-1" }],
+  );
 });
 
 test("New station opens on IPv4 whatever the running config holds, and the copy keeps what it read", async () => {

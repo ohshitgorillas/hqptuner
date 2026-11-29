@@ -290,6 +290,7 @@ The control set is **not enumerated in prose**.
   - A station opens with Connection answered USB / I2S, its limits set, when the device announcement the app already holds (the one the Output drawer reads) names that station's device and carries a PCM rate above 4x, since coax is locked at 4x PCM and Toslink at 2x. No tap, no restart, and nothing reads as edited. Otherwise Connection opens unanswered: coax and Toslink are never inferred. A tap on any answer still overrides, and the check still runs on tap.
   - DAC bits · Gain: the manual's known values, one tap each; PCM gain compensation grays without native DSD.
   - Volume: Yes = adjustable (Fixed volume Off, range −60 to −3 dB, startup −40 dB); No = Fixed volume Auto at the clipped-material answer's headroom, with the wizard's two hints (the second behind `… see more`).
+  - A station opens with the answers it already holds lit: Volume's adjustable Yes / No from its Fixed volume setting, IPv6's IPv4 / IPv6 from its IPv6 setting, and the Hardware step's GPU and E-core questions from what the engine runs now. Each is the answer that arrives at the value already shown; a tap changes it as before, and nothing reads as edited until the user changes something. The clipped-material question and the two-card questions are not derived.
   - Hardware: the machine's, not the station's; the result reads in Settings' terms and Save writes it to every station.
 - Mock outcomes by hash: `#naa-none`, `#ipv6-fail`, `#usb-fail-gone` / `#usb-fail-none`, `#dsd48-no`.
 

@@ -5,7 +5,7 @@
 
 import { computed, signal } from "@preact/signals";
 import { NEW, OVERVIEW, savePlan, stateOf } from "../../../model/builders/builder.js";
-import { hardwareOf, isSkipped, limitsOf, onUsbOrI2s } from "../../../model/builders/station.js";
+import { hardwareOf, isSkipped, limitsOf, onUsbOrI2s, openedAsks } from "../../../model/builders/station.js";
 import { deviceParts } from "../../../model/gauges/output.js";
 import { api } from "../../../lib/api.js";
 import { truthy } from "../../../lib/coerce.js";
@@ -13,6 +13,7 @@ import { FAILED, op, opErrorText } from "../../core/ops.js";
 import { metadataValue, refreshReadings } from "../../core/readings.js";
 import { refreshLivePresets } from "../../live/presets.js";
 import { hydrateMatrixModes } from "../../matrix/mode.js";
+import { fixedVolumeMode } from "../../schema/gray.js";
 import { DISCOVERY, DSD_RATES, PCM_RATES } from "../../schema/options.js";
 import { rowOptions } from "../drawer.js";
 import { cancelAsk, confirm, refused } from "./shell.js";
@@ -317,11 +318,19 @@ export async function pick(name) {
   included.value = [];
   bringUp.value = null;
   discardCopy();
+  const held = { mode: volumeMode(), discovery: fieldOf("net_ipv6"), running: read.hardware };
+  asked.value = openedAsks(held, { ipv4: IPV4, ipv6: IPV6 });
   const caps = /** @type {import("../../narrow/devicecaps.js").DeviceCaps | null} */ (metadataValue("device_caps"));
   if (!onUsbOrI2s(caps, fieldOf("backend") === NETWORK ? fieldOf("net_device") : "")) return;
   ask("connection", "usb");
   limits.value = limitsOf("usb", TIERS, caps, truthy(fieldOf("net_dop")));
 }
+
+/** The Fixed volume mode the copy holds (`off`, `auto` or `manual`), "" while it holds neither setting. */
+const volumeMode = () =>
+  fieldOf("volume_fixed") || fieldOf("fixed_volume_enabled")
+    ? fixedVolumeMode((k) => fieldOf(k === "optimal_iso" ? "volume_fixed" : k))
+    : "";
 
 /**
  * Open on the loaded station, else on New station when none is saved.

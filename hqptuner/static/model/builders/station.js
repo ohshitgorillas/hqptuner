@@ -185,3 +185,24 @@ const HARDWARE_ANSWERS = ["cuda", "multicore", "ecores", "cuda_dev", "cuda_cdev"
  */
 export const hardwareOf = (engine) =>
   Object.fromEntries(HARDWARE_ANSWERS.filter((key) => key in engine).map((key) => [key, String(engine[key])]));
+
+/**
+ * The questions a station already answers as it opens, each lit with the answer that arrives at the value it holds:
+ * Volume is adjustable only with Fixed volume off, IPv6 is Yes for the IPv6 Discovery value and No for IPv4, and the
+ * Hardware questions follow what the engine runs, a GPU when CUDA is not off and E-cores when their allocation is not off.
+ * A question with nothing to read lights nothing.
+ *
+ * @param {{ mode: string, discovery: string, running: Record<string, string> }} held  the copy's Fixed volume mode
+ *   (`off`, `auto`, `manual`, "" for none), its Discovery value and the Hardware the engine runs
+ * @param {{ ipv4: string, ipv6: string }} discovery  the Discovery values
+ * @returns {Record<string, string>}  the answers by question id
+ */
+export function openedAsks({ mode, discovery, running }, { ipv4, ipv6 }) {
+  /** @type {Record<string, string>} */
+  const asks = {};
+  if (mode) asks.volume = mode === "off" ? "yes" : "no";
+  if (discovery === ipv4 || discovery === ipv6) asks.ipv6 = discovery === ipv6 ? "yes" : "no";
+  if ("cuda" in running) asks.gpu = running.cuda === "0" ? "no" : "yes";
+  if ("ecores" in running) asks.ecores = running.ecores === "default" ? "no" : "yes";
+  return asks;
+}
