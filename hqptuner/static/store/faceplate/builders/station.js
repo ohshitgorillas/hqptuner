@@ -158,12 +158,12 @@ export function openBringUp() {
   page.value = "device";
 }
 
-/**
- * The walk's facts as the copy stands: whether the backend is the network one, and how many listings are included.
- *
- * @returns {import("../../../model/builders/station.js").Facts}
- */
-export const facts = () => ({ network: fieldOf("backend") === NETWORK, listed: included.value.length });
+/** The walk's facts as the copy stands: the backend, the listings included and the Connection answer. */
+export const facts = () => ({
+  network: fieldOf("backend") === NETWORK,
+  listed: included.value.length,
+  connection: asked.value.connection ?? "",
+});
 
 /**
  * Whether step `id` does not apply to the copy.

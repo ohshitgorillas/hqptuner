@@ -547,6 +547,19 @@ test("a device that announced nothing fixes nothing, and clears the limits a ear
   assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{}, String(2 * 48000)]);
 });
 
+test("Next from Connection lands on USB listings for USB or I2S and past it on Rates for coax, two listings included", async () => {
+  onConnection();
+  include(FIRST, true);
+  include(SECOND, true);
+  await tapHeld(() => vradio("connection", "usb"), CONNECTION_ROUTE, ANNOUNCED);
+  await tap(vnav("connection").next);
+  const usb = page.value;
+  page.value = "connection";
+  await tap(vradio("connection", "coax"));
+  await tap(vnav("connection").next);
+  assert.deepEqual([usb, page.value], ["usb", "rates"]);
+});
+
 /** The wizard's known DAC bits values, as the manual lists them. */
 const KNOWN_BITS = ["20", "19", "18", "16"];
 

@@ -43,7 +43,9 @@ import {
   fieldOf,
   setField,
   railReading,
+  ask,
 } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import { include } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { fieldReading, seedReadings } from "../../support/readings.js";
 import { stagingWire, ok, bad, quiesce } from "../../support/wire/wire.js";
 
@@ -382,6 +384,18 @@ test("IPv6 reads Skipped under ALSA and its answer under the network backend", a
 test("USB listings reads Skipped until two listings are included", async () => {
   await pick(OTHER);
   assert.equal(railReading("usb"), STATION_COPY.skipped);
+});
+
+test("USB listings reads Skipped once Connection is answered coax or Toslink, two listings included", async () => {
+  await pick(OTHER);
+  setField("backend", "alsa");
+  include("hw:2", true);
+  include("hw:3", true);
+  const unanswered = railReading("usb");
+  ask("connection", "coax");
+  const coax = railReading("usb");
+  ask("connection", "usb");
+  assert.deepEqual([unanswered, coax, railReading("usb")], ["", STATION_COPY.skipped, ""]);
 });
 
 test("New station opens on IPv4 whatever the running config holds, and the copy keeps what it read", async () => {

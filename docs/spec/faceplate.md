@@ -282,10 +282,10 @@ The control set is **not enumerated in prose**.
   - What the station holds (› to each step), then Matrix profiles (› the Profile builder).
   - Station (picker, every station + New station) / Name.
   - State line, Start from scratch / Change something / Delete (never the loaded station) / Discard / Save.
-- **Steps:** Name, Backend, Device, IPv6, USB listings, Connection, Rates, DAC bits · Gain, Volume, Hardware.
+- **Steps:** Name, Backend, Device, IPv6, Connection, USB listings, Rates, DAC bits · Gain, Volume, Hardware.
   - The wizard's question is the guide line; its answers are choice lines beside the manual's paragraph for the setting they write. Settings borrow the owning drawer's control and paragraph (Discovery, rate dial, DSD support, DSD rates, DAC bits, PCM gain compensation).
   - Device: listings in a glass well grouped by host, an include box each (two listings of one device = the USB listings step). The NAA bring-up (wizard §1.2) opens in place: from `Network Audio Adapters ›`, from the Name step's `here`, and on its own when an NAA backend lists nothing.
-  - IPv6 (NAA only), USB listings (two listings only) and the 48k-family DSD check print the wizard's lines as they run, then its verdict. A new station starts on IPv4.
+  - IPv6 (NAA only), USB listings (two listings only, and not for a coax or Toslink Connection answer; with no Connection answer the two-listings rule decides alone) and the 48k-family DSD check print the wizard's lines as they run, then its verdict. A new station starts on IPv4.
   - Connection: USB / I2S runs the check; coax and Toslink fix the limits (hatched beyond them on the dial).
   - DAC bits · Gain: the manual's known values, one tap each; PCM gain compensation grays without native DSD.
   - Volume: Yes = adjustable (Fixed volume Off, range −60 to −3 dB, startup −40 dB); No = Fixed volume Auto at the clipped-material answer's headroom, with the wizard's two hints (the second behind `… see more`).

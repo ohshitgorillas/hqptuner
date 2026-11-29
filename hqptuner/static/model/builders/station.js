@@ -10,8 +10,8 @@ export const STEP_IDS = [
   "backend",
   "device",
   "ipv6",
-  "usb",
   "connection",
+  "usb",
   "rates",
   "bits",
   "volume",
@@ -21,18 +21,25 @@ export const STEP_IDS = [
 /** The listings of one device that make the USB listings step apply. */
 const TWO_LISTINGS = 2;
 
-/** @typedef {{ network: boolean, listed: number }} Facts  whether the backend is the network one; how many listings are included */
+/** The Connection answers that fix their own rates over a cable no USB listing is behind. */
+const FIXED_LINK = ["coax", "toslink"];
 
 /**
- * Whether step `id` does not apply: IPv6 off the network backend, USB listings unless two listings are included.
+ * @typedef {{ network: boolean, listed: number, connection: string }} Facts  whether the backend is the network one; how
+ *   many listings are included; the Connection answer, "" while unanswered
+ */
+
+/**
+ * Whether step `id` does not apply: IPv6 off the network backend, USB listings unless two listings are included and
+ * whenever the Connection answer is coax or Toslink.
  *
  * @param {string} id
  * @param {Facts} facts
  * @returns {boolean}
  */
-export function isSkipped(id, { network, listed }) {
+export function isSkipped(id, { network, listed, connection }) {
   if (id === "ipv6") return !network;
-  if (id === "usb") return listed !== TWO_LISTINGS;
+  if (id === "usb") return listed !== TWO_LISTINGS || FIXED_LINK.includes(connection);
   return false;
 }
 

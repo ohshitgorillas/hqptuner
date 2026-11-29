@@ -20,15 +20,16 @@ import {
 import { DSD_RATES, ISO_LEVELS, PCM_RATES } from "../../../../hqptuner/static/store/schema/options.js";
 
 /** The walk as the spec lists it. */
-const SPEC_ORDER = ["name", "backend", "device", "ipv6", "usb", "connection", "rates", "bits", "volume", "hardware"];
+const SPEC_ORDER = ["name", "backend", "device", "ipv6", "connection", "usb", "rates", "bits", "volume", "hardware"];
 
 /**
- * A walk's facts: whether the backend is the network one and how many listings are included.
+ * A walk's facts: whether the backend is the network one, how many listings are included and the Connection answer.
  *
  * @param {boolean} network
  * @param {number} listed
+ * @param {string} [connection]  the Connection answer, none while unanswered
  */
-const facts = (network, listed) => ({ network, listed });
+const facts = (network, listed, connection = "") => ({ network, listed, connection });
 
 test("the walk lists the ten steps in the spec's order", () => {
   assert.deepEqual(STEP_IDS, SPEC_ORDER);
@@ -58,10 +59,26 @@ test("USB listings skips unless exactly two listings are included, whatever the 
   ]);
 });
 
-test("no other step skips, for any backend or count", () => {
+test("USB listings also skips for a coax or Toslink Connection and still needs two listings for USB or no answer", () => {
+  const rows = ["", "usb", "coax", "toslink"].map((c) => [
+    c,
+    isSkipped("usb", facts(false, 2, c)),
+    isSkipped("usb", facts(false, 1, c)),
+  ]);
+  assert.deepEqual(rows, [
+    ["", false, true],
+    ["usb", false, true],
+    ["coax", true, true],
+    ["toslink", true, true],
+  ]);
+});
+
+test("no other step skips, for any backend, count or Connection answer", () => {
   const others = SPEC_ORDER.filter((id) => id !== "ipv6" && id !== "usb");
   const skipping = others.filter((id) =>
-    [true, false].some((network) => [0, 1, 2].some((n) => isSkipped(id, facts(network, n)))),
+    [true, false].some((network) =>
+      [0, 1, 2].some((n) => ["", "usb", "coax", "toslink"].some((c) => isSkipped(id, facts(network, n, c)))),
+    ),
   );
   assert.deepEqual(skipping, []);
 });
@@ -70,12 +87,34 @@ test("Next from Device over a skipped IPv6 and USB lands on Connection", () => {
   assert.equal(nextOf("device", facts(false, 1)), "connection");
 });
 
-test("Next from Device lands on IPv6 for a network backend and on USB listings for two included", () => {
-  assert.deepEqual([nextOf("device", facts(true, 1)), nextOf("device", facts(false, 2))], ["ipv6", "usb"]);
+test("Next from Device lands on IPv6 for a network backend and on Connection otherwise, two listings or not", () => {
+  assert.deepEqual([nextOf("device", facts(true, 1)), nextOf("device", facts(false, 2))], ["ipv6", "connection"]);
 });
 
-test("Back from Connection steps over a skipped IPv6 and USB to Device, and stops at USB listings when two apply", () => {
-  assert.deepEqual([backOf("connection", facts(false, 1)), backOf("connection", facts(false, 2))], ["device", "usb"]);
+test("Next from Connection lands on USB listings when two apply and on Rates over a coax or Toslink answer", () => {
+  assert.deepEqual(
+    [
+      nextOf("connection", facts(false, 2, "usb")),
+      nextOf("connection", facts(false, 2, "coax")),
+      nextOf("connection", facts(false, 1)),
+    ],
+    ["usb", "rates", "rates"],
+  );
+});
+
+test("Back from Rates stops at USB listings when two apply and steps back to Connection over a coax or Toslink answer", () => {
+  assert.deepEqual(
+    [
+      backOf("rates", facts(false, 2, "usb")),
+      backOf("rates", facts(false, 2, "toslink")),
+      backOf("rates", facts(false, 1)),
+    ],
+    ["usb", "connection", "connection"],
+  );
+});
+
+test("Back from Connection steps over a skipped IPv6 to Device and lands on IPv6 for the network backend", () => {
+  assert.deepEqual([backOf("connection", facts(false, 1)), backOf("connection", facts(true, 1))], ["device", "ipv6"]);
 });
 
 test("Next from the last step and Back from the first both land on the Overview", () => {
