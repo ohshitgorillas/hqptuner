@@ -5,14 +5,15 @@
 
 import { computed, signal } from "@preact/signals";
 import { NEW, OVERVIEW, savePlan, stateOf } from "../../../model/builders/builder.js";
-import { isSkipped } from "../../../model/builders/station.js";
+import { hardwareOf, isSkipped, limitsOf, onUsbOrI2s } from "../../../model/builders/station.js";
 import { deviceParts } from "../../../model/gauges/output.js";
 import { api } from "../../../lib/api.js";
+import { truthy } from "../../../lib/coerce.js";
 import { FAILED, op, opErrorText } from "../../core/ops.js";
-import { refreshReadings } from "../../core/readings.js";
+import { metadataValue, refreshReadings } from "../../core/readings.js";
 import { refreshLivePresets } from "../../live/presets.js";
 import { hydrateMatrixModes } from "../../matrix/mode.js";
-import { DISCOVERY } from "../../schema/options.js";
+import { DISCOVERY, DSD_RATES, PCM_RATES } from "../../schema/options.js";
 import { rowOptions } from "../drawer.js";
 import { cancelAsk, confirm, refused } from "./shell.js";
 import { home, stations } from "./snapshot.js";
@@ -36,9 +37,6 @@ export const DEVICE_FIELD = { [NETWORK]: "net_device", alsa: "alsa_device" };
 /** IPv4, the Discovery option a New station starts on, and +IPv6, the one a kept IPv6 check writes. */
 export const [IPV4, IPV6] = DISCOVERY.map((o) => o.value);
 
-/** The engine attributes the Hardware step writes. */
-const HARDWARE_ANSWERS = ["cuda", "multicore", "ecores", "cuda_dev", "cuda_cdev"];
-
 /** @typedef {Record<string, string>} Answers */
 /** @typedef {{ name: string, answers: Answers, hardware: Answers }} Opened  what the station was opened with */
 
@@ -50,6 +48,8 @@ export const answers = signal(/** @type {Answers} */ ({}));
 export const hardware = signal(/** @type {Answers} */ ({}));
 /** The answer each step's choice lines hold lit, by step id: a question's answer is not a config field, so never saved. */
 export const asked = signal(/** @type {Record<string, string>} */ ({}));
+/** The dial's menus, each tier's 48k member, lowest first, which the Connection answers' limits are read from. */
+export const TIERS = { pcm: PCM_RATES.map((o) => o.value), sdm: DSD_RATES.map((o) => o.value) };
 /** The rate limits the Connection answer fixed, hatched beyond on the Rates step's dial; empty while it fixed none. */
 export const limits = signal(/** @type {import("../../../model/builders/station.js").Limits} */ ({}));
 /** The page showing: the overview, or a step's id. */
@@ -317,16 +317,11 @@ export async function pick(name) {
   included.value = [];
   bringUp.value = null;
   discardCopy();
+  const caps = /** @type {import("../../narrow/devicecaps.js").DeviceCaps | null} */ (metadataValue("device_caps"));
+  if (!onUsbOrI2s(caps, fieldOf("backend") === NETWORK ? fieldOf("net_device") : "")) return;
+  ask("connection", "usb");
+  limits.value = limitsOf("usb", TIERS, caps, truthy(fieldOf("net_dop")));
 }
-
-/**
- * The Hardware attributes an engine reading holds.
- *
- * @param {Record<string, unknown>} engine
- * @returns {Answers}
- */
-const hardwareOf = (engine) =>
-  Object.fromEntries(HARDWARE_ANSWERS.filter((key) => key in engine).map((key) => [key, String(engine[key])]));
 
 /**
  * Open on the loaded station, else on New station when none is saved.

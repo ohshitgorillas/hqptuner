@@ -44,6 +44,8 @@ import {
   setField,
   railReading,
   ask,
+  asked,
+  limits,
 } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
 import { include } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { fieldReading, seedReadings } from "../../support/readings.js";
@@ -60,6 +62,9 @@ const REAL_FETCH = env.fetch;
 const LOADED = "Day";
 const OTHER = "Night";
 const SPARE = "Spare";
+/** A station on the network backend, and the device the daemon's log announces for it. */
+const NAA_STATION = "Naa";
+const NAA_DEVICE = "naa.local/Dac";
 
 /** The Discovery option the daemon's own IPv4 and IPv6 values name. */
 const IPV4 = DISCOVERY[0];
@@ -71,6 +76,7 @@ const SAVED = {
   [OTHER]: { volume_level: "-30" },
   [SPARE]: { volume_level: "-40", net_ipv6: IPV6.value },
   "": { volume_level: "-10", net_ipv6: "1" },
+  [NAA_STATION]: { backend: "network", net_device: NAA_DEVICE },
 };
 
 /** The backends and devices the daemon's form lists. */
@@ -95,8 +101,12 @@ let served = [];
 /** What the daemon answers a delete or a save with: nothing to refuse, else the refusal. @type {ReturnType<typeof bad> | null} */
 let refusal = null;
 
+/** The announcement the daemon's log holds now, as /api/config serves it; null for none. @type {Record<string, unknown> | null} */
+let announced = null;
+
 /** The /api/config fields the wire serves now: the stations and the loaded one. */
 const fieldsNow = () => ({
+  ...(announced ? { device_caps: { value: announced, readonly: true } } : {}),
   active_preset: { value: LOADED, readonly: true },
   profiles: { value: { options: [{ value: "" }, ...served.map((value) => ({ value }))] }, readonly: true },
   backend: fieldReading("alsa", { choices: BACKENDS }),
@@ -151,6 +161,7 @@ let w;
 beforeEach(async () => {
   served = [LOADED, OTHER, SPARE];
   refusal = null;
+  announced = null;
   w = stagingWire({ routes });
   const inner = /** @type {(path: string, opts?: FakeRequest) => Promise<unknown>} */ (env.fetch);
   env.fetch = (/** @type {string} */ path, /** @type {FakeRequest} */ opts = {}) => {
@@ -396,6 +407,43 @@ test("USB listings reads Skipped once Connection is answered coax or Toslink, tw
   const coax = railReading("usb");
   ask("connection", "usb");
   assert.deepEqual([unanswered, coax, railReading("usb")], ["", STATION_COPY.skipped, ""]);
+});
+
+/** The wire serves an announcement of `rates` for `device`, and a station on the network backend is opened. @param {string} device @param {number[]} rates @param {string} [name] */
+async function openAnnounced(device, rates, name = NAA_STATION) {
+  announced = { device, pcm_rates: rates, dsd_rates: [6144000] };
+  await seedReadings(fieldsNow(), 0);
+  await pick(name);
+}
+
+/** What the Connection step opened with: its answer and the limits, and whether the copy reads edited. */
+const connectionOpened = () => [asked.value.connection, limits.value, dirty.value];
+
+test("a station whose device announced a PCM rate above 4x opens with Connection answered USB or I2S and its limits set", async () => {
+  await openAnnounced(NAA_DEVICE, [44100, 48000, 352800]);
+  assert.deepEqual(connectionOpened(), ["usb", { pcm: 8 * 48000, sdm: 128 * 48000 }, false]);
+});
+
+test("a station with no announcement, another device's or nothing above 4x opens with Connection unanswered", async () => {
+  const opened = [];
+  await pick(NAA_STATION);
+  opened.push(connectionOpened());
+  await openAnnounced("naa.local/Other", [44100, 48000, 352800]);
+  opened.push(connectionOpened());
+  await openAnnounced(NAA_DEVICE, [44100, 48000, 176400, 192000]);
+  opened.push(connectionOpened());
+  assert.deepEqual(opened, Array(3).fill([undefined, {}, false]));
+});
+
+test("New station opens with Connection answered when the announcement names the running config's device", async () => {
+  const running = SAVED[""];
+  SAVED[""] = { ...running, backend: "network", net_device: NAA_DEVICE };
+  try {
+    await openAnnounced(NAA_DEVICE, [44100, 48000, 352800], NEW);
+    assert.equal(asked.value.connection, "usb");
+  } finally {
+    SAVED[""] = running;
+  }
 });
 
 test("New station opens on IPv4 whatever the running config holds, and the copy keeps what it read", async () => {

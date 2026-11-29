@@ -16,6 +16,7 @@ import {
   limitsOf,
   volumeAnswers,
   hardwareAnswers,
+  onUsbOrI2s,
 } from "../../../../hqptuner/static/model/builders/station.js";
 import { DSD_RATES, ISO_LEVELS, PCM_RATES } from "../../../../hqptuner/static/store/schema/options.js";
 
@@ -209,3 +210,24 @@ for (const [row, answer, expected] of HARDWARE_TABLE) {
     });
   }
 }
+
+/** The device the announcement tests ask about, and an announcement of the PCM `rates` under `name`. */
+const BOX = "naa.local/Dac";
+const announced = (/** @type {string} */ name, /** @type {number[]} */ rates) => ({
+  device: name,
+  pcm_rates: rates,
+  dsd_rates: [],
+});
+
+test("a device announcing a PCM rate above 4x is on USB or I2S, only when the announcement names that device", () => {
+  assert.deepEqual(
+    [
+      onUsbOrI2s(announced(BOX, [44100, 48000, 352800]), BOX),
+      onUsbOrI2s(announced(BOX, [44100, 48000, 176400, 192000]), BOX),
+      onUsbOrI2s(announced("naa.local/Other", [352800]), BOX),
+      onUsbOrI2s(null, BOX),
+      onUsbOrI2s(announced(BOX, [352800]), ""),
+    ],
+    [true, false, false, false, false],
+  );
+});

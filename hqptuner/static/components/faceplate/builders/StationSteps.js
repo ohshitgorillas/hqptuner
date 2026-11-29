@@ -8,13 +8,14 @@ import { OVERVIEW } from "../../../model/builders/builder.js";
 import { STEP_IDS, backOf, limitsOf, nextOf, volumeAnswers } from "../../../model/builders/station.js";
 import { truthy } from "../../../lib/coerce.js";
 import { schema } from "../../../store/schema.js";
-import { DSD_RATES, ISO_LEVELS, PCM_RATES } from "../../../store/schema/options.js";
+import { ISO_LEVELS } from "../../../store/schema/options.js";
 import { describe } from "../../../store/prose.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
 import { clearChecks } from "../../../store/faceplate/builders/station-checks.js";
 import {
   IPV4,
   IPV6,
+  TIERS,
   ask,
   asked,
   backendKey,
@@ -197,9 +198,6 @@ const usbRow = () => html`
     ${fieldOf(deviceField()) ? html`<p class="stdevice">${railReading("device")}</p>` : null}
   </div>
 `;
-
-/** The dial's menus, each tier's 48k member, which the Connection answers' limits are read from. */
-const TIERS = { pcm: PCM_RATES.map((o) => o.value), sdm: DSD_RATES.map((o) => o.value) };
 
 /**
  * A Connection answer picked: coax and Toslink fix the limits themselves; USB or I2S runs the Connection check on the
