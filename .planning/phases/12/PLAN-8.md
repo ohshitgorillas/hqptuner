@@ -24,6 +24,9 @@ files:
   - tests/js/components/faceplate-builders/station-hardware.test.js
   - tests/js/components/faceplate-builders/builder.test.js
   - docs/spec/faceplate.md
+  - hqptuner/static/model/builders/station.js
+  - tests/js/model/builders/station.test.js
+  - tests/js/store/faceplate-builders/station.test.js
 ---
 
 # Phase 12: Station builder - Plan 8: The Overview whole, the copy approved, the hand-back
@@ -37,6 +40,9 @@ A user can build a station from scratch in the Station builder, change one, and 
 - The Overview shows the wizard's intro beside the chain picture with Volume and Output lit, what the station holds with `›` to each step, then Matrix profiles with `›` to the Profile builder.
 - Start from scratch opens a New station at its first step; Change something opens the shown station's first step.
 - Every line of builder copy is the owner's approved wording, and no builder line is marked DRAFT.
+- Every Station builder page fits at every plate format, the DAC bits page and the Overview among them.
+- Connection comes before USB listings and coax or Toslink skips USB listings.
+- A station opens with Connection answered when its device announced a PCM rate above 4x, with the Volume, IPv6 and Hardware answers lit from what it already holds, and with every step's answer read in the rail and on the Overview.
 - At the hand-back URL the owner builds a station from scratch, changes one, renames one and deletes one against the live daemon, and the five checks run on tap.
 
 ## Context
@@ -81,7 +87,47 @@ A user can build a station from scratch in the Station builder, change one, and 
 - **Action:** Tests first, run red. Behavior, the owner's ruling of 2026-11-28: when a new station is started while playback is running, the builder says once, up front, `Building a station restarts the engine several times. We recommend stopping playback first.` (owner-approved, verbatim). With no playback running it says nothing. It is a line, not a gate: nothing is disabled, nothing waits, and every action proceeds as before. The per-step cost lines go: the one under Refresh devices and under the USB listings button, the IPv6 step's and the Connection step's. A skipped step prints no line saying it was skipped (the owner rejected both "Skipped:" guide lines): the walk just skips it. `docs/spec/faceplate.md` "Station builder" says the same.
 - **Verify:** the touched component test files print `exit=0` through `scripts/gate.sh`, and the new tests fail against Task 3's tree. `scripts/gate.sh make check` prints `exit=0`. Testing scope: the line shown for a new station while playing, absent while not playing and absent for Change something; stop there.
 
-### Task 5: The owner builds, changes, renames and deletes a station at the hand-back URL
+### Task 5: Every Station builder page fits at every plate format
+
+- **Files:** hqptuner/static/css/builder.css, hqptuner/static/components/faceplate/builders/StationRates.js, hqptuner/static/components/faceplate/builders/StationOverview.js
+- **Reads:** docs/spec/design-system.md, tests/e2e/fit/test_views_fit_every_format.py, tests/e2e/conftest.py
+- **Decisions:** D-17, D-18
+- **Action:** The owner saw the DAC bits known values run off the page. The fit test already says so and was never run: with `HQPTUNER_CHROMIUM=/usr/lib64/chromium-browser/headless_shell` exported, `tests/e2e/fit/test_views_fit_every_format.py -k station-builder` fails 7 of 7 at `06242e05`, with `'9:[data-stage="bits"]/-': ['main.page.pbpage x 485px']` (298 to 485 px across formats) and `'1:[data-stage="overview"]/-': ['main.page.pbpage y 76px']` (21 to 76 px at the auto sizes). That run is the red proof; write no new test. Behavior: the DAC bits page shows all four known values whole inside the page at every format, and the Overview shows whole at every format. Fix the layout in the design system's terms; no fit exemption, no skip-list entry, no shortened copy. The e2e suite runs locally against wire fakes and is not a CI-only job.
+- **Verify:** `HQPTUNER_CHROMIUM=/usr/lib64/chromium-browser/headless_shell scripts/gate.sh .venv/bin/pytest -m e2e --no-cov -q tests/e2e/fit/test_views_fit_every_format.py` prints `exit=0`. `scripts/gate.sh make check` prints `exit=0`.
+
+### Task 6: Connection comes before USB listings, and coax or Toslink skips USB listings
+
+- **Files:** hqptuner/static/model/builders/station.js, hqptuner/static/store/faceplate/builders/station.js, hqptuner/static/components/faceplate/builders/StationSteps.js, tests/js/model/builders/station.test.js, tests/js/store/faceplate-builders/station.test.js, tests/js/components/faceplate-builders/station-steps.test.js, docs/spec/faceplate.md
+- **Reads:** docs/spec/faceplate.md, docs/spec/testing.md
+- **Decisions:** D-24, D-22
+- **Action:** Tests first, run red. Behavior, the owner's ruling of 2026-11-28: the steps run Name, Backend, Device, IPv6, Connection, USB listings, Rates, DAC bits · Gain, Volume, Hardware, in the rail, on the Overview and for Next and Back. USB listings is skipped when the Connection answer is coax or Toslink, and still skipped unless two listings are included; with no Connection answer the two-listings rule decides alone. A skipped step still says nothing (D-22). `docs/spec/faceplate.md` "Station builder" states the new order and the skip rule. `docs/spec/wizard/wizard.md` is not edited.
+- **Verify:** the touched test files print `exit=0` through `scripts/gate.sh`, and the new or changed tests fail against Task 5's tree. `scripts/gate.sh make check` prints `exit=0`.
+
+### Task 7: Connection is answered from the rates the device announced
+
+- **Files:** hqptuner/static/store/faceplate/builders/station.js, hqptuner/static/model/builders/station.js, hqptuner/static/components/faceplate/builders/StationSteps.js, tests/js/model/builders/station.test.js, tests/js/store/faceplate-builders/station.test.js, tests/js/components/faceplate-builders/station-steps.test.js, docs/spec/faceplate.md, .filepawl.toml
+- **Reads:** hqptuner/static/store/narrow/devicecaps.js, hqptuner/engine/devicecaps.py, hqptuner/core/readings.py, hqptuner/static/model/builders/station.js#limitsOf
+- **Decisions:** D-25, D-14, D-20
+- **Action:** Tests first, run red. Behavior, the owner's ruling of 2026-11-28: coax is locked at 4x PCM and Toslink at 2x, so a device that announces a PCM rate above 4x is on USB or I2S. When a station is opened, new or saved, and the announcement the app already holds (`device_caps`, the one the Output drawer reads) names that station's device and carries a PCM rate above 4x, the Connection step comes up answered USB / I2S with its limits set from that announcement, with no tap and no restart. In every other case (no announcement, another device's, nothing above 4x) Connection comes up unanswered as today; coax and Toslink are never inferred. The user's own tap still overrides, and the check still runs on tap. `docs/spec/faceplate.md` says the same.
+- **Verify:** the touched test files print `exit=0` through `scripts/gate.sh`, and the new tests fail against Task 6's tree. `scripts/gate.sh make check` prints `exit=0`.
+
+### Task 8: The Volume, IPv6 and Hardware answers come up from what the station and the engine already say
+
+- **Files:** hqptuner/static/store/faceplate/builders/station.js, hqptuner/static/model/builders/station.js, hqptuner/static/components/faceplate/builders/StationSteps.js, hqptuner/static/components/faceplate/builders/StationHardware.js, tests/js/model/builders/station.test.js, tests/js/store/faceplate-builders/station.test.js, tests/js/components/faceplate-builders/station-steps.test.js, tests/js/components/faceplate-builders/station-hardware.test.js, docs/spec/faceplate.md, .filepawl.toml
+- **Reads:** hqptuner/static/model/builders/station.js#volumeAnswers, hqptuner/static/model/builders/station.js#hardwareAnswers, docs/spec/faceplate.md
+- **Decisions:** D-26, D-13, D-08
+- **Action:** Tests first, run red. Behavior, the owner's ruling of 2026-11-28, for a station as it opens, new or saved: the Volume step's adjustable Yes / No line is lit from the station's Fixed volume setting; the IPv6 step's IPv4 / IPv6 line is lit from the station's IPv6 setting; the Hardware step's GPU and E-core questions come up answered from what the engine runs now. Each is the answer the user would have had to give to arrive at the value already shown; a tap changes it as before. Opening a station this way leaves the copy unchanged: nothing reads as edited and Save writes nothing new until the user changes something. The clipped-material question and the two-card questions are not derived.
+- **Verify:** the touched test files print `exit=0` through `scripts/gate.sh`, and the new tests fail against Task 7's tree. `scripts/gate.sh make check` prints `exit=0`.
+
+### Task 9: The rail and the Overview read every step's answer
+
+- **Files:** hqptuner/static/store/faceplate/builders/station.js, hqptuner/static/store/faceplate/builders/station-data.js, hqptuner/static/components/faceplate/builders/StationOverview.js, hqptuner/static/components/faceplate/builders/StationBuilder.js, tests/js/store/faceplate-builders/station.test.js, tests/js/components/faceplate-builders/station.test.js, tests/js/components/faceplate-builders/builder.test.js, docs/spec/faceplate.md, .filepawl.toml
+- **Reads:** .claude/skills/copy-rules/SKILL.md, hqptuner/static/store/faceplate/builders/station-data.js, docs/spec/faceplate.md
+- **Decisions:** D-27, D-19
+- **Action:** Load `copy-rules`. Tests first, run red. Behavior, the owner's ruling of 2026-11-28: Connection, Rates, DAC bits · Gain, Volume and Hardware each show the station's value in the rail and on the Overview's holds, where they read empty today; a step with no answer yet reads empty, a skipped step reads `Skipped`. A reading is built from words already approved (an answer's own label, a value with its unit) wherever those exist. Any reading that needs a new word is put to the owner as a short list before it lands, each with where it shows, and returns as a `decision` checkpoint; it lands only as the owner words it. Then the Overview and every step still fit (Task 5's Verify line, run again).
+- **Verify:** the touched test files print `exit=0` through `scripts/gate.sh`, and the new tests fail against Task 8's tree. Task 5's fit command prints `exit=0`. `scripts/gate.sh make check` prints `exit=0`.
+
+### Task 10: The owner builds, changes, renames and deletes a station at the hand-back URL
 
 - **Files:** hqptuner/static/store/faceplate/builders/station-data.js
 - **Reads:** .claude/skills/hand-back/SKILL.md, .claude/skills/live-daemon/SKILL.md, .claude/task-check.sh
