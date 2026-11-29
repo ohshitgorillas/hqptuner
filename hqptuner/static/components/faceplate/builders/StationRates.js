@@ -175,7 +175,7 @@ export function BitsStep() {
     </div>
     <div class="drow drow-full" data-field="known">
       <p class="stinstr">${STATION_COPY.bits.known}</p>
-      <div class="dact">${STATION_COPY.bits.values.map(knownBits)}</div>
+      <div class="dact stknowns">${STATION_COPY.bits.values.map(knownBits)}</div>
     </div>
     <div class="drow" data-field="gain">
       <div class="ctl">

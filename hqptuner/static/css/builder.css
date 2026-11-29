@@ -235,3 +235,13 @@ input.vfd.pq.peqq{width:100%;height:var(--ctl-h-sm);font-size:var(--fs-4);text-a
 .stdetect p,.stline,.stinstr,.stdevice{margin:0 0 var(--sp-2)}
 .stblock{grid-column:1/-1;margin:var(--sp-4) 0;padding-left:var(--sp-9);font-family:var(--f-mono);font-size:var(--fs-3);color:var(--ink)}
 .stknown{margin:0 var(--sp-3) var(--sp-2) 0}
+
+/* Station builder overview: the holds run in two columns and the long intro reads a size down, so the page fits the plate at every format. */
+.stov .pbintro{font-size:var(--fs-4);line-height:1.35}
+.stov .pbovl{gap:var(--sp-4)}
+.stov .pbsavebox{margin-top:var(--sp-5);padding-top:var(--sp-4)}
+.stov .strows{column-count:2;column-gap:var(--sp-10)}
+.stov .pbhold{grid-template-columns:var(--chn-w) minmax(0,1fr) var(--sp-7);padding:var(--sp-2) 0;break-inside:avoid}
+.stov .pbhold.pbpl{margin-top:0;border-top:0}
+/* DAC bits step: the known values wrap onto lines inside the page. */
+.stknowns{flex-wrap:wrap}

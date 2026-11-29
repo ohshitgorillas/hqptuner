@@ -85,13 +85,15 @@ function holdRow(cls, title, value, onClick) {
   `;
 }
 
-/** The holds: one row per step with its reading, then Matrix profiles opening the Profile builder. */
+/** The holds: one row per step with its reading, then Matrix profiles opening the Profile builder, in two columns so the page fits. */
 function holds() {
   return html`
     <div class="pbholds">
       <div class="pbhh">${STATION_COPY.holds}</div>
-      ${STEP_IDS.map((id) => holdRow("pbhold", STATION_COPY.steps[id].title, railReading(id), () => show(id)))}
-      ${holdRow("pbhold pbpl", STATION_COPY.matrix, "", () => showBody("profile"))}
+      <div class="strows">
+        ${STEP_IDS.map((id) => holdRow("pbhold", STATION_COPY.steps[id].title, railReading(id), () => show(id)))}
+        ${holdRow("pbhold pbpl", STATION_COPY.matrix, "", () => showBody("profile"))}
+      </div>
     </div>
   `;
 }
@@ -195,7 +197,7 @@ function foot() {
 /** The overview: the title row, the intro and the holds beside the chain picture, then which station and its name, the confirm line and the foot. */
 export function StationOverview() {
   return html`
-    <div class="pbov">
+    <div class="pbov stov">
       ${titleRow()}
       <${RestartNotice} />
       <div class="pbovtop">
