@@ -1,0 +1,11 @@
+{
+  "findings": [
+    {
+      "file": "hqptuner/static/components/Setup.js",
+      "line": 119,
+      "severity": "medium",
+      "claim": "The panel's fill link now offers health's same_machine_address, which inside the image is the configurable HQPTUNER_CONTAINER_HOST_ALIAS (documented in README.md:281). But eightyEightyEight() still treats only the fixed SERVER_SIDE_ONLY list (127.0.0.1, localhost, ::1, host.docker.internal) as server-side addresses, so the panel's own suggestion can produce a daemon 8088 link the browser cannot follow.",
+      "failure_scenario": "Container started with HQPTUNER_IN_IMAGE=1 and HQPTUNER_CONTAINER_HOST_ALIAS=host.containers.internal (Podman) -> /api/health same_machine_address='host.containers.internal' -> user clicks '(enter it for me)' -> form.host='host.containers.internal', which is not in SERVER_SIDE_ONLY -> the daemon-auth link becomes http://host.containers.internal:8088/auth. That name resolves only inside the container, so the browser cannot follow the link the panel sends the user to for setting credentials. Before this diff the panel only ever offered host.docker.internal and 127.0.0.1, and both are in the list, so the panel's own suggestion never hit this case."
+    }
+  ]
+}
