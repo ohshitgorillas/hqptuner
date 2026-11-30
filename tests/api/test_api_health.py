@@ -1,6 +1,8 @@
 """The read-only status surface (docs/testing.md): what /api/health, /api/status and /api/log
 serve. The health and status cases run on the two-lane app, the fake control daemon beside
-the fake 8088 one; the log cases run on an 8088 daemon whose configuration form names a log file."""
+the fake 8088 one; the same-machine address cases run on an app no daemon serves, since the
+address comes from configuration alone; the log cases run on an 8088 daemon whose
+configuration form names a log file."""
 
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler
@@ -8,8 +10,9 @@ from pathlib import Path
 
 import fake_http
 import pytest
-from apps import app_manager, app_static, log_in, ready_app
+from apps import app_manager, app_static, log_in, ready_app, unserved_login
 from fastapi.testclient import TestClient
+from virtual_clock import VirtualClock
 
 from hqptuner import __version__
 from hqptuner.api.routes.status import health
@@ -115,3 +118,33 @@ def test_log_tail_carries_no_log_file_path(threaded_daemon_port: int, tmp_path: 
         body = client.get("/api/log").json()
     next(daemon, None)
     assert body == {"enabled": True, "lines": PAGES["/log"].decode().splitlines()}
+
+
+#: The container-host alias both same-machine cases configure: not loopback, so it cannot be mistaken for the answer
+#: outside the image, and an answer that ignores where the process runs fails one of the two cases.
+ALIAS = "127.0.0.2"
+
+
+@pytest.mark.parametrize(
+    ("in_image", "expected"),
+    [(True, ALIAS), (False, "127.0.0.1")],
+    ids=["in-the-image", "outside-the-image"],
+)
+def test_health_names_the_alias_in_the_image_and_loopback_outside_it_as_the_same_machine_address(
+    tmp_path: Path, closed_port: int, *, in_image: bool, expected: str
+) -> None:
+    cfg = Config(
+        hqp_host="127.0.0.1",
+        container_host_alias=ALIAS,
+        in_image=in_image,
+        hqp_control_port=closed_port,
+        metering_enabled=False,
+        connection_file=tmp_path / "connection.json",
+        backup_dir=tmp_path,
+        preset_dir=tmp_path / "presets",
+        live_preset_file=tmp_path / "live-presets.json",
+        autopilot_file=tmp_path / "autopilot.json",
+    )
+    with unserved_login(cfg, VirtualClock()) as client:
+        answered = client.get("/api/health").json().get("same_machine_address")
+    assert answered == expected

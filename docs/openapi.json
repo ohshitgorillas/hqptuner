@@ -1527,6 +1527,10 @@
             "title": "Release Tested",
             "type": "boolean"
           },
+          "same_machine_address": {
+            "title": "Same Machine Address",
+            "type": "string"
+          },
           "unreachable_since": {
             "anyOf": [
               {
@@ -1550,7 +1554,8 @@
           "release_tested",
           "license",
           "app_version",
-          "credentials_ok"
+          "credentials_ok",
+          "same_machine_address"
         ],
         "title": "HealthReport",
         "type": "object"

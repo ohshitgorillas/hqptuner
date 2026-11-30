@@ -13,16 +13,16 @@ from hqptuner.api.errors import ErrorBody, refuse
 from hqptuner.api.gate import set_login_cookie
 from hqptuner.api.routes.connection import (
     ConnectionReport,
-    LoginValuesPinnedError,
     apply_connection,
     checked_host,
     connection_report,
+    refuse_pinned,
     remembered,
     store_of,
 )
 from hqptuner.conf.httpauth import PairVerdict, check_pair
 from hqptuner.config import Config
-from hqptuner.core.connection import ConnectionRecord, pinned_differs
+from hqptuner.core.connection import ConnectionRecord
 from hqptuner.core.login import LoginKind, LoginSecret, mint
 
 router = APIRouter(prefix="/api")
@@ -87,8 +87,7 @@ async def login(body: LoginBody, request: Request, response: Response, manager: 
     cfg = config_of(request)
     store = store_of(request)
     host = checked_host((body.host or "").strip() or cfg.hqp_host)
-    if pinned_differs(host, body.username, body.password):
-        raise refuse(LoginValuesPinnedError())
+    refuse_pinned(host, body.username, body.password)
     transport = manager.network.http_transport(host, cfg.hqp_http_port)
     verdict = await check_pair(
         host,

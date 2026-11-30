@@ -19,9 +19,12 @@ def _env(name: str, default: str) -> str:
 # nobody chose: an install running on it has configured nothing.
 STOCK_CREDENTIAL = "password"
 
+# The machine's own address, which reaches a daemon running beside HQPTuner outside the image.
+LOOPBACK = "127.0.0.1"
+
 # Where hqplayerd is and who HQPTuner is to it when nothing says otherwise. The fields' defaults below, and what a
 # saved connection record carries for a field the environment pins.
-DEFAULT_HQP_HOST = "127.0.0.1"
+DEFAULT_HQP_HOST = LOOPBACK
 DEFAULT_HQP_USERNAME = "hqplayer"
 
 
@@ -254,6 +257,11 @@ class Config:
     def hqp_http_base_url(self) -> str:
         """Return the daemon's 8088 web root, which the ungated readers (/about, /log) fetch from."""
         return f"http://{url_host(self.hqp_host)}:{self.hqp_http_port}"
+
+    @property
+    def same_machine_address(self) -> str:
+        """Return the address a daemon on HQPTuner's own machine answers at: the container-host alias in the image."""
+        return self.container_host_alias if self.in_image else LOOPBACK
 
     @property
     def hqp_password_chosen(self) -> bool:

@@ -24,10 +24,11 @@ from hqptuner.config import Config
 from hqptuner.core.connection import (
     ConnectionRecord,
     ConnectionStore,
+    PinnedMismatch,
     build_http_client,
     held_record,
     layer_onto_config,
-    pinned_differs,
+    pinned_mismatch,
     stored_form,
 )
 from hqptuner.core.login import LoginSecret, mint
@@ -71,13 +72,27 @@ class LoginValuesPinnedError(ErrorBody):
 
     code = "login_values_pinned"
 
-    def __init__(self) -> None:
-        """Render the fixed, owner-approved wording; this template carries no interpolated fact."""
-        super().__init__(
-            "Changing the address, username, and password this way is forbidden; the values are set in Docker's "
-            "environment. To change these, either remove or update the environment variables in Docker (likely set "
-            "in compose.yaml in the HQPTuner folder), then restart the container."
-        )
+    def __init__(self, mismatch: PinnedMismatch) -> None:
+        """Render the owner-approved wording for the group of pinned values the request named differently."""
+        super().__init__(_PINNED_SENTENCES[mismatch])
+
+
+_PINNED_SENTENCES = {
+    PinnedMismatch.ADDRESS: "The address was hard-coded when HQPTuner started, so it can't be changed here.",
+    PinnedMismatch.CREDENTIALS: (
+        "The username and password were hard-coded when HQPTuner started, so they can't be changed here."
+    ),
+    PinnedMismatch.ALL: (
+        "The address, username, and password were hard-coded when HQPTuner started, so they can't be changed here."
+    ),
+}
+
+
+def refuse_pinned(host: str, username: str, password: str) -> None:
+    """Refuse with ``login_values_pinned`` when any value differs from the one the environment pins."""
+    mismatch = pinned_mismatch(host, username, password)
+    if mismatch is not PinnedMismatch.NONE:
+        raise refuse(LoginValuesPinnedError(mismatch))
 
 
 class CredentialsRequiredError(ErrorBody):
@@ -200,8 +215,7 @@ def record_from(body: ConnectionBody, cfg: Config, store: ConnectionStore) -> Co
     password = body.password if body.password is not None else cfg.hqp_password
     # The login's rule: a value the environment pins to something else is not this surface's to change, and an
     # omitted field is the one in force, which a pin already holds.
-    if pinned_differs(host, username, password):
-        raise refuse(LoginValuesPinnedError())
+    refuse_pinned(host, username, password)
     if host != cfg.hqp_host and not (body.username and body.password):
         raise refuse(CredentialsRequiredError())
     return ConnectionRecord(

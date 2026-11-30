@@ -59,6 +59,9 @@ class HealthReport:
     # `reachable` cannot speak for the 8088 configuration lane; this is that
     # lane's own verdict on the configured management credentials.
     credentials_ok: bool | None
+    # The address HQPTuner reaches a daemon on its own machine by: the container-host alias in the HQPTuner image,
+    # loopback outside it. Open like the rest of this payload, so the login screen can name it.
+    same_machine_address: str
 
 
 @dataclass(frozen=True)
@@ -103,6 +106,7 @@ def health(manager: Mgr, static: Static) -> HealthReport:
         license=None if readings.license is None else _without(readings.license, _LICENSE_PRIVATE),
         app_version=__version__,
         credentials_ok=readings.credentials_ok,
+        same_machine_address=manager.cfg.same_machine_address,
     )
 
 

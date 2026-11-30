@@ -29,6 +29,7 @@ is not a value, it is the absence of one.
 from __future__ import annotations
 
 import contextlib
+import enum
 import json
 import os
 import threading
@@ -139,13 +140,34 @@ def _pinned(name: str) -> bool:
     return bool(os.environ.get(name, "").strip())
 
 
-def pinned_differs(host: str, username: str, password: str) -> bool:
-    """Report whether any of the three values differs from the one the environment pins.
+class PinnedMismatch(enum.Enum):
+    """Which group of pinned values a login or save names differently: none, the address, the credentials, or all."""
 
-    A field the environment leaves unpinned, an empty value counting as unpinned, never differs.
+    NONE = "none"
+    ADDRESS = "address"
+    CREDENTIALS = "credentials"
+    ALL = "all"
+
+
+def _differs(name: str, value: str) -> bool:
+    return _pinned(name) and os.environ[name] != value
+
+
+def pinned_mismatch(host: str, username: str, password: str) -> PinnedMismatch:
+    """Report which group of the three values differs from the one the environment pins.
+
+    The host is the address; a username or a password that differs is the credentials. A field the environment leaves
+    unpinned, an empty value counting as unpinned, never differs.
     """
-    typed = {_ENV_HOST: host, _ENV_USERNAME: username, _ENV_CREDENTIAL: password}
-    return any(_pinned(name) and os.environ[name] != value for name, value in typed.items())
+    address = _differs(_ENV_HOST, host)
+    credentials = _differs(_ENV_USERNAME, username) or _differs(_ENV_CREDENTIAL, password)
+    if address and credentials:
+        return PinnedMismatch.ALL
+    if address:
+        return PinnedMismatch.ADDRESS
+    if credentials:
+        return PinnedMismatch.CREDENTIALS
+    return PinnedMismatch.NONE
 
 
 def held_record(store: ConnectionStore) -> ConnectionRecord | None:
