@@ -15,6 +15,7 @@ import {
   form,
   pageHost,
 } from "../../../../hqptuner/static/store/setup.js";
+import { health } from "../../../../hqptuner/static/store/signals.js";
 import { attr, elements } from "../../support/markup.js";
 
 const OPEN = setupOpen.value;
@@ -22,6 +23,7 @@ const FORM = form.value;
 const PAGE_HOST = pageHost.value;
 const VERDICT = verdict.value;
 const SENTENCE = loginSentence.value;
+const HEALTH = health.value;
 
 afterEach(() => {
   loggedOut.value = false;
@@ -30,6 +32,7 @@ afterEach(() => {
   setupOpen.value = OPEN;
   form.value = FORM;
   pageHost.value = PAGE_HOST;
+  health.value = HEALTH;
 });
 
 /**
@@ -149,3 +152,17 @@ test("test_the_remember_choice_carries_a_caption", () => {
     ["t-caption"],
   );
 });
+
+// The same-machine address is health's answer, not one the panel knows: each case's
+// health reading names an address of its own, and the panel's fill links must name
+// that address and no other.
+for (const address of ["192.0.2.10", "alias.test"]) {
+  test(`test_the_fill_link_names_the_same_machine_address_health_reported_${address}`, () => {
+    health.value = { reachable: false, same_machine_address: address };
+    const fills = elements(openPanel()).filter((el) => attr(el, "data-host") !== undefined);
+    assert.deepEqual(
+      fills.map((el) => attr(el, "data-host")),
+      [address],
+    );
+  });
+}

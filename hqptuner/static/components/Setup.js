@@ -24,6 +24,7 @@ import {
   fillHost,
   submitConnection,
 } from "../store/setup.js";
+import { health } from "../store/signals.js";
 
 /**
  * @param {string} key the form field to write
@@ -100,12 +101,15 @@ function hostLink(/** @type {string} */ address) {
 // failed press: it is read while the field is being filled, which is before the
 // user has anything to be told off about.
 function hostHelp() {
+  const address = health.value && health.value.same_machine_address;
   return html`<div class="setup-report">
-    <p class="t-caption">${"Enter the address of your HQPlayer Embedded machine. If HQPlayer is running on the same machine you're using now..."}</p>
-    <ul class="setup-options">
-      <li class="t-caption">${'If running HQPTuner in Docker, enter "host.docker.internal" '}${hostLink("host.docker.internal")}</li>
-      <li class="t-caption">${'Otherwise, enter "127.0.0.1" '}${hostLink("127.0.0.1")}</li>
-    </ul>
+    <p class="t-caption">
+      ${"If HQPTuner and HQPlayer run on different systems, enter the IP address of the HQPlayer system above."}
+    </p>
+    ${
+      address &&
+      html`<p class="t-caption">${"If both run on the same system, use "}<code>${address}</code> ${hostLink(address)}</p>`
+    }
   </div>`;
 }
 
@@ -204,7 +208,7 @@ export function Setup() {
               ". The " + 'defaults are "hqplayer" and "password"; if they don\'t work, changing them usually will.'
             }
           </p>
-          ${textRow("host", "Host", "text")} ${report()} ${hostHelp()}
+          ${textRow("host", "The address where HQPTuner reaches HQPlayer Embedded:", "text")} ${report()} ${hostHelp()}
           ${textRow("username", "Username", "text")}
           ${textRow(
             "password",

@@ -74,15 +74,6 @@
   max-width: var(--measure);
   margin: 0;
 }
-/* The two same-machine options, indented under the sentence that introduces them. */
-.setup-options {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  max-width: var(--measure);
-  margin: 0;
-  padding-left: var(--sp-4);
-}
 .setup-fill {
   display: inline;
   padding: 0;
