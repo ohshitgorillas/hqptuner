@@ -1,0 +1,12 @@
+{
+  "layout": 1,
+  "cycleOpen": false,
+  "cursor": {
+    "phase": 1,
+    "status": "ready to plan",
+    "next": "/cad-phase add",
+    "updated": "2026-11-16"
+  },
+  "phases": [],
+  "requirements": []
+}
