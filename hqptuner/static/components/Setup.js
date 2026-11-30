@@ -115,8 +115,13 @@ function hostHelp() {
 
 // Addresses that name the machine HQPTuner runs on rather than one the browser can
 // follow: loopback is the browser's own machine, and the Docker alias resolves only
-// inside the container.
+// inside the container. Health's same-machine address joins them, since the alias it
+// names in the image is configurable.
 const SERVER_SIDE_ONLY = ["127.0.0.1", "localhost", "::1", "host.docker.internal"];
+
+/** @param {string} host */
+const serverSide = (host) =>
+  SERVER_SIDE_ONLY.includes(host) || host === (health.value && health.value.same_machine_address);
 
 /** @param {string} address the address without the brackets an IPv6 literal may arrive in */
 const unbracketed = (address) => address.replace(/^\[(.*)\]$/, "$1");
@@ -132,7 +137,7 @@ const unbracketed = (address) => address.replace(/^\[(.*)\]$/, "$1");
 // navigating away from it would lose them.
 function eightyEightyEight() {
   const host = unbracketed(form.value.host.trim());
-  const reachable = unbracketed(!host || SERVER_SIDE_ONLY.includes(host) ? pageHost.value : host);
+  const reachable = unbracketed(!host || serverSide(host) ? pageHost.value : host);
   // An IPv6 literal is bracketed in a URL; the brackets are stripped first so they are added once.
   const authority = reachable.includes(":") ? `[${reachable}]` : reachable;
   return html`<a href=${`http://${authority}:8088/auth`} target="_blank" rel="noreferrer" data-testid="daemon-auth-link">

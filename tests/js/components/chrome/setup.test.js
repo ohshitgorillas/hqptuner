@@ -92,6 +92,18 @@ test("a host field naming the server's own machine links the daemon page through
   assert.equal(authLinkHostname(out), served);
 });
 
+// The same-machine address health reports is one the browser cannot follow whatever
+// it is named, since it is configurable: a host field holding it links the daemon page
+// through the page's own host, as the fixed server-side names do.
+test("a host field holding health's same-machine address links the daemon page through the host the page was served from", () => {
+  const served = "192.168.1.40";
+  health.value = { reachable: false, same_machine_address: "alias.test" };
+  setupOpen.value = true;
+  form.value = { ...FORM, host: "alias.test" };
+  pageHost.value = served;
+  assert.equal(authLinkHostname(render(html`<${Setup} />`)), served);
+});
+
 // --- the login screen: the same panel, without the controls whose routes need a login ---
 
 /** The panel as a browser with no login sees it. */
