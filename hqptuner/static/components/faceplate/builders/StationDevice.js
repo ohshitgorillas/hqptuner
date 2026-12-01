@@ -180,8 +180,8 @@ const IPV6_ANSWERS = /** @type {const} */ (["yes", "no", "unknown"]);
 const runIpv6 = () => ran("ipv6", { naa: fieldOf("net_device") }, (kept) => setField("net_ipv6", kept ? IPV6 : IPV4));
 
 /**
- * An IPv6 answer picked: it only selects. No keeps IPv4; Yes and I don't know open the explanation with Start and Skip,
- * and the check runs on Start.
+ * An IPv6 answer picked: it only selects. No keeps IPv4; Yes shows Start, I don't know the explanation with Start and
+ * Skip, and the check runs on Start.
  *
  * @param {string} v
  * @returns {void}
@@ -192,13 +192,18 @@ function pickIpv6(v) {
   if (v === "no") setField("net_ipv6", IPV4);
 }
 
+/** Start: the IPv6 check's button. */
+const start = () => html`
+  <button type="button" class="btn xs" data-testid="ipv6-start" onClick=${runIpv6}>${STATION_COPY.ipv6.start}</button>
+`;
+
 /** What "I don't know" shows: the wizard's explanation, Start and Skip. */
 const detect = () => html`
   <div class="stdetect">
     <p>${STATION_COPY.ipv6.detect}</p>
     <p>${STATION_COPY.ipv6.skipHint}</p>
     <div class="dact">
-      <button type="button" class="btn xs" data-testid="ipv6-start" onClick=${runIpv6}>${STATION_COPY.ipv6.start}</button>
+      ${start()}
       <button type="button" class="btn xs" data-testid="ipv6-skip" onClick=${() => pickIpv6("no")}>${STATION_COPY.ipv6.skip}</button>
     </div>
   </div>
@@ -206,7 +211,8 @@ const detect = () => html`
 
 /**
  * The IPv6 row an NAA station's Device page holds: the Discovery label over the wizard's three answers, its question
- * beside them in place of HQPlayer's doc sentence, and the check's lines.
+ * beside them in place of HQPlayer's doc sentence, then Start alone under Yes with Yes's own lines, or the explanation
+ * with Start and Skip under I don't know, and the check's lines.
  */
 function ipv6Row() {
   const { label } = describe(schema.net_ipv6, "net_ipv6");
@@ -215,7 +221,8 @@ function ipv6Row() {
   const yes = cur === "yes";
   return html`
     <div class="drow drow-full pbchoice stchoice" data-field="ipv6">
-      ${choiceRow({ id: "ipv6", label, lines, cur, man: STATION_COPY.ipv6.question, pick: pickIpv6 })} ${yes || cur === "unknown" ? detect() : null}
+      ${choiceRow({ id: "ipv6", label, lines, cur, man: STATION_COPY.ipv6.question, pick: pickIpv6 })}
+      ${yes ? html`<div class="dact">${start()}</div>` : null} ${cur === "unknown" ? detect() : null}
       ${
         yes || cur === "unknown"
           ? html`<${CheckLines}

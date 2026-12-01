@@ -371,17 +371,25 @@ test("an ALSA station's Device page holds no IPv6 row", () => {
   assert.equal(ipv6Row(), undefined);
 });
 
-test("Yes only selects: it shows the explanation with Start and Skip and sends the daemon nothing", async () => {
+test("Yes only selects: it shows Start and sends the daemon nothing", async () => {
   setField("net_device", NAA);
   await tap(vradio("yes"));
   assert.deepEqual(
     [
       every(inside(ipv6Row()), "div", "chline", "cur").map((l) => attr(l, "data-v")),
-      startSkip(),
       printed(),
       [checks, fieldOf("net_ipv6")],
     ],
-    [["yes"], [STATION_COPY.ipv6.start, STATION_COPY.ipv6.skip], [], [[], ""]],
+    [["yes"], [], [[], ""]],
+  );
+});
+
+test("Yes shows Start alone, without the detection text, its hint or Skip", async () => {
+  await tap(vradio("yes"));
+  const shown = said(ipv6Row()) ?? "";
+  assert.deepEqual(
+    [startSkip(), shown.includes(STATION_COPY.ipv6.detect), shown.includes(STATION_COPY.ipv6.skipHint)],
+    [[STATION_COPY.ipv6.start], false, false],
   );
 });
 
