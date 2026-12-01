@@ -458,6 +458,11 @@ test("opening a station with its questions lit leaves the copy clean, Save with 
   );
 });
 
+test("a station holding Auto at −6 dB opens with the clipped question answered Yes and the copy clean", async () => {
+  await pick(FIXED);
+  assert.deepEqual([asked.value.clipped, dirty.value, stateNow().saveOff], ["yes", false, true]);
+});
+
 test("a step with no answer yet reads empty on the rail", async () => {
   await pick(OTHER);
   assert.deepEqual(["connection", "rates", "bits", "volume"].map(railReading), ["", "", "", ""]);

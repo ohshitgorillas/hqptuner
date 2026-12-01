@@ -23,7 +23,7 @@ import { metadataValue, refreshReadings } from "../../core/readings.js";
 import { refreshLivePresets } from "../../live/presets.js";
 import { hydrateMatrixModes } from "../../matrix/mode.js";
 import { fixedVolumeMode } from "../../schema/gray.js";
-import { CUDA, DISCOVERY, DSD_RATES, ECORES, PCM_RATES } from "../../schema/options.js";
+import { CUDA, DISCOVERY, DSD_RATES, ECORES, ISO_LEVELS, PCM_RATES } from "../../schema/options.js";
 import { schema } from "../../schema.js";
 import { rowOptions } from "../drawer.js";
 import { cancelAsk, confirm, refused } from "./shell.js";
@@ -274,8 +274,8 @@ export const deletable = () => picked.value !== NEW && picked.value !== home();
 
 /**
  * Pick `name` (a saved station, or NEW) and read its settings into the copy: a saved station's own, the running
- * config for New station, with the Hardware the engine runs. The copy opens clean, and the confirm line and the
- * refusal clear.
+ * config for New station, with the Hardware the engine runs. The questions the settings already answer open lit, the
+ * copy opens clean, and the confirm line and the refusal clear.
  *
  * @param {string} name
  * @returns {Promise<void>}
@@ -299,8 +299,9 @@ export async function pick(name) {
   included.value = [];
   bringUp.value = null;
   discardCopy();
-  const held = { mode: volumeModeOf(fieldOf, fixedVolumeMode), discovery: fieldOf("net_ipv6"), running: read.hardware };
-  asked.value = openedAsks(held, { ipv4: IPV4, ipv6: IPV6 });
+  const mode = volumeModeOf(fieldOf, fixedVolumeMode);
+  const held = { mode, level: fieldOf("volume_fixed"), discovery: fieldOf("net_ipv6"), running: read.hardware };
+  asked.value = openedAsks(held, { ipv4: IPV4, ipv6: IPV6, levels: ISO_LEVELS.map((o) => o.value) });
   const fixed = heldLimits();
   if (!fixed) return;
   ask("connection", "usb");

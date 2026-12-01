@@ -222,26 +222,26 @@ test("a copy's Fixed volume mode is read by the daemon's rule over the two setti
   );
 });
 
-/** The values the opened answers compare against: the Discovery pair. */
-const DISCOVERY_PAIR = { ipv4: "0", ipv6: "1" };
+/** The values the opened answers compare against: the Discovery pair and Auto headroom's three levels. */
+const DISCOVERY_PAIR = { ipv4: "0", ipv6: "1", levels: LEVELS };
 
 test("a station's Fixed volume mode lights Volume: adjustable only with Fixed volume off", () => {
   const lit = ["off", "auto", "manual", ""].map(
-    (mode) => openedAsks({ mode, discovery: "", running: {} }, DISCOVERY_PAIR).volume,
+    (mode) => openedAsks({ mode, level: "", discovery: "", running: {} }, DISCOVERY_PAIR).volume,
   );
   assert.deepEqual(lit, ["yes", "no", "no", undefined]);
 });
 
 test("a station's IPv6 setting lights IPv6: the IPv6 value is Yes and IPv4 is No, anything else lights nothing", () => {
   const lit = ["1", "0", "", "2"].map(
-    (discovery) => openedAsks({ mode: "", discovery, running: {} }, DISCOVERY_PAIR).ipv6,
+    (discovery) => openedAsks({ mode: "", level: "", discovery, running: {} }, DISCOVERY_PAIR).ipv6,
   );
   assert.deepEqual(lit, ["yes", "no", undefined, undefined]);
 });
 
 test("what the engine runs lights the GPU and E-core questions, and a run holding neither lights neither", () => {
   const asks = (/** @type {Record<string, string>} */ running) =>
-    openedAsks({ mode: "", discovery: "", running }, DISCOVERY_PAIR);
+    openedAsks({ mode: "", level: "", discovery: "", running }, DISCOVERY_PAIR);
   assert.deepEqual(
     [
       asks({ cuda: "convolution", ecores: "pool" }),
@@ -251,4 +251,15 @@ test("what the engine runs lights the GPU and E-core questions, and a run holdin
     ],
     [{ gpu: "yes", ecores: "yes" }, { gpu: "no", ecores: "no" }, { gpu: "yes", ecores: "yes" }, {}],
   );
+});
+
+test("a station holding Auto lights the clipped question from its level, and Off or Manual lights nothing there", () => {
+  const [off, minus3, minus6] = LEVELS;
+  const lit = [
+    ["auto", minus3],
+    ["auto", minus6],
+    ["off", off],
+    ["manual", off],
+  ].map(([mode, level]) => openedAsks({ mode, level, discovery: "", running: {} }, DISCOVERY_PAIR).clipped);
+  assert.deepEqual(lit, ["no", "yes", undefined, undefined]);
 });
