@@ -117,7 +117,10 @@
       "effort": "medium"
     },
     "cad-plan-checker": {
-      "model": "opus"
+      "model": "sonnet"
+    },
+    "cad-mapper": {
+      "model": "sonnet"
     }
   }
 }
