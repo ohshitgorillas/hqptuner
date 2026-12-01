@@ -61,6 +61,45 @@ export const nextOf = (id, facts) => nextStep(STEP_IDS, STEP_IDS.indexOf(id), (s
  */
 export const backOf = (id, facts) => prevStep(STEP_IDS, STEP_IDS.indexOf(id), (s) => isSkipped(s, facts));
 
+/**
+ * The disambiguation page: a temporary page after Device while two listings are included and its check has not run on
+ * them. It is not a step: no rail entry, no Overview row, no step number.
+ */
+export const DISAMBIGUATION = "usb";
+
+/**
+ * @typedef {{ listed: number, ran: boolean }} Pair  how many listings are included; whether the disambiguation check has
+ *   run on them
+ */
+
+/**
+ * Whether the disambiguation page applies: two listings included and its check not run on them.
+ *
+ * @param {Pair} pair
+ * @returns {boolean}
+ */
+const disambiguates = ({ listed, ran }) => listed === TWO_LISTINGS && !ran;
+
+/**
+ * The page Next lands on from Device or from the disambiguation page: that page from Device while it applies, else
+ * Connection.
+ *
+ * @param {string} id  `device` or the disambiguation page
+ * @param {Pair} pair
+ * @returns {string}
+ */
+export const nextAround = (id, pair) => (id === "device" && disambiguates(pair) ? DISAMBIGUATION : "connection");
+
+/**
+ * The page Back lands on from Connection or from the disambiguation page: that page from Connection while it applies, so
+ * Back retraces the way Next came, else Device.
+ *
+ * @param {string} id  `connection` or the disambiguation page
+ * @param {Pair} pair
+ * @returns {string}
+ */
+export const backAround = (id, pair) => (id === "connection" && disambiguates(pair) ? DISAMBIGUATION : "device");
+
 /** The 48k base every dial tier is a multiple of, in Hz. */
 const BASE = 48000;
 

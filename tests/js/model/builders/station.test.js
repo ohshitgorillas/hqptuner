@@ -13,6 +13,9 @@ import {
   isSkipped,
   nextOf,
   backOf,
+  DISAMBIGUATION,
+  nextAround,
+  backAround,
   limitsOf,
   volumeAnswers,
   hardwareAnswers,
@@ -123,6 +126,39 @@ test("Back from Connection steps over a skipped IPv6 to Device and lands on IPv6
 
 test("Next from the last step and Back from the first both land on the Overview", () => {
   assert.deepEqual([nextOf("hardware", facts(true, 2)), backOf("name", facts(true, 2))], [OVERVIEW, OVERVIEW]);
+});
+
+/**
+ * The listings the disambiguation page asks about: how many are included and whether its check has run on them.
+ *
+ * @param {number} listed
+ * @param {boolean} ran
+ */
+const pair = (listed, ran) => ({ listed, ran });
+
+test("Next from Device reaches the disambiguation page only with two listings included and its check not run", () => {
+  assert.deepEqual(
+    [nextAround("device", pair(2, false)), nextAround("device", pair(1, false)), nextAround("device", pair(2, true))],
+    [DISAMBIGUATION, "connection", "connection"],
+  );
+});
+
+test("from the disambiguation page Back lands on Device and Next on Connection", () => {
+  assert.deepEqual(
+    [backAround(DISAMBIGUATION, pair(2, false)), nextAround(DISAMBIGUATION, pair(2, false))],
+    ["device", "connection"],
+  );
+});
+
+test("Back from Connection retraces the disambiguation page while it applies, else lands on Device", () => {
+  assert.deepEqual(
+    [
+      backAround("connection", pair(2, false)),
+      backAround("connection", pair(1, false)),
+      backAround("connection", pair(2, true)),
+    ],
+    [DISAMBIGUATION, "device", "device"],
+  );
 });
 
 /** The dial's two menus, as the menu values the dial lists. */
