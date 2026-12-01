@@ -1,7 +1,8 @@
 // Behavioral suite for hqptuner/static/store/faceplate/builders/station-checks.js: the Station builder's checks run when
 // tapped. A tap calls the check's route once, whatever is playing and whether or not another check runs; while it runs
 // its state names the running lines the wizard prints, when the answer lands the verdict with the server's readback
-// beside it, and a refused call ends in a failure that says why. The store writes nothing into the builder's copy.
+// beside it, and a refused call ends in a failure that says why. The store writes nothing into the builder's copy. The
+// Device step includes at most two listings, the latest two ticked.
 //
 // The wire is the seam: each check is a POST under /api/station/checks, recorded on `posts` with its body. The lines
 // asserted are read from the copy module.
@@ -12,8 +13,13 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
-import { answers, copy } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
-import { checkOf, clearChecks, runCheck } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
+import { answers, copy, included, setField } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import {
+  checkOf,
+  clearChecks,
+  include,
+  runCheck,
+} from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { heldReply } from "../../support/readings.js";
 import { stagingWire, ok, bad } from "../../support/wire/wire.js";
 
@@ -152,4 +158,10 @@ test("clearing the checks drops an answer still out: it settles as superseded an
   clearChecks();
   held.answer(ok({ answer: null, readback: CHECKED }));
   assert.deepEqual([await out, checkOf("connection").phase], [false, "idle"]);
+});
+
+test("ticking a third listing unticks the earliest, so the latest two stay included", () => {
+  setField("backend", "alsa");
+  for (const listing of ["hw:1", "hw:2", "hw:3"]) include(listing, true);
+  assert.deepEqual(included.value, ["hw:2", "hw:3"]);
 });

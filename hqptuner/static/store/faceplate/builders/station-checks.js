@@ -180,6 +180,9 @@ export function wellView() {
   }));
 }
 
+/** The most listings the Device step includes: the two the disambiguation check compares. */
+const TWO = 2;
+
 /** Whether the disambiguation check has run on the listings included; any tick or untick clears it. */
 const disambiguated = signal(false);
 
@@ -202,15 +205,16 @@ export function disambiguatedNow() {
 
 /**
  * Tick or untick the include box of listing `value`. One listing included is written as the station's device; two leave
- * the device to the disambiguation page.
+ * the device to the disambiguation page, whose check compares two, so a third tick unticks the earliest and the latest
+ * two stay included.
  *
  * @param {string} value
  * @param {boolean} on
  * @returns {void}
  */
 export function include(value, on) {
-  const next = includedNow().filter((v) => v !== value);
-  if (on) next.push(value);
+  const kept = includedNow().filter((v) => v !== value);
+  const next = (on ? [...kept, value] : kept).slice(-TWO);
   included.value = next;
   disambiguated.value = false;
   if (next.length === 1) setField(deviceField(), next[0]);
