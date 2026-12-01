@@ -157,9 +157,6 @@ export function openBringUp() {
   page.value = "device";
 }
 
-/** The walk's facts as the copy stands: the listings included. */
-export const facts = () => ({ listed: included.value.length, ran: false });
-
 /**
  * The setting `suffix` of the backend the copy is on: `net_dop` on the network backend, `alsa_dop` otherwise.
  *

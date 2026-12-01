@@ -2,7 +2,7 @@
 // check runs its state names the running lines the wizard prints; when the answer lands it holds the verdict line, the
 // answer and the server's readback; a refused call ends in a failure that says why. A check writes nothing into the
 // builder's copy: each step decides what a verdict writes. No URL hash is read. The Device step's listings, which
-// Refresh devices answers, are here too.
+// Refresh devices answers, are here too, with whether the disambiguation check has run on the two included.
 
 import { signal } from "@preact/signals";
 import { api } from "../../../lib/api.js";
@@ -180,9 +180,29 @@ export function wellView() {
   }));
 }
 
+/** Whether the disambiguation check has run on the listings included; any tick or untick clears it. */
+const disambiguated = signal(false);
+
+/**
+ * The walk's facts as the copy stands: how many listings are included and whether the disambiguation check has run on
+ * them.
+ *
+ * @returns {import("../../../model/builders/station.js").Pair}
+ */
+export const facts = () => ({ listed: included.value.length, ran: disambiguated.value });
+
+/**
+ * Hold that the disambiguation check has run on the listings included, so the walk passes its page by.
+ *
+ * @returns {void}
+ */
+export function disambiguatedNow() {
+  disambiguated.value = true;
+}
+
 /**
  * Tick or untick the include box of listing `value`. One listing included is written as the station's device; two leave
- * the device to the USB listings step.
+ * the device to the disambiguation page.
  *
  * @param {string} value
  * @param {boolean} on
@@ -192,6 +212,7 @@ export function include(value, on) {
   const next = includedNow().filter((v) => v !== value);
   if (on) next.push(value);
   included.value = next;
+  disambiguated.value = false;
   if (next.length === 1) setField(deviceField(), next[0]);
 }
 

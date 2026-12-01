@@ -10,7 +10,7 @@ import { schema } from "../../../store/schema.js";
 import { ISO_LEVELS } from "../../../store/schema/options.js";
 import { describe } from "../../../store/prose.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
-import { clearChecks } from "../../../store/faceplate/builders/station-checks.js";
+import { clearChecks, disambiguatedNow, facts } from "../../../store/faceplate/builders/station-checks.js";
 import {
   IPV4,
   IPV6,
@@ -19,7 +19,6 @@ import {
   asked,
   backendKey,
   deviceField,
-  facts,
   fieldOf,
   heldLimits,
   included,
@@ -173,18 +172,19 @@ function ipv6Row() {
 
 /**
  * The USB listings check run on the two listings included, its device verdict written as the copy's device: the listing
- * that went. A failure verdict writes nothing.
+ * that went. A failure verdict writes nothing. Once a verdict lands the walk passes the disambiguation page by.
  *
  * @returns {Promise<void>}
  */
 const runUsb = () => {
   const [first, second] = included.value;
-  return ran("usb", { backend: fieldOf("backend"), first, second }, (verdict) =>
-    "device" in verdict ? setField(deviceField(), verdict.device) : undefined,
-  );
+  return ran("usb", { backend: fieldOf("backend"), first, second }, (verdict) => {
+    disambiguatedNow();
+    if ("device" in verdict) setField(deviceField(), verdict.device);
+  });
 };
 
-/** The USB listings step's row: the wizard's instruction, its button, the check's lines and the device the copy holds. */
+/** The disambiguation page's row: the wizard's instruction, its button, the check's lines and the device the copy holds. */
 const usbRow = () => html`
   <div class="drow drow-full" data-field="usb">
     <p class="stinstr">${STATION_COPY.usb.instruction}</p>
@@ -346,7 +346,8 @@ const ROWS = {
 };
 
 /**
- * A page's title row in the section header grammar, its count after the name, the close at its end.
+ * A page's title row in the section header grammar, its count after the name (none for a page outside the walk), the
+ * close at its end.
  *
  * @param {string} title
  * @param {string} count
@@ -354,24 +355,26 @@ const ROWS = {
 const titleRow = (title, count) => html`
   <div class="sh btitle">
     <span class="t">${title}</span>
-    <span class="pbn">${count}</span>
+    ${count ? html`<span class="pbn">${count}</span>` : null}
     <span class="ln"></span>
     <button type="button" class="round dx" aria-label=${STATION_COPY.close} onClick=${() => showBody("chain")}>×</button>
   </div>
 `;
 
 /**
- * One step's page: title row, guide line and rows, then Back and Next (Review where Next leaves the walk).
+ * One page: title row, guide line and rows, then Back and Next (Review where Next leaves the walk). A step's title row
+ * carries its count; the disambiguation page, outside the walk, carries none.
  *
- * @param {{ id: string }} props  id: the step shown
+ * @param {{ id: string }} props  id: the page shown
  * @returns {unknown}
  */
 export function StepPage({ id }) {
   const st = STATION_COPY.steps[id];
   const next = nextOf(id, facts());
+  const at = STEP_IDS.indexOf(id);
   return html`
     <div class="pbstepp" data-step=${id}>
-      ${titleRow(st.title, STATION_COPY.stepOf(STEP_IDS.indexOf(id) + 1, STEP_IDS.length))}
+      ${titleRow(st.title, at < 0 ? "" : STATION_COPY.stepOf(at + 1, STEP_IDS.length))}
       ${id === STEP_IDS[0] ? html`<${RestartNotice} />` : null}
       <p class="pbguide">${parts(st.guide)}</p>
       <div class="pbsrows">${ROWS[id]?.()}</div>

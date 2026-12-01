@@ -24,7 +24,7 @@ import {
 } from "../../../../hqptuner/static/components/faceplate/builders/StationBuilder.js";
 import { StationOverview } from "../../../../hqptuner/static/components/faceplate/builders/StationOverview.js";
 import { NEW, OVERVIEW } from "../../../../hqptuner/static/model/builders/builder.js";
-import { STEP_IDS } from "../../../../hqptuner/static/model/builders/station.js";
+import { DISAMBIGUATION, STEP_IDS } from "../../../../hqptuner/static/model/builders/station.js";
 import { StepPage } from "../../../../hqptuner/static/components/faceplate/builders/StationSteps.js";
 import { include } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { ask } from "../../../../hqptuner/static/store/faceplate/builders/shell.js";
@@ -57,6 +57,13 @@ const LOADED = "Day";
 const OTHER = "Night";
 const STATIONS = [LOADED, OTHER, "Spare"];
 
+/** A network station's device, and two listings of one ALSA device. */
+const NAA = "naa: Dac";
+const LISTINGS = ["hw:CARD=Dac,DEV=0", "hw:CARD=Dac,DEV=1"];
+
+/** The USB listings check's route. */
+const USB_ROUTE = "/api/station/checks/usb-listings";
+
 /** @type {StagingWire} */
 let w;
 /** The stations the wire was asked to save, in arrival order. @type {string[]} */
@@ -67,6 +74,7 @@ beforeEach(async () => {
   w = stagingWire({
     routes: (path, opts) => {
       if (path === "/api/engine") return ok({ engine: {}, active_config: LOADED });
+      if (path === USB_ROUTE) return ok({ answer: { device: LISTINGS[1] }, restored: null });
       if (!path.startsWith("/api/preset/")) return undefined;
       const name = decodeURIComponent(path.slice("/api/preset/".length));
       if (opts.method !== "PUT") return ok({ name: path, config: {} });
@@ -381,11 +389,7 @@ const CHECK_BUTTONS = ["refresh-devices", "bring-up-refresh", "usb-run", "ipv6-s
 /** The handlers a person's tap, tick, typing or key reaches. */
 const HANDLERS = ["onClick", "onChange", "onInput", "onKeyDown"];
 
-/** A network station's device, and two listings of one ALSA device. */
-const NAA = "naa: Dac";
-const LISTINGS = ["hw:CARD=Dac,DEV=0", "hw:CARD=Dac,DEV=1"];
-
-test("no answer line, segment, tick, number field or key on any of the nine steps sends the daemon a write", async () => {
+test("no answer line, segment, tick, number field or key on the nine steps or the disambiguation page sends a write", async () => {
   await seedReadings({
     active_preset: { value: LOADED, readonly: true },
     profiles: { value: { options: [{ value: "" }, ...STATIONS.map((value) => ({ value }))] }, readonly: true },
@@ -405,7 +409,7 @@ test("no answer line, segment, tick, number field or key on any of the nine step
     return served(path, opts);
   };
   const event = { currentTarget: { checked: true, value: "3" }, key: "ArrowRight" };
-  for (const id of STEP_IDS) {
+  for (const id of [...STEP_IDS, DISAMBIGUATION]) {
     setField("backend", "network");
     setField("net_device", NAA);
     for (const listing of LISTINGS) include(listing, true);
@@ -420,4 +424,86 @@ test("no answer line, segment, tick, number field or key on any of the nine step
     }
   }
   assert.deepEqual([writes, w.stages, puts], [[], [], []]);
+});
+
+// --- the disambiguation page ---------------------------------------------------------------------------------------
+
+/** A page's Back and Next vnodes. @param {string} id */
+const vnav = (id) => {
+  const nav = /** @type {VNode[]} */ (renderTree(html`<${StepPage} id=${id} />`).seen).find((v) =>
+    isV(v, "div", "pbnav"),
+  );
+  const [back, next] = descend(nav).filter((v) => v.type === "button");
+  return { back, next };
+};
+
+/** Where Next on `id` lands. @param {string} id */
+async function nextFrom(id) {
+  page.value = id;
+  await tap(vnav(id).next);
+  return page.value;
+}
+
+/** Where Back on `id` lands. @param {string} id */
+async function backFrom(id) {
+  page.value = id;
+  await tap(vnav(id).back);
+  return page.value;
+}
+
+/** Put the copy on ALSA with the first `n` of the two listings included. @param {number} n */
+function including(n) {
+  setField("backend", "alsa");
+  for (const listing of LISTINGS.slice(0, n)) include(listing, true);
+}
+
+/** Run the disambiguation page's check from its button. */
+async function disambiguate() {
+  page.value = DISAMBIGUATION;
+  const run = /** @type {VNode[]} */ (renderTree(html`<${StepPage} id=${DISAMBIGUATION} />`).seen).find(
+    (v) => v.props?.["data-testid"] === "usb-run",
+  );
+  await tap(run);
+}
+
+test("Next on Device reaches the disambiguation page with two listings included and Connection with one", async () => {
+  including(2);
+  const two = await nextFrom("device");
+  include(LISTINGS[1], false);
+  assert.deepEqual([two, await nextFrom("device")], [DISAMBIGUATION, "connection"]);
+});
+
+test("Back from Connection reaches the disambiguation page with two included before its check ran", async () => {
+  including(2);
+  assert.equal(await backFrom("connection"), DISAMBIGUATION);
+});
+
+test("the disambiguation page carries no step number, where a step's page does", () => {
+  including(2);
+  const counts = (/** @type {string} */ id) =>
+    every(elements(render(html`<${StepPage} id=${id} />`)), "span", "pbn")
+      .map((e) => said(e))
+      .filter(Boolean).length;
+  assert.deepEqual([counts(DISAMBIGUATION), counts("device")], [0, 1]);
+});
+
+test("once its check has run, Next on Device and Back from Connection pass the disambiguation page by", async () => {
+  including(2);
+  await disambiguate();
+  assert.deepEqual([await nextFrom("device"), await backFrom("connection")], ["connection", "device"]);
+});
+
+test("unticking one of two listings takes the disambiguation page out of the way back from Connection", async () => {
+  including(2);
+  include(LISTINGS[0], false);
+  assert.equal(await backFrom("connection"), "device");
+});
+
+test("the Device page keeps its own rows while two listings are included", () => {
+  including(2);
+  const step = every(elements(render(html`<${StepPage} id="device" />`)), "div", "pbstepp")[0];
+  assert.deepEqual(
+    [attr(step, "data-step"), every(inside(step), "div", "drow").map((r) => attr(r, "data-field"))],
+    ["device", ["device"]],
+  );
 });
