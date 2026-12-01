@@ -293,16 +293,12 @@ test("the chain picture lights Volume and Output as the station's part and no ot
   assert.deepEqual([lit, all > 2], [["Volume", "Output"], true]);
 });
 
-test("what the station holds lists each step with its reading, Skipped where the walk skips it", () => {
-  const rows = every(inside(one("div", "pbholds")), "button", "pbhold").map((r) => [
-    said(first(r, "b")),
-    said(first(r, "span", "pa")),
-  ]);
-  const at = (/** @type {string} */ id) => rows[STEP_IDS.indexOf(id)];
-  assert.deepEqual(
-    [rows.map((r) => r[0]), at("ipv6")[1], at("name")[1]],
-    [[...STEP_IDS.map((id) => STATION_COPY.steps[id].title), STATION_COPY.matrix], STATION_COPY.skipped, LOADED],
-  );
+/** The walk's nine steps in the owner's order (D-12). */
+const NINE = ["name", "backend", "device", "connection", "mode", "rates", "bits", "volume", "hardware"];
+
+test("what the station holds lists the nine steps by title, then Matrix profiles", () => {
+  const titles = every(inside(one("div", "pbholds")), "button", "pbhold").map((r) => said(first(r, "b")));
+  assert.deepEqual(titles, [...NINE.map((id) => STATION_COPY.steps[id]?.title), STATION_COPY.matrix]);
 });
 
 test("what the station holds reads an answered step's value beside its title", () => {
@@ -389,7 +385,7 @@ const HANDLERS = ["onClick", "onChange", "onInput", "onKeyDown"];
 const NAA = "naa: Dac";
 const LISTINGS = ["hw:CARD=Dac,DEV=0", "hw:CARD=Dac,DEV=1"];
 
-test("no answer line, segment, tick, number field or key on any of the ten steps sends the daemon a write", async () => {
+test("no answer line, segment, tick, number field or key on any of the nine steps sends the daemon a write", async () => {
   await seedReadings({
     active_preset: { value: LOADED, readonly: true },
     profiles: { value: { options: [{ value: "" }, ...STATIONS.map((value) => ({ value }))] }, readonly: true },

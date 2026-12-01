@@ -1,7 +1,7 @@
 // The Station builder's store: opening on the loaded station, the picker's entries, the builder's own copy of the
 // station picked (its saved settings, or the running config for New station, the Name typed, the answers and the
-// Hardware answers, never the shared pending buffer), the page showing, which steps skip and what the rail reads for
-// each, what Save costs, saving, and deleting a station other than the loaded one.
+// Hardware answers, never the shared pending buffer), the page showing, what the rail reads for each step, what Save
+// costs, saving, and deleting a station other than the loaded one.
 
 import { computed, signal } from "@preact/signals";
 import { NEW, OVERVIEW, savePlan, stateOf } from "../../../model/builders/builder.js";
@@ -9,7 +9,6 @@ import {
   announcedLimits,
   answerLabel,
   hardwareOf,
-  isSkipped,
   joined,
   labelIn,
   openedAsks,
@@ -158,20 +157,8 @@ export function openBringUp() {
   page.value = "device";
 }
 
-/** The walk's facts as the copy stands: the backend, the listings included and the Connection answer. */
-export const facts = () => ({
-  network: fieldOf("backend") === NETWORK,
-  listed: included.value.length,
-  connection: asked.value.connection ?? "",
-});
-
-/**
- * Whether step `id` does not apply to the copy.
- *
- * @param {string} id
- * @returns {boolean}
- */
-export const skipped = (id) => isSkipped(id, facts());
+/** The walk's facts as the copy stands: the listings included. */
+export const facts = () => ({ listed: included.value.length, ran: false });
 
 /**
  * The setting `suffix` of the backend the copy is on: `net_dop` on the network backend, `alsa_dop` otherwise.
@@ -207,7 +194,6 @@ const ANSWER = {
   name: () => typed.value,
   backend: () => labelIn(rowOptions("backend"), fieldOf("backend")),
   device: deviceAnswer,
-  ipv6: () => labelIn(DISCOVERY, fieldOf("net_ipv6")),
   connection: () => answerLabel(STATION_COPY.connection.answers, asked.value.connection),
   rates: () => joined(labelIn(PCM_RATES, fieldOf("pcm_rate")), labelIn(DSD_RATES, fieldOf("sdm_rate"))),
   bits: () =>
@@ -217,12 +203,12 @@ const ANSWER = {
 };
 
 /**
- * What the rail reads for step `id`: its answer, or Skipped where the walk skips it.
+ * What the rail reads for step `id`: its answer, empty while it has none.
  *
  * @param {string} id
  * @returns {string}
  */
-export const railReading = (id) => (skipped(id) ? STATION_COPY.skipped : (ANSWER[id]?.() ?? ""));
+export const railReading = (id) => ANSWER[id]?.() ?? "";
 
 /**
  * The state line and the Discard and Save switches: saving restarts the engine for the loaded station or new Hardware.

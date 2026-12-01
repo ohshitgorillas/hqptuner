@@ -1,12 +1,11 @@
 // Rendered suite for hqptuner/static/components/faceplate/builders/StationDevice.js: the Station builder's Device step.
 // The listings of the backend the copy is on, in a glass well grouped by host, an include box each; including one
-// listing writes it as the station's device in the copy, including two marks the USB listings step as applying and
-// leaves the device to that step; Refresh devices runs the check and the well takes the listings the
-// answer carries.
+// listing writes it as the station's device in the copy, including two leaves the device to the disambiguation page;
+// Refresh devices runs the check and the well takes the listings the answer carries.
 //
 // Driven at the wire, as station-steps.test.js is: the backends and the network listings as served readings, the
-// Refresh devices route on /api/station/checks. The copy is the store's `fieldOf` and `railReading`. Taps and changes
-// are fired through the renderer's vnode seam. Every sentence asserted is read from the copy module.
+// Refresh devices route on /api/station/checks. The copy is the store's `fieldOf`. Taps and changes are fired through
+// the renderer's vnode seam. Every sentence asserted is read from the copy module.
 //
 // Run: node --import ./tests/js/support/vendor-resolve.js --test tests/js/components/faceplate-builders/station-device.test.js
 
@@ -18,13 +17,7 @@ import { html } from "../../../../hqptuner/static/lib/dom.js";
 import { DeviceStep } from "../../../../hqptuner/static/components/faceplate/builders/StationDevice.js";
 import { clearChecks } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
-import {
-  bringUp,
-  fieldOf,
-  pick,
-  railReading,
-  setField,
-} from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import { bringUp, fieldOf, pick, setField } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
 import { elements, attr, text, hasAttr } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isEl, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
@@ -160,18 +153,15 @@ test("the listing the copy holds as its device reads ticked on opening", () => {
   assert.deepEqual(ticked(), ["n3"]);
 });
 
-test("including one listing writes it as the station's device and leaves USB listings skipped", async () => {
+test("including one listing writes it as the station's device", async () => {
   await include("n3", true);
-  assert.deepEqual([fieldOf("net_device"), ticked(), railReading("usb")], ["n3", ["n3"], STATION_COPY.skipped]);
+  assert.deepEqual([fieldOf("net_device"), ticked()], ["n3", ["n3"]]);
 });
 
-test("including two listings leaves the device as it was and marks USB listings as applying", async () => {
+test("including two listings leaves the device as it was", async () => {
   await include("n1", true);
   await include("n2", true);
-  assert.deepEqual(
-    [fieldOf("net_device"), ticked(), railReading("usb") === STATION_COPY.skipped],
-    ["n1", ["n1", "n2"], false],
-  );
+  assert.deepEqual([fieldOf("net_device"), ticked()], ["n1", ["n1", "n2"]]);
 });
 
 test("unticking one of two returns to one listing, written as the device", async () => {

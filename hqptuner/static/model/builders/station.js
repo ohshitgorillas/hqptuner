@@ -1,65 +1,14 @@
-// DOM-free decisions the Station builder's walk makes: the steps in their order, which of them do not apply to the
-// station as the copy stands, and where Next and Back land past the ones that do not. Each takes its facts as an
-// argument, returns a value and leaves its arguments as they were.
+// DOM-free decisions the Station builder's walk makes: the steps in their order, and where Next and Back land, by way of
+// the disambiguation page after Device while it applies. Each takes its facts as an argument, returns a value and leaves
+// its arguments as they were.
 
 import { nextStep, prevStep } from "./builder.js";
 
-/** The walk's step ids, in the spec's order. */
-export const STEP_IDS = [
-  "name",
-  "backend",
-  "device",
-  "ipv6",
-  "connection",
-  "usb",
-  "rates",
-  "bits",
-  "volume",
-  "hardware",
-];
+/** The walk's step ids, in the owner's order. */
+export const STEP_IDS = ["name", "backend", "device", "connection", "mode", "rates", "bits", "volume", "hardware"];
 
-/** The listings of one device that make the USB listings step apply. */
+/** The listings of one device that make the disambiguation page apply. */
 const TWO_LISTINGS = 2;
-
-/** The Connection answers that fix their own rates over a cable no USB listing is behind. */
-const FIXED_LINK = ["coax", "toslink"];
-
-/**
- * @typedef {{ network: boolean, listed: number, connection: string }} Facts  whether the backend is the network one; how
- *   many listings are included; the Connection answer, "" while unanswered
- */
-
-/**
- * Whether step `id` does not apply: IPv6 off the network backend, USB listings unless two listings are included and
- * whenever the Connection answer is coax or Toslink.
- *
- * @param {string} id
- * @param {Facts} facts
- * @returns {boolean}
- */
-export function isSkipped(id, { network, listed, connection }) {
-  if (id === "ipv6") return !network;
-  if (id === "usb") return listed !== TWO_LISTINGS || FIXED_LINK.includes(connection);
-  return false;
-}
-
-/**
- * The step Next lands on from `id`: the first later one that applies, else the overview.
- *
- * @param {string} id
- * @param {Facts} facts
- * @returns {string}
- */
-export const nextOf = (id, facts) => nextStep(STEP_IDS, STEP_IDS.indexOf(id), (s) => isSkipped(s, facts));
-
-/**
- * The step Back lands on from `id`: the nearest earlier one that applies, else the overview.
- *
- * @param {string} id
- * @param {Facts} facts
- * @returns {string}
- */
-export const backOf = (id, facts) => prevStep(STEP_IDS, STEP_IDS.indexOf(id), (s) => isSkipped(s, facts));
 
 /**
  * The disambiguation page: a temporary page after Device while two listings are included and its check has not run on
@@ -99,6 +48,34 @@ export const nextAround = (id, pair) => (id === "device" && disambiguates(pair) 
  * @returns {string}
  */
 export const backAround = (id, pair) => (id === "connection" && disambiguates(pair) ? DISAMBIGUATION : "device");
+
+/** No step of the walk is passed over. */
+const NONE_SKIPPED = () => false;
+
+/**
+ * The page Next lands on from `id`: the next step, by way of the disambiguation page from Device, else the overview.
+ *
+ * @param {string} id
+ * @param {Pair} pair
+ * @returns {string}
+ */
+export const nextOf = (id, pair) =>
+  id === "device" || id === DISAMBIGUATION
+    ? nextAround(id, pair)
+    : nextStep(STEP_IDS, STEP_IDS.indexOf(id), NONE_SKIPPED);
+
+/**
+ * The page Back lands on from `id`: the step before, by way of the disambiguation page from Connection, else the
+ * overview.
+ *
+ * @param {string} id
+ * @param {Pair} pair
+ * @returns {string}
+ */
+export const backOf = (id, pair) =>
+  id === "connection" || id === DISAMBIGUATION
+    ? backAround(id, pair)
+    : prevStep(STEP_IDS, STEP_IDS.indexOf(id), NONE_SKIPPED);
 
 /** The 48k base every dial tier is a multiple of, in Hz. */
 const BASE = 48000;

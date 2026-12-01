@@ -1,8 +1,7 @@
 // Rendered suite for hqptuner/static/components/faceplate/builders/StationBuilder.js and StationSteps.js: the Station
-// builder's rail and its step pages. The rail lists Overview then the ten steps, each with its title and its reading,
-// a skipped step in the skip style reading Skipped; a tap opens any entry's page in any order. A step page shows its
-// title row with its count and close, the wizard's question as its guide line (none while the step is skipped), then Back and
-// Next, Next reading Review on the last step and returning to the Overview.
+// builder's rail and its step pages. The rail lists Overview then the nine steps, each with its title and its reading;
+// a tap opens any entry's page in any order. A step page shows its title row with its count and close, the wizard's
+// question as its guide line, then Back and Next, Next reading Review on the last step and returning to the Overview.
 //
 // Driven at the wire, as station.test.js is: the stations and the loaded one as readings, each station's saved settings
 // on /api/preset/{name}. The page showing and the copy's answers are the store's `page`, `setField`, `typed`. Taps are
@@ -19,7 +18,6 @@ import { html } from "../../../../hqptuner/static/lib/dom.js";
 import { StationPage, StationRail } from "../../../../hqptuner/static/components/faceplate/builders/StationBuilder.js";
 import { StepPage } from "../../../../hqptuner/static/components/faceplate/builders/StationSteps.js";
 import { OVERVIEW } from "../../../../hqptuner/static/model/builders/builder.js";
-import { STEP_IDS } from "../../../../hqptuner/static/model/builders/station.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
 import { DISCOVERY } from "../../../../hqptuner/static/store/schema/options.js";
 import {
@@ -35,7 +33,7 @@ import {
 import { clearChecks, include } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { body, openPopover } from "../../../../hqptuner/static/store/faceplate/view.js";
-import { elements, attr, text, classes, hasAttr } from "../../support/markup.js";
+import { elements, attr, text, hasAttr } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
 import { fieldReading, heldReply, seedReadings } from "../../support/readings.js";
@@ -153,27 +151,19 @@ const vnav = (id) => {
   return { back, next };
 };
 
-test("the rail lists Overview then the ten steps, each with its title", () => {
+/** The walk's nine steps in the owner's order (D-12): no IPv6 and no USB listings among them. */
+const NINE = ["name", "backend", "device", "connection", "mode", "rates", "bits", "volume", "hardware"];
+
+test("the rail lists Overview then the nine steps, each with its title, and no IPv6 or USB listings entry", () => {
   assert.deepEqual(
     entries().map((e) => [attr(e, "data-stage"), said(first(e, "span", "n"))]),
-    [[OVERVIEW, STATION_COPY.overview], ...STEP_IDS.map((id) => [id, STATION_COPY.steps[id].title])],
+    [[OVERVIEW, STATION_COPY.overview], ...NINE.map((id) => [id, STATION_COPY.steps[id]?.title])],
   );
 });
 
-test("each step reads its answer on the rail and a skipped one reads Skipped in the skip style", () => {
-  setField("net_ipv6", "0");
-  const row = (/** @type {string} */ id) => {
-    const e = entries().find((x) => attr(x, "data-stage") === id);
-    return [said(first(e, "span", "v")), classes(/** @type {never} */ (e)).includes("skip")];
-  };
-  assert.deepEqual(
-    [row("backend"), row("ipv6"), row("usb")],
-    [
-      [BACKENDS[1].label, false],
-      [STATION_COPY.skipped, true],
-      [STATION_COPY.skipped, true],
-    ],
-  );
+test("a step's rail entry reads its answer", () => {
+  const e = entries().find((x) => attr(x, "data-stage") === "backend");
+  assert.equal(said(first(e, "span", "v")), BACKENDS[1].label);
 });
 
 test("a tap on any rail entry opens its page, in any order", async () => {
@@ -198,19 +188,19 @@ test("a step page shows its title, its place in the walk and the wizard's questi
   const step = stepOf("backend");
   assert.deepEqual(
     [said(first(step, "span", "t")), said(first(step, "span", "pbn")), said(first(step, "p", "pbguide"))],
-    [STATION_COPY.steps.backend.title, STATION_COPY.stepOf(2, STEP_IDS.length), STATION_COPY.steps.backend.guide],
+    [STATION_COPY.steps.backend.title, STATION_COPY.stepOf(2, NINE.length), STATION_COPY.steps.backend.guide],
   );
 });
 
-test("a skipped step's page prints no line saying it was skipped", () => {
-  const step = stepOf("ipv6");
+test("the Output mode page is the fifth of the nine, under its own title", () => {
+  const step = stepOf("mode");
   assert.deepEqual(
-    [every(inside(step), "p", "pbguide").length, every(inside(step), "div", "pbsrows").map((r) => said(r))],
-    [0, [""]],
+    [said(first(step, "span", "t")), said(first(step, "span", "pbn"))],
+    [STATION_COPY.steps.mode.title, STATION_COPY.stepOf(5, NINE.length)],
   );
 });
 
-test("Next from Device lands past a skipped IPv6 and USB listings on Connection, and Back returns", async () => {
+test("Next from Device with no two listings included lands on Connection, and Back returns", async () => {
   await tap(vnav("device").next);
   const forward = page.value;
   await tap(vnav("connection").back);
@@ -629,19 +619,6 @@ test("picking USB or I2S with another device's announcement fixes no limits", as
   await holding({ ...NAA_ANNOUNCED, device: "naa.local/Other" });
   await tap(vradio("connection", "usb"));
   assert.deepEqual([checks, writes, limits.value], [[], [], {}]);
-});
-
-test("Next from Connection lands on USB listings for USB or I2S and past it on Rates for coax, two listings included", async () => {
-  onConnection();
-  include(FIRST, true);
-  include(SECOND, true);
-  await tap(vradio("connection", "usb"));
-  await tap(vnav("connection").next);
-  const usb = page.value;
-  page.value = "connection";
-  await tap(vradio("connection", "coax"));
-  await tap(vnav("connection").next);
-  assert.deepEqual([usb, page.value], ["usb", "rates"]);
 });
 
 /** What each volume answer writes into the copy, as the daemon's file holds it. */

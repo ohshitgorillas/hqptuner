@@ -6,8 +6,7 @@
 // back, the state line says what Save costs, Save sends the start station, the answers and the Hardware overrides, lands
 // on the saved name with the copy clean, and a failed Save leaves the copy dirty. The answers never reach the pending
 // buffer. The steps: an answer written into the copy and read back over what the station saved, each rail entry reading
-// the step's answer or Skipped where the walk skips it, and New station opening on IPv4 whatever the running config
-// holds.
+// the step's answer, and New station opening on IPv4 whatever the running config holds.
 //
 // The wire is the seam: the stations and the loaded one are served as /api/config readings, each station's saved
 // settings as /api/preset/{name} (the empty name the running config), the running engine's Hardware as /api/engine, and
@@ -47,7 +46,6 @@ import {
   asked,
   limits,
 } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
-import { include } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { fieldReading, seedReadings } from "../../support/readings.js";
 import { stagingWire, ok, bad, quiesce } from "../../support/wire/wire.js";
 
@@ -386,32 +384,6 @@ test("each answered step reads its answer on the rail", async () => {
   setField("alsa_device", ALSA_DEVICES[0].value);
   setField("net_ipv6", IPV6.value);
   assert.deepEqual(["name", "backend", "device"].map(railReading), ["Den", BACKENDS[1].label, "Dac One"]);
-});
-
-test("IPv6 reads Skipped under ALSA and its answer under the network backend", async () => {
-  await pick(OTHER);
-  setField("net_ipv6", IPV6.value);
-  setField("backend", "alsa");
-  const alsa = railReading("ipv6");
-  setField("backend", "network");
-  assert.deepEqual([alsa, railReading("ipv6")], [STATION_COPY.skipped, IPV6.label]);
-});
-
-test("USB listings reads Skipped until two listings are included", async () => {
-  await pick(OTHER);
-  assert.equal(railReading("usb"), STATION_COPY.skipped);
-});
-
-test("USB listings reads Skipped once Connection is answered coax or Toslink, two listings included", async () => {
-  await pick(OTHER);
-  setField("backend", "alsa");
-  include("hw:2", true);
-  include("hw:3", true);
-  const unanswered = railReading("usb");
-  ask("connection", "coax");
-  const coax = railReading("usb");
-  ask("connection", "usb");
-  assert.deepEqual([unanswered, coax, railReading("usb")], ["", STATION_COPY.skipped, ""]);
 });
 
 /** The wire serves an announcement of `rates` for `device`, and a station on the network backend is opened. @param {string} device @param {number[]} rates @param {string} [name] */

@@ -39,7 +39,6 @@ export const STATION_COPY = {
   },
   /** @param {string} n */
   deleteQuestion: (n) => `Delete station "${n}"? Its snapshots and listening mode go with it. This cannot be undone.`,
-  skipped: "Skipped",
   restartNotice: "Building a station restarts the engine several times. We recommend stopping playback first.",
   back: "Back",
   next: "Next",
@@ -86,6 +85,11 @@ export const STATION_COPY = {
         { i: "that" },
         " send the signal to your DAC?",
       ],
+    },
+    mode: {
+      title: "Output mode",
+      // DRAFT
+      guide: "Which format should HQPlayer send to your DAC: PCM, SDM (DSD), or Auto?",
     },
     rates: { title: "Rates", guide: "Here's what your hardware supports:" },
     bits: {

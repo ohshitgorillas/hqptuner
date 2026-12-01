@@ -1,13 +1,12 @@
-// The Station builder's body: the rail and the page. The rail lists the overview, then the ten steps, each reading its
-// answer, Skipped where it does not apply. The page is the overview or a step's page. The body opens on the loaded
-// station.
+// The Station builder's body: the rail and the page. The rail lists the overview, then the nine steps, each reading its
+// answer. The page is the overview or a step's page. The body opens on the loaded station.
 
 import { useState } from "preact/hooks";
 import { html } from "../../../lib/dom.js";
 import { OVERVIEW } from "../../../model/builders/builder.js";
 import { STEP_IDS } from "../../../model/builders/station.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
-import { openStationBuilder, page, railReading, show, skipped } from "../../../store/faceplate/builders/station.js";
+import { openStationBuilder, page, railReading, show } from "../../../store/faceplate/builders/station.js";
 import { StationOverview, shownName } from "./StationOverview.js";
 import { StepPage } from "./StationSteps.js";
 
@@ -17,11 +16,10 @@ import { StepPage } from "./StationSteps.js";
  * @param {{ id: string, title: string, value: string }} props
  */
 function Entry({ id, title, value }) {
-  const cls = ["st", id === page.value ? "open" : "", id !== OVERVIEW && skipped(id) ? "skip" : ""];
   return html`
     <button
       type="button"
-      class=${cls.filter(Boolean).join(" ")}
+      class=${id === page.value ? "st open" : "st"}
       data-stage=${id}
       aria-current=${String(id === page.value)}
       onClick=${() => show(id)}

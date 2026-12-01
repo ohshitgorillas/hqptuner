@@ -1,7 +1,6 @@
 // The Station builder's step pages. A step page is its title row (the step's name, its count in the walk, the close), the
-// wizard's question as its guide or the reason it skips, the step's rows (none while it skips), then Back and Next, each
-// landing past the steps that skip. Rows come from one table keyed by step id; a step not built yet shows its guide
-// and no rows.
+// wizard's question as its guide, the step's rows, then Back and Next. Rows come from one table keyed by step id; a step
+// not built yet shows its guide and no rows.
 
 import { html } from "../../../lib/dom.js";
 import { OVERVIEW } from "../../../model/builders/builder.js";
@@ -30,7 +29,6 @@ import {
   setLimits,
   setName,
   show,
-  skipped,
   typed,
 } from "../../../store/faceplate/builders/station.js";
 import { showBody } from "../../../store/faceplate/view.js";
@@ -363,21 +361,20 @@ const titleRow = (title, count) => html`
 `;
 
 /**
- * One step's page: title row, guide line and rows (neither while the step is skipped), then Back and Next (Review where Next leaves the walk).
+ * One step's page: title row, guide line and rows, then Back and Next (Review where Next leaves the walk).
  *
  * @param {{ id: string }} props  id: the step shown
  * @returns {unknown}
  */
 export function StepPage({ id }) {
   const st = STATION_COPY.steps[id];
-  const why = skipped(id);
   const next = nextOf(id, facts());
   return html`
     <div class="pbstepp" data-step=${id}>
       ${titleRow(st.title, STATION_COPY.stepOf(STEP_IDS.indexOf(id) + 1, STEP_IDS.length))}
       ${id === STEP_IDS[0] ? html`<${RestartNotice} />` : null}
-      ${why ? null : html`<p class="pbguide">${parts(st.guide)}</p>`}
-      <div class="pbsrows">${why ? null : ROWS[id]?.()}</div>
+      <p class="pbguide">${parts(st.guide)}</p>
+      <div class="pbsrows">${ROWS[id]?.()}</div>
       <div class="pbnav">
         <span class="grow"></span>
         <button type="button" class="btn sm" onClick=${() => show(backOf(id, facts()))}>${STATION_COPY.back}</button>
