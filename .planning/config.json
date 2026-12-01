@@ -110,5 +110,14 @@
       "hqptuner/static/lib/dom.js"
     ],
     "required_jobs": ["check", "e2e", "smoke", "lifecycle-deb", "lifecycle-rpm", "smoke-macos", "smoke-windows"]
+  },
+  "roles": {
+    "cad-executor": {
+      "model": "opus",
+      "effort": "medium"
+    },
+    "cad-plan-checker": {
+      "model": "opus"
+    }
   }
 }
