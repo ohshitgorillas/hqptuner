@@ -143,7 +143,47 @@ A user can build a station from scratch in the Station builder, change one, and 
 - **Action:** The owner called the Rates step's output rate setting comically small. Measured at `425f20d4` (the same at `06242e05`): the dial sits in the 330 px control column (`builder.css:161`, `tokens.css:227`), so its 806-unit drawing is scaled to 0.407 and its tier text is 8 px tall and its frequency text 5 px tall at every format. The Output drawer draws the same dial across the full row (`drawer.css:54` `.drow-full`), 853 to 1086 px wide, tier text 23 to 29 px. Behavior: the Rates step draws the dial across the full width of its row, as the Output drawer does, so its text is no smaller than the builder's own body text at any format; the step's other rows keep their layout and the page still fits. Lowest lane that observes it; if only the browser does, the fit run plus a measured width in the report is the proof and no e2e test is added for it.
 - **Verify:** the touched test file prints `exit=0` through `scripts/gate.sh`. Task 5's fit command prints `exit=0`. The report gives the dial's measured width and tier text height on the Rates step at 1133x744, 1180x820 and 1366x1024. `scripts/gate.sh make check` prints `exit=0`.
 
-### Task 12: The owner builds, changes, renames and deletes a station at the hand-back URL
+### Task 12: The Device step carries the owner's two paragraphs of 2026-11-30
+
+- **Files:** hqptuner/static/store/faceplate/builders/station-data.js
+- **Reads:** .claude/skills/copy-rules/SKILL.md, hqptuner/static/store/faceplate/builders/station-data.js
+- **Decisions:** D-19
+- **Action:** Load `copy-rules`. The owner reworded the Device step's two paragraphs on 2026-11-30; land them character for character in place of the two `deviceMore` paragraphs. First: `If you see multiple ambiguous listings and can't tell which is correct, e.g., if you have two Holo Reds but can't tell which you need right now, power the other(s) down and click Refresh devices so that only the one you want is left.` Second: `If there is only one physical device but you see multiple listings, select both and we'll disambiguate them in a minute. This is common for setups with a separate DDC or streamer which connects to the DAC over USB.` `docs/spec/wizard/wizard.md` is not edited.
+- **Verify:** `scripts/gate.sh make check` prints `exit=0` (the em-dash gate included). Testing scope: copy is data; no test asserts it.
+
+### Task 13: Each Backend answer reads on one line, its backends named beneath
+
+- **Files:** hqptuner/static/components/faceplate/builders/StationSteps.js, hqptuner/static/store/faceplate/builders/station-data.js, hqptuner/static/css/builder.css, tests/js/components/faceplate-builders/station-steps.test.js, docs/spec/faceplate.md, .filepawl.toml
+- **Reads:** docs/spec/design-system.md, docs/spec/faceplate.md, hqptuner/static/css/drawer.css, .claude/skills/copy-rules/SKILL.md
+- **Decisions:** D-17, D-19
+- **Action:** Tests first, run red. The owner asked on 2026-11-30 why the Backend step's two answers wrap. Cause: an answer's label sits in the 330 px control column (`builder.css:167`, `tokens.css:227`) and the column beside it is empty. Behavior, in the owner's words of that day: each answer reads whole on one line at every plate format, with the backends it stands for on a line of their own beneath it. `My HQPlayer device outputs directly to my DAC or DDC` over `ALSA, CoreAudio, WASAPI/ASIO`; `HQPlayer streams to this endpoint over my home network` over `Network Audio Adapter (NAA)`. The parenthesized backend leaves each answer's own line, since the line beneath now carries it. The answers keep their order and what each one writes. Fix the layout in the design system's terms; an answer line on any other step that wraps the same way for the same cause is fixed here too. `docs/spec/faceplate.md` "Station builder" says the same.
+- **Verify:** the touched test file prints `exit=0` through `scripts/gate.sh`, and the new tests fail against Task 12's tree. Task 5's fit command prints `exit=0`. The report gives each Backend answer's measured line count at 1133x744, 1180x820 and 1366x1024. `scripts/gate.sh make check` prints `exit=0`.
+
+### Task 14: The IPv6 step explains detection only under I don't know, and prints no manual paragraph
+
+- **Files:** hqptuner/static/components/faceplate/builders/StationSteps.js, tests/js/components/faceplate-builders/station-steps.test.js, docs/spec/faceplate.md
+- **Reads:** docs/spec/wizard/wizard.md, docs/spec/faceplate.md
+- **Decisions:** D-28, D-19
+- **Action:** Tests first, run red. What the owner saw, 2026-11-30: the IPv6 step prints `Enable/disable IPv6 support. Enabled by default.` beside its answers, and prints `HQPTuner will detect whether your LAN can use IPv6 for NAA discovery...` whichever of Yes and I don't know is picked. Behavior: the wizard's detection explanation, its skip hint and Skip show only under I don't know, as `docs/spec/wizard/wizard.md` §1.4 places them. Yes shows Start alone; the check still runs only from that button (Task 10's rule holds) and prints the wizard's Yes lines as it runs. No shows none of them. The IPv6 step shows no manual paragraph for the setting. No new word is written. `docs/spec/faceplate.md` "Station builder" says the same.
+- **Verify:** the touched test file prints `exit=0` through `scripts/gate.sh`, and the new or changed tests fail against Task 13's tree. `scripts/gate.sh make check` prints `exit=0`.
+
+### Task 15: The NAA bring-up has a way back, and the Backend step has a way in
+
+- **Files:** hqptuner/static/components/faceplate/builders/StationSteps.js, hqptuner/static/components/faceplate/builders/StationDevice.js, hqptuner/static/store/faceplate/builders/station.js, hqptuner/static/css/builder.css, tests/js/components/faceplate-builders/station-steps.test.js, tests/js/components/faceplate-builders/station-device.test.js, tests/js/store/faceplate-builders/station.test.js, docs/spec/faceplate.md, .filepawl.toml
+- **Reads:** docs/spec/faceplate.md, docs/spec/design-system.md, docs/spec/wizard/wizard.md, .claude/skills/copy-rules/SKILL.md
+- **Decisions:** D-17, D-01
+- **Action:** Tests first, run red. What the owner saw, 2026-11-30: the Name step's `here` opens the NAA bring-up and nothing returns to the Name step short of closing the builder; and the Backend step, where NAA is chosen, has no way to the bring-up at all. Today `here` jumps to the Device step with the bring-up open, and Back there goes to Backend by step order. Behavior: the bring-up, however it was opened, shows a way back that returns the user to the step and state they opened it from. Opened from the Name step it returns to the Name step; opened from the Backend step it returns to the Backend step; opened on the Device step it returns to the Device step's listings. The Backend step carries a way in to the bring-up. Nothing typed or picked before opening it is lost. Use words already approved (`Network Audio Adapters ›`, `Back`); a word not already approved is a `decision` checkpoint, not agent copy. `docs/spec/faceplate.md` "Station builder" says the same.
+- **Verify:** the touched test files print `exit=0` through `scripts/gate.sh`, and the new tests fail against Task 14's tree. Task 5's fit command prints `exit=0`. `scripts/gate.sh make check` prints `exit=0`.
+
+### Task 16: Each Connection answer names its limits beneath it
+
+- **Files:** hqptuner/static/components/faceplate/builders/StationSteps.js, hqptuner/static/store/faceplate/builders/station-data.js, hqptuner/static/css/builder.css, tests/js/components/faceplate-builders/station-steps.test.js, docs/spec/faceplate.md, .filepawl.toml
+- **Reads:** docs/spec/design-system.md, docs/spec/faceplate.md, .claude/skills/copy-rules/SKILL.md
+- **Decisions:** D-17, D-19
+- **Action:** Tests first, run red. Behavior, the owner's words of 2026-11-30: each Connection answer carries a line beneath it, drawn as Task 13 draws the Backend step's. `USB or I2S/IIS` over `Up to 32x PCM or DSD2048, pending device limitations.`; `S/PDIF coaxial` over `Up to 4x PCM or DSD64 via DoP.`; `S/PDIF Toslink` over `Up to 2x PCM.` (the owner's line, its closing period added to match the other two). The answers keep their order, what each one sets, and the `Check` button under USB / I2S. Where the rail and the Overview read a Connection answer they read its own line, not the line beneath. `docs/spec/faceplate.md` "Station builder" says the same.
+- **Verify:** the touched test file prints `exit=0` through `scripts/gate.sh`, and the new tests fail against Task 15's tree. Task 5's fit command prints `exit=0`. `scripts/gate.sh make check` prints `exit=0`.
+
+### Task 17: The owner builds, changes, renames and deletes a station at the hand-back URL
 
 - **Files:** hqptuner/static/store/faceplate/builders/station-data.js
 - **Reads:** .claude/skills/hand-back/SKILL.md, .claude/skills/live-daemon/SKILL.md, .claude/task-check.sh
