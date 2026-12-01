@@ -1,8 +1,8 @@
 // The Setting Switcher bar at the foot of the plate: the target button with its menu of the targets, and the target's
-// two slots, or the volume bar while the target is Volume. A slot's body sends it live unless it already runs and no
+// slots, or the volume bar while the target is Volume. A slot's body sends it live unless it already runs and no
 // write to it is still settling, or its list marks it disabled, which its face grays; an arrow key sends
-// the other one live, and its ▾ opens its list; under Matrix profile that list is a menu of the profiles, under Output
-// mode the two slots are the fixed modes with no ▾. Every menu is the plate's own, parked at its button and flipped
+// the next or previous one live, and its ▾ opens its list; under Matrix profile that list is a menu of the profiles,
+// under Output mode the three slots are the fixed modes with no ▾. Every menu is the plate's own, parked at its button and flipped
 // above it when the foot is too near.
 
 import { useRef } from "preact/hooks";
@@ -97,16 +97,19 @@ function pick(i) {
 }
 
 /**
- * An arrow key on a slot's body: the other slot goes live and takes the focus.
+ * An arrow key on a slot's body: the next slot (Right, Down) or the previous one (Left, Up), wrapping round, goes live
+ * and takes the focus.
  *
  * @param {{ key: string, preventDefault: () => void }} e
  * @param {number} i
+ * @param {number} n  the number of slots
  * @param {Bodies} bodies
  */
-function arrow(e, i, bodies) {
+function arrow(e, i, n, bodies) {
   if (!ARROWS.has(e.key)) return null;
   e.preventDefault();
-  const j = 1 - i;
+  const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : n - 1;
+  const j = (i + step) % n;
   bodies.current[j]?.focus();
   return slotLive(j);
 }
@@ -140,23 +143,24 @@ const slotText = (s, mode) => html`
 `;
 
 /**
- * One slot: its radio body naming the setting, a list target's by its name face, and its ▾, the picker of a list
- * target's key (`data-list`) where its list parks (`id`).
+ * One slot: its radio body naming the setting, a list target's by its name face, an Output mode slot's carrying the
+ * mode it writes (`data-v`), and its ▾, the picker of a list target's key (`data-list`) where its list parks (`id`).
  *
- * @param {{ s: Slot, i: number, mode: boolean, menu: boolean, key: string | null, tab: boolean, bodies: Bodies }} p
+ * @param {{ s: Slot, i: number, n: number, mode: boolean, menu: boolean, key: string | null, tab: boolean, bodies: Bodies }} p
  */
-const slot = ({ s, i, mode, menu, key, tab, bodies }) => html`
+const slot = ({ s, i, n, mode, menu, key, tab, bodies }) => html`
   <div class=${["slot", s.lit ? "on" : "", mode ? "mode" : ""].filter(Boolean).join(" ")}>
     <button
       class="sbody"
       type="button"
       role="radio"
+      data-v=${mode ? s.name : undefined}
       aria-checked=${String(s.on)}
       ...${disabledProps(s)}
       tabindex=${tab ? 0 : -1}
       ref=${(/** @type {HTMLElement | null} */ el) => (bodies.current[i] = el)}
       onClick=${() => slotLive(i)}
-      onKeyDown=${(/** @type {KeyboardEvent} */ e) => arrow(e, i, bodies)}
+      onKeyDown=${(/** @type {KeyboardEvent} */ e) => arrow(e, i, n, bodies)}
     >
       ${key ? listFace(s) : slotText(s, mode)}
     </button>
@@ -216,7 +220,7 @@ function SlotMenu({ i }) {
 }
 
 /**
- * The two slots as a radio group, and Matrix profile's menus beside them.
+ * The slots as a radio group, and Matrix profile's menus beside them.
  *
  * @param {{ v: SwitcherView }} props
  */
@@ -230,7 +234,7 @@ function Slots({ v }) {
   );
   return html`
     <div class="slots" role="radiogroup" aria-label="Live setting">
-      ${v.slots.map((s, i) => slot({ s, i, mode, menu, key: v.key, tab: i === live, bodies }))}
+      ${v.slots.map((s, i) => slot({ s, i, n: v.slots.length, mode, menu, key: v.key, tab: i === live, bodies }))}
     </div>
     ${menu ? v.slots.map((_, i) => html`<${SlotMenu} i=${i} />`) : null}
   `;

@@ -7,7 +7,7 @@
 .switcher .target .eng{color:var(--ink)}
 .switcher .target button.vfd.vpick{height:var(--ctl-h-sm);line-height:var(--ctl-h-sm);font-size:var(--fs-4);width:var(--target-w)}
 
-.slots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--sp-7)}
+.slots{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--sp-7)}
 .slot{display:flex;height:var(--slot-h);background:var(--glass);border:var(--hair) solid var(--shade);border-radius:var(--r-2);box-shadow:var(--well);overflow:hidden}
 .slot.on{border-color:var(--acc);box-shadow:var(--well),0 0 0 var(--hair) var(--acc-dim),0 0 var(--sp-5) var(--acc-halo)}
 
@@ -20,7 +20,7 @@
 .sbody .sface{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:0}
 .sbody .cpl{color:var(--ink-2)}
 .slot.on .sbody .cpl{color:var(--acc)}
-/* Output mode target: the two modes spelled out, centered, no ▾. */
+/* Output mode target: the three modes spelled out, centered, no ▾. */
 .slot.mode .sbody{justify-content:center}
 .slot.mode .tx{align-items:center;text-align:center}
 .slot.mode .v{font-family:var(--f-eng);font-weight:var(--fw-semi);font-size:var(--fs-5);letter-spacing:var(--ls-2);text-transform:uppercase;line-height:var(--lh-eng)}

@@ -234,6 +234,27 @@ test("test_a_list_slots_pick_is_the_picker_of_its_key_and_the_list_parks_at_it",
   );
 });
 
+// --- output mode -------------------------------------------------------------------------------------------------
+
+test("test_under_output_mode_the_bar_draws_pcm_sdm_and_auto_slots_in_that_order", () => {
+  setSwitcherTarget("Output mode");
+  assert.deepEqual(
+    slotBodies().map((b) => b && attr(b, "data-v")),
+    ["pcm", "sdm", "auto"],
+  );
+});
+
+test("test_under_output_mode_the_auto_slot_draws_no_aka_text", () => {
+  setSwitcherTarget("Output mode");
+  assert.equal(classText(slotBodies()[2], "aka"), "");
+});
+
+test("test_under_output_mode_an_arrow_right_on_the_sdm_slot_sends_auto_live", async () => {
+  setSwitcherTarget("Output mode");
+  await fire(controls("button", "sbody")[1], "onKeyDown", { key: "ArrowRight", preventDefault: () => {} });
+  assert.deepEqual(sent("/api/config/live"), [{ fields: { mode: "auto" } }]);
+});
+
 // --- matrix profile ----------------------------------------------------------------------------------------------
 
 test("test_under_matrix_profile_a_menu_row_remembers_its_profile_in_that_slot", async () => {

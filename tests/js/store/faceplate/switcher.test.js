@@ -1,6 +1,6 @@
 // Behavioral suite for hqptuner/static/store/faceplate/bottom/switcher.js, the Setting Switcher: which target the bar
 // switches and its persisted choice, the bar's layout and the catalog key a list target reads on the running chain, the
-// two slots each target shows, a remembered name per slot per target, a slot sent live, a slot's list, and the plate
+// slots each target shows, a remembered name per slot per target, a slot sent live, a slot's list, and the plate
 // bottom it reports.
 //
 // Driven at the wire: the engine's enumerations, State and /config form come from tests/js/support/listsfixture.js
@@ -197,7 +197,23 @@ test("test_output_mode_marks_its_pcm_slot_on_while_the_pcm_chain_runs", async ()
 
 test("test_output_mode_marks_only_the_running_chains_slot_on", () => {
   setSwitcherTarget("Output mode");
-  assert.deepEqual(slotField("on"), [false, true]);
+  assert.deepEqual(slotField("on"), [false, true, false]);
+});
+
+test("test_output_mode_shows_pcm_sdm_and_auto_slots_in_that_order", () => {
+  setSwitcherTarget("Output mode");
+  assert.deepEqual(slotField("name"), ["pcm", "sdm", "auto"]);
+});
+
+test("test_output_modes_auto_slot_carries_no_aka", () => {
+  setSwitcherTarget("Output mode");
+  assert.equal(slotField("aka")?.[2], "");
+});
+
+test("test_output_mode_marks_only_its_auto_slot_on_while_the_engine_runs_auto", async () => {
+  setSwitcherTarget("Output mode");
+  await loadLists({ chain: "sdm", plain: true, readings: { mode: "0" } });
+  assert.deepEqual(slotField("on"), [false, false, true]);
 });
 
 // --- matrix profile slots ------------------------------------------------------------------------------------------
@@ -259,6 +275,12 @@ test("test_live_on_the_idle_output_mode_slot_writes_its_mode", async () => {
   setSwitcherTarget("Output mode");
   await slotLive(0);
   assert.deepEqual(sent("/api/config/live"), [{ fields: { mode: "pcm" } }]);
+});
+
+test("test_live_on_the_auto_slot_writes_auto", async () => {
+  setSwitcherTarget("Output mode");
+  await slotLive(2);
+  assert.deepEqual(sent("/api/config/live"), [{ fields: { mode: "auto" } }]);
 });
 
 test("test_tapping_the_running_slot_writes_nothing_on_a_list_target", async () => {

@@ -11,6 +11,8 @@ import { chainControlOf } from "../../live/chains.js";
 import { liveUnsettled } from "../../live/state.js";
 import { writeLive } from "../../live/write.js";
 import { matrixActiveProfile } from "../../matrix/profiles.js";
+import { runningValue } from "../../resolve.js";
+import { modeOfIndex } from "../../schema/options.js";
 import { runningChain } from "../path.js";
 import { kindOf } from "../lists/open.js";
 import { listOptions } from "../lists/options.js";
@@ -39,7 +41,7 @@ import { profileChoices, profileUnsettled, switchProfile } from "../page/profile
  */
 
 /**
- * What the bar shows: the target, its layout, the catalog key a list target reads, and its two slots.
+ * What the bar shows: the target, its layout, the catalog key a list target reads, and its slots.
  *
  * @typedef {{ target: string, layout: "slots" | "mode" | "volume", key: string | null, slots: Slot[] }} SwitcherView
  */
@@ -64,10 +66,11 @@ const LIST_KEYS = {
 /** The targets that lay out a bar of their own. @type {Record<string, "mode" | "volume">} */
 const LAYOUTS = { "Output mode": "mode", Volume: "volume" };
 
-/** The two fixed Output mode slots: the mode each writes, its label and its aka. */
+/** The three fixed Output mode slots: the mode each writes, its label and its aka. */
 const MODES = [
   { wire: "pcm", label: "Pulse Code Modulation (PCM)", aka: "" },
   { wire: "sdm", label: "Sigma Delta Modulation (SDM)", aka: "aka DIRECT STREAM DIGITAL (DSD)" },
+  { wire: "auto", label: "Auto", aka: "" },
 ];
 
 const [target, storeTarget] = enumPref(K_TARGET, TARGETS, "Modulator");
@@ -203,15 +206,16 @@ function profileSlots(names) {
 }
 
 /**
- * Output mode's two fixed slots, the running chain's on and lit.
+ * Output mode's three fixed slots, each named by the mode it writes: Auto's on and lit while the engine runs Auto,
+ * else the running chain's.
  *
  * @returns {Slot[]}
  */
 function modeSlots() {
-  const run = runningChain();
+  const run = modeOfIndex(runningValue("output_mode")) === "auto" ? "auto" : runningChain();
   return MODES.map((m) => {
     const on = run === m.wire;
-    return { name: "", label: m.label, aka: m.aka, on, lit: on, empty: false };
+    return { name: m.wire, label: m.label, aka: m.aka, on, lit: on, empty: false };
   });
 }
 
