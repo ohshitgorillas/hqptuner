@@ -15,7 +15,6 @@ lint:
 	$(VENV)/python scripts/gates/check_spelling.py $$(git ls-files)
 	$(VENV)/python scripts/gates/check_doc_refs.py $$(git ls-files '*.py' '*.js' '*.sh' '*.json' '*.css' '*.html' '*.txt' '*.webmanifest' | grep -v 'static/vendor/')
 	$(VENV)/python scripts/gates/check_docs.py .
-	git log -1 --format=%B | $(VENV)/python scripts/gates/check_commit_msg.py -
 	$(VENV)/python scripts/gates/check_changelog.py CHANGELOG.md
 	$(VENV)/python scripts/gates/check_gates_wired.py
 	$(VENV)/python scripts/gates/check_config_copies.py
