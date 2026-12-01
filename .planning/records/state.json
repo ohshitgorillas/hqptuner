@@ -407,8 +407,8 @@
     },
     {
       "n": 20,
-      "name": "Damage Control on the aclean filters",
-      "description": "Damage Control stops being its own preset on xtr-short and becomes subsets of Perfect Ten and Lifelike on aclean-gauss and aclean-ext2, the way Concert Hall is.",
+      "name": "Filter presets by source, and Modulator presets",
+      "description": "A Source switch puts the aclean filters on The Perfect Ten, Lifelike and Damage Control, Lemonade takes the lossy filters, and a Modulator presets popover offers the -fast, -light, -super and -ul modulators as A to D.",
       "status": "unplanned",
       "plans": []
     },

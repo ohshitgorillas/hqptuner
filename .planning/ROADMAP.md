@@ -25,7 +25,7 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 - [ ] **Phase 17: Discard says what it drops** - the user can tell which staged changes Discard drops
 - [ ] **Phase 18: Spectrum by channel** - the spectrum switches between sum, left and right
 - [ ] **Phase 19: Spectrogram scrolls smoothly at every scale** - The spectrogram scrolls as smoothly at the 1, 2 and 5 min scales as it does at 30 s.
-- [ ] **Phase 20: Damage Control on the aclean filters** - Damage Control stops being its own preset on xtr-short and becomes subsets of Perfect Ten and Lifelike on aclean-gauss and aclean-ext2, the way Concert Hall is.
+- [ ] **Phase 20: Filter presets by source, and Modulator presets** - A Source switch puts the aclean filters on The Perfect Ten, Lifelike and Damage Control, Lemonade takes the lossy filters, and a Modulator presets popover offers the -fast, -light, -super and -ul modulators as A to D.
 - [ ] **Phase 21: v2 cutover** - the v2 faceplate is the only entry, the v1 shell is deleted, the docs describe v2, and 2.0.0 is released
 
 ## Phase Details
@@ -304,20 +304,45 @@ Milestone v2.0.0-dev.2 is a work-in-progress cycle on `v2`: the five deferred de
 3. The 30 s scale scrolls as it does today.
 4. The cause is found and named before the fix is planned.
 
-### Phase 20: Damage Control on the aclean filters
+### Phase 20: Filter presets by source, and Modulator presets
 
-**Goal:** Damage Control stops being its own preset that loads `xtr-short` and uses the `aclean-gauss` and `aclean-ext2` filters, as subsets of Perfect Ten and Lifelike, the way Concert Hall is.
+**Goal:** Filter presets asks one thing about the source, original or converted, and loads the aclean filters on The Perfect Ten, Lifelike and Damage Control when it is original. The lossy filters get a preset of their own, Lemonade. A Modulator presets popover offers the `-fast`, `-light`, `-super` and `-ul` modulators as A to D, with no word on load, so that people try all four.
 
 **Depends on:** Phase 6
 
-**Copy (owner-approved, verbatim):** "Aggressive clean-up that adapts to the source; optimized for poorly-produced content."
+**Copy (owner-approved, verbatim):**
+
+- Source switch, label and positions: "Source", "Original", "Converted".
+- Source switch, blurb, ending in a link that reads "huh?": "Original uses adaptive filters for content that hasn't been through intermediate rate conversion."
+- The text the "huh?" link opens, four paragraphs:
+  - "These special filters target aspects of the analog-to-digital conversion process in an adaptive way. They are optimal when the content is in its original format; that is, it hasn't been pre-upsampled or downsampled."
+  - "If you're listening to a hi-res streaming service like Tidal or Qobuz and the content isn't fake hi-res (whose content stops at ~22-24 kHz), use Original."
+  - "If you're listening to content you know has been downsampled to CD quality from hi-res, or CD quality content that's been forced into a hi-res container, use Converted."
+  - "If you don't know, start with Original."
+- Lemonade: emoji 🍋, title "Lemonade", description "Optimized for lossy material like MP3 and MQA... because sometimes, that's all life gives you."
+- Modulator presets, letters: A is `-fast`, B is `-light`, C is `-super`, D is `-ul`.
+
+**Open, the owner's, fixed before planning:**
+
+- What Modulator presets shows at DSD1024 and above, and 4-bit against 8-bit there. It waits on the HQPlayer developer's reply.
+- The Modulator presets blurb. The working text is the one in the owner's email to the HQPlayer developer; the final text waits on the same reply.
 
 **Success Criteria:**
 
-1. Damage Control is offered as a subset of Perfect Ten and as a subset of Lifelike, the way Concert Hall is offered, and no longer as a preset of its own.
-2. Damage Control loads `aclean-gauss` and `aclean-ext2` and no longer loads `xtr-short`.
-3. Damage Control's text reads exactly as the owner's copy above.
-4. Which of the two filters goes with which of Perfect Ten and Lifelike is the owner's call, fixed before planning.
+1. A Source switch, Original or Converted, heads The Perfect Ten, Lifelike and Damage Control in Filter presets, and belongs to those three rows alone.
+2. At Original, The Perfect Ten loads `poly-sinc-aclean-gauss`, Lifelike loads `poly-sinc-aclean-ext2` and Damage Control loads `poly-sinc-aclean-xtr`, each on both 1x and Nx, and none of the three offers Emphasis.
+3. At Converted, each of the three loads what it loads today for lossless material, Emphasis included.
+4. Each of the three rows names the filter it will load at the switch's position.
+5. Moving the switch while one of the three is running changes the running filters to that preset's other side at once. Moving it while anything else is running changes nothing in the engine.
+6. The switch shows the side the engine is running when one of the three is running, and otherwise where the user left it. It rests at Original until the user moves it.
+7. Lemonade is a preset of its own. It loads `poly-sinc-mqa/mp3-lp` at Space and `poly-sinc-mqa/mp3-mp` at Transients, on both 1x and Nx.
+8. The Perfect Ten, Lifelike and Damage Control no longer have lossy positions, and the Material text is gone.
+9. The Shaping header carries a Modulator presets button while the chain in force is SDM below DSD1024.
+10. The Modulator presets popover shows its blurb, four rows lettered A to D and a "Pick for me!" button, and says nothing about load.
+11. A pick loads that letter's modulator: in the running modulator's order when that is fifth or seventh, otherwise fifth order when the DAC chip answer is ESS Sabre and seventh order when it is not; the `512+fs` name at DSD512 and the plain name at DSD256 and below.
+12. The lit row is the letter whose modulator is running, in either order and either rate variant. A running modulator outside those lights no row.
+13. "Pick for me!" loads one of the letters that is not running, at random.
+14. Every text above reads exactly as the owner's copy.
 
 ### Phase 21: v2 cutover
 
