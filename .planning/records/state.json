@@ -3,12 +3,12 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 12,
-    "status": "context gathered",
-    "next": "/cad-plan 12",
+    "status": "planned",
+    "next": "/cad-execute 12",
     "updated": "2026-12-01",
     "plan": {
       "k": 8,
-      "j": 8,
+      "j": 15,
       "name": "The Overview whole, the copy approved, the hand-back"
     }
   },
@@ -352,6 +352,34 @@
         },
         {
           "file": "PLAN-8.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-9.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-10.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-11.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-12.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-13.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-14.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-15.md",
           "finished": false
         }
       ]
