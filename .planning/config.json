@@ -110,5 +110,14 @@
       "tests/js/support/"
     ],
     "required_jobs": ["check", "e2e"]
+  },
+  "roles": {
+    "cad-executor": {
+      "model": "opus",
+      "effort": "medium"
+    },
+    "cad-plan-checker": {
+      "model": "opus"
+    }
   }
 }
