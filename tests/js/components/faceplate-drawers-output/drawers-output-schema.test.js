@@ -128,14 +128,6 @@ test("test_a_daemon_without_alsa_shows_no_alsa_device_picker_under_combo", async
   );
 });
 
-test("test_the_mode_row_offers_pcm_and_sdm_only", () => {
-  const row = outputMarkup().find((e) => classes(e).includes("drow") && attr(e, "data-k") === "output_mode");
-  const values = elements(row?.html ?? "")
-    .filter((e) => e.name === "button")
-    .map((e) => attr(e, "data-v"));
-  assert.deepEqual(values, ["1", "2"]);
-});
-
 /** Whether the channel number is disabled, or null when the row carries no number box. */
 const channelBoxDisabled = () => {
   const row = outputMarkup().find((e) => classes(e).includes("drow") && attr(e, "data-k") === "channels");

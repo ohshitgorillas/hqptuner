@@ -1,4 +1,4 @@
-// The Output drawer's schema and blocks. Format: the output mode (PCM or SDM (DSD) only), the rate dial over both
+// The Output drawer's schema and blocks. Format: the output mode (PCM, SDM (DSD) or Auto), the rate dial over both
 // limits, the Channels row, then each backend's format rows with their band tags. Device: the backend, then each
 // backend's device picker and device rows. Only the effective backend's groups and picker show; Combo shows all.
 //
@@ -13,7 +13,7 @@ import { describe } from "../../../store/prose.js";
 import { effective, isDirty } from "../../../store/resolve.js";
 import { groupShown, restartLane } from "../../../store/faceplate/drawer.js";
 import { channelLayout, pickChannelLayout } from "../../../store/faceplate/drawers/output.js";
-import { DISCOVERY, MODE_CONTROL, MODE_INDEX } from "../../../store/schema/options.js";
+import { DISCOVERY, MODE_CONTROL } from "../../../store/schema/options.js";
 import { RATE_LABEL } from "../../../store/ui/wirelabels.js";
 import { keyControl, labelHead, segButtons } from "../drawer/controls.js";
 import { RateDial } from "./output/RateDial.js";
@@ -51,9 +51,6 @@ const DSD_LABEL = "DSD support";
 /** The hint after a DAC bits box. */
 const BITS_HINT = "0 = default";
 
-/** The output modes the drawer offers: no Auto. */
-const MODE_OPTIONS = MODE_CONTROL.filter((o) => o.value !== MODE_INDEX.auto);
-
 /** Discovery with its default, IPv6 on, leftmost. */
 const DISCOVERY_OPTIONS = [...DISCOVERY].reverse();
 
@@ -79,7 +76,7 @@ export const OUTPUT_DRAWER = {
       id: "format",
       label: "Format",
       body: [
-        { row: { key: "output_mode", options: MODE_OPTIONS } },
+        { row: { key: "output_mode", options: MODE_CONTROL } },
         { block: "dial", keys: RATE_KEYS },
         { block: "channels", keys: ["channels"] },
         { group: "network", label: BACKEND_NAMES.network, rows: formatRows("net") },
