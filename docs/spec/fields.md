@@ -65,6 +65,7 @@ Each of these is a single-instance element in the config XML. None has a setter.
 | `<alsa>` | `alsa_device` at `device`, `alsa_bits` at `dac_bits`, `alsa_period` at `period_time`, `alsa_offset` at `channel_offset`, `alsa_anydsd` at `any_dsd`, `alsa_dop` at `pack_sdm` |
 | `<network>` | `net_bits` at `dac_bits`, `net_period` at `period_time`, `net_anydsd` at `any_dsd`, `net_ipv6` at `ipv6`, `net_dop` at `pack_sdm` |
 | `<asio>`, `<wasapi>` | `<prefix>_device` at `device`, `<prefix>_bits` at `dac_bits`, `<prefix>_period` at `period_time`, `<prefix>_offset` at `channel_offset`, `<prefix>_anydsd` at `any_dsd`, `<prefix>_dop` at `pack_sdm`, where the prefix is `asio` or `wasapi` and names the element |
+| `<coreaudio>` | `coreaudio_bits` at `dac_bits`, `coreaudio_offset` at `channel_offset`, `coreaudio_anydsd` at `any_dsd`, `coreaudio_dop` at `pack_sdm`; `coreaudio_device` at `device` or `dev_name`, not yet settled (`settings-classification.md` "macOS daemon local backend") |
 | `<engine>` | `auto_family`, `idle_time`, `channels`, `fft_size`, `pipelines`, `direct_sdm`, `dsd_6db`, `sdm_conversion`, `gain_comp`, `playlist_album_gain`, `pre_before_meter`, `quick_pause`, `short_buffer`, `volume_max`, `volume_min` and `volume_fixed` each at the attribute of its own name; `integrator` at `sdm_integrator`, `pcm_conversion` at `pdm_conv`, `noise_filter` at `pdm_filt` |
 | `<matrix>` | `matrix_enabled` at `enabled`, `matrix_engine` at `engine`, `matrix_expand_hf` at `expand_hf`, `matrix_iir2fir` at `iir2fir` |
 | `<log>` | `log_enabled` at `enabled`, `log_file` at `file` |
@@ -114,7 +115,7 @@ An integer here is an optional leading `-` and then digits, nothing else.
 | Host interfaces, kept from the running File on a preset load | `<upnp interface>`, `<network mcast_interface>` |
 | Read from `/backup`, because the form is lossy | `volume_fixed` |
 | Traced by the volume trace | `defaults_volume`, `volume_max`, `volume_min`, `volume_fixed`, `fixed_volume`, `fixed_volume_enabled`, `adaptive_volume` |
-| The field naming each backend's device | `network`: `net_device`; `alsa`: `alsa_device`; `asio`: `asio_device`; `wasapi`: `wasapi_device`; `combo`: none, because it drives both devices and the daemon announces one |
+| The field naming each backend's device | `network`: `net_device`; `alsa`: `alsa_device`; `asio`: `asio_device`; `wasapi`: `wasapi_device`; `coreaudio`: `coreaudio_device`; `combo`: none, because it drives both devices and the daemon announces one |
 
 ## Joins
 
