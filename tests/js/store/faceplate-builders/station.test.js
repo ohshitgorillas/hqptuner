@@ -19,7 +19,7 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { NEW } from "../../../../hqptuner/static/model/builders/builder.js";
-import { CUDA, DISCOVERY, ECORES } from "../../../../hqptuner/static/store/schema/options.js";
+import { CUDA, DISCOVERY, ECORES, ISO_LEVELS } from "../../../../hqptuner/static/store/schema/options.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
 import { answerAsk } from "../../../../hqptuner/static/store/faceplate/builders/shell.js";
 import { stations } from "../../../../hqptuner/static/store/faceplate/builders/snapshot.js";
@@ -473,9 +473,16 @@ test("Connection reads the label of the answer given", () => {
   assert.equal(railReading("connection"), STATION_COPY.connection.answers.coax);
 });
 
-test("Volume reads the label of the answer the station opened with", async () => {
-  await pick(FIXED);
-  assert.equal(railReading("volume"), STATION_COPY.volume.answers.no);
+test("Volume reads Adjustable for Yes and Fixed with its level for No at −3 dB", () => {
+  ask("volume", "yes");
+  const yes = railReading("volume");
+  ask("volume", "no");
+  setField("fixed_volume_enabled", "0");
+  setField("volume_fixed", ISO_LEVELS[1].value);
+  assert.deepEqual(
+    [yes, railReading("volume")],
+    [STATION_COPY.volume.reading?.adjustable, STATION_COPY.volume.reading?.fixed(ISO_LEVELS[1].label)],
+  );
 });
 
 test("Rates reads the PCM tier and the DSD tier the copy holds", () => {

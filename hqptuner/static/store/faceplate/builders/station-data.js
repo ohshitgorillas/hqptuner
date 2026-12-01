@@ -240,6 +240,17 @@ export const STATION_COPY = {
     warning:
       "Fair warning: there will always be a delay between HQPlayer controls and playback, including volume changes. This delay can be mitigated with careful configuration, but if instant volume changes are critical for you, skip this.",
     answers: { yes: "Yes", no: "No" },
+    /** What the step reads in the rail and on the Overview: Yes, and No with the level it fixes. */
+    reading: {
+      adjustable: "Adjustable",
+      /**
+       * `Fixed, −3 dB` is the owner's wording; the same form at −6 dB and at a Manual level is a proposal.
+       *
+       * @param {string} level
+       */
+      // DRAFT: the −6 dB and Manual readings
+      fixed: (level) => `Fixed, ${level}`,
+    },
     clipped: "Do you frequently listen to heavily clipped material?",
     clippedAnswers: { yes: "Yes (-6dB auto headroom/optimal ISO)", no: "No (-3dB auto headroom/optimal ISO)" },
     hint1: /** @type {Para} */ ([

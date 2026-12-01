@@ -181,9 +181,15 @@ function deviceAnswer() {
   return hit ? deviceParts(key === DEVICE_FIELD[NETWORK] ? "network" : "alsa", String(hit.label)).main : value;
 }
 
+/** The level the copy fixes the volume at, as it reads: a Manual level with its unit, else Auto headroom's level. */
+const fixedLevel = () =>
+  volumeModeOf(fieldOf, fixedVolumeMode) === "manual"
+    ? `${fieldOf("fixed_volume")} ${schema.fixed_volume.unit}`
+    : labelIn(ISO_LEVELS, fieldOf("volume_fixed"));
+
 /**
- * Each step's answer as the copy holds it, built from words already approved: an answer's own label, an option's label
- * and a value with its unit. A step with no answer yet reads nothing.
+ * Each step's answer as the copy holds it: an answer's own label, an option's label, a value with its unit, and Volume's
+ * own reading. A step with no answer yet reads nothing.
  *
  * @type {Record<string, () => string>}
  */
@@ -195,7 +201,10 @@ const ANSWER = {
   rates: () => joined(labelIn(PCM_RATES, fieldOf("pcm_rate")), labelIn(DSD_RATES, fieldOf("sdm_rate"))),
   bits: () =>
     joined(fieldOf(backendKey("bits")), fieldOf("gain_comp") && `${fieldOf("gain_comp")} ${schema.gain_comp.unit}`),
-  volume: () => answerLabel(STATION_COPY.volume.answers, asked.value.volume),
+  volume: () => {
+    const { adjustable, fixed } = STATION_COPY.volume.reading;
+    return answerLabel({ yes: adjustable, no: fixed(fixedLevel()) }, asked.value.volume);
+  },
   hardware: () => joined(labelIn(CUDA, hardware.value.cuda), labelIn(ECORES, hardware.value.ecores)),
 };
 
