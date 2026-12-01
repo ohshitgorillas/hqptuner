@@ -68,11 +68,6 @@ export const STATION_COPY = {
         "How is the music getting from HQPlayer to your DAC? This determines the backend type for this station: ALSA (advanced Linux sound architecture) or NAA (network audio adapter).",
     },
     device: { title: "Device", guide: "Select the device for this station from the list." },
-    ipv6: {
-      title: "IPv6",
-      guide:
-        "Does your home LAN use IPv6 addressing? This determines whether HQPlayer uses IPv6 to discover and stream to NAAs.",
-    },
     usb: {
       title: "USB listings",
       guide:
@@ -181,8 +176,10 @@ export const STATION_COPY = {
       " respectively.",
     ]),
   },
-  /** The IPv6 step: the wizard's answers, its Start and Skip, and the line it prints for each verdict. */
+  /** The IPv6 row: the wizard's question and answers, its Start and Skip, and the line it prints for each verdict. */
   ipv6: {
+    question:
+      "Does your home LAN use IPv6 addressing? This determines whether HQPlayer uses IPv6 to discover and stream to NAAs.",
     answers: { yes: "Yes", no: "No", unknown: "I don't know" },
     start: "Start",
     skip: "Skip",

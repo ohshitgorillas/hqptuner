@@ -19,7 +19,6 @@ import { StationPage, StationRail } from "../../../../hqptuner/static/components
 import { StepPage } from "../../../../hqptuner/static/components/faceplate/builders/StationSteps.js";
 import { OVERVIEW } from "../../../../hqptuner/static/model/builders/builder.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
-import { DISCOVERY } from "../../../../hqptuner/static/store/schema/options.js";
 import {
   bringUp,
   discardCopy,
@@ -61,9 +60,6 @@ const BACKEND_MAN = "Where the sound is sent.";
 const BITS_MAN = "Where the DAC's noise floor sits.";
 const GAIN_MAN = "Evens the level between PCM and DSD.";
 
-/** The manual's paragraph for Discovery. */
-const DISCOVERY_MAN = "How the daemon finds NAAs.";
-
 /** @type {StagingWire} */
 let w;
 
@@ -100,7 +96,6 @@ beforeEach(async () => {
     settings: {
       output: {
         backend: { label: "Backend", tooltip: BACKEND_MAN },
-        ipv6: { label: "Discovery", tooltip: DISCOVERY_MAN },
         dac_bits: { label: "DAC bits", tooltip: BITS_MAN },
         dop: { label: "DSD support", tooltip: "" },
       },
@@ -277,9 +272,6 @@ test("a backend tap writes nothing but the copy", async () => {
 });
 
 const CHECKED = { restored: true, unrestored: [] };
-const NAA = "naa: Dac";
-const IPV6_ROUTE = "/api/station/checks/ipv6";
-const [IPV4, IPV6_ON] = DISCOVERY.map((o) => o.value);
 
 /** The vnode on step `id` carrying test id `tid`. @param {string} id @param {string} tid */
 const vtest = (id, tid) => seen(html`<${StepPage} id=${id} />`).find((v) => v.props?.["data-testid"] === tid);
@@ -321,122 +313,6 @@ async function tapHeld(v, route, answer) {
   await quiesce(w);
   return during;
 }
-
-/** Put the copy on the network backend and open the IPv6 step, which applies only there. */
-function onNaa() {
-  setField("backend", "network");
-  page.value = "ipv6";
-}
-
-test("the IPv6 step offers the wizard's three answers beside the manual's Discovery paragraph", () => {
-  onNaa();
-  const step = stepOf("ipv6");
-  assert.deepEqual(
-    [
-      every(inside(step), "div", "chline").map((l) => [attr(l, "data-v"), said(first(l, "span", "chn"))]),
-      said(first(step, "div", "man")),
-    ],
-    [
-      [
-        ["yes", STATION_COPY.ipv6.answers.yes],
-        ["no", STATION_COPY.ipv6.answers.no],
-        ["unknown", STATION_COPY.ipv6.answers.unknown],
-      ],
-      DISCOVERY_MAN,
-    ],
-  );
-});
-
-test("Yes only selects: it shows the explanation with Start and Skip and sends the daemon nothing", async () => {
-  onNaa();
-  setField("net_device", NAA);
-  await tap(vradio("ipv6", "yes"));
-  const step = stepOf("ipv6");
-  assert.deepEqual(
-    [
-      every(inside(step), "div", "chline", "cur").map((l) => attr(l, "data-v")),
-      every(inside(step), "button")
-        .filter((b) => ["ipv6-start", "ipv6-skip"].includes(attr(b, "data-testid") ?? ""))
-        .map((b) => said(b)),
-      printed("ipv6"),
-      [checks, writes, fieldOf("net_ipv6")],
-    ],
-    [["yes"], [STATION_COPY.ipv6.start, STATION_COPY.ipv6.skip], [], [[], [], ""]],
-  );
-});
-
-test("Start after Yes runs the IPv6 check on the copy's NAA, printing the wizard's line before the verdict", async () => {
-  onNaa();
-  setField("net_device", NAA);
-  await tap(vradio("ipv6", "yes"));
-  const during = await tapHeld(() => vtest("ipv6", "ipv6-start"), IPV6_ROUTE, true);
-  assert.deepEqual(
-    [checks, during, printed("ipv6"), fieldOf("net_ipv6")],
-    [
-      [{ at: IPV6_ROUTE, body: { naa: NAA } }],
-      [STATION_COPY.ipv6.yesRunning],
-      [STATION_COPY.ipv6.yesRunning, STATION_COPY.ipv6.yesGot],
-      IPV6_ON,
-    ],
-  );
-});
-
-test("Start after Yes keeps IPv4 and prints the wizard's failure line when the NAA does not stay listed", async () => {
-  onNaa();
-  setField("net_device", NAA);
-  setField("net_ipv6", IPV4);
-  await tap(vradio("ipv6", "yes"));
-  await tapHeld(() => vtest("ipv6", "ipv6-start"), IPV6_ROUTE, false);
-  assert.deepEqual([printed("ipv6").at(-1), fieldOf("net_ipv6")], [STATION_COPY.ipv6.yesFailed, IPV4]);
-});
-
-test("I don't know shows the wizard's explanation with Start and Skip, and runs nothing until Start", async () => {
-  onNaa();
-  await tap(vradio("ipv6", "unknown"));
-  const step = stepOf("ipv6");
-  const shown = said(first(step, "div", "stdetect")) ?? "";
-  assert.deepEqual(
-    [
-      shown.includes(STATION_COPY.ipv6.detect),
-      shown.includes(STATION_COPY.ipv6.skipHint),
-      every(inside(step), "button")
-        .filter((b) => ["ipv6-start", "ipv6-skip"].includes(attr(b, "data-testid") ?? ""))
-        .map((b) => said(b)),
-      checks,
-    ],
-    [true, true, [STATION_COPY.ipv6.start, STATION_COPY.ipv6.skip], []],
-  );
-});
-
-test("Start prints the wizard's running lines, then its verdict and no cost line, and a kept verdict writes IPv6 on", async () => {
-  onNaa();
-  setField("net_device", NAA);
-  await tap(vradio("ipv6", "unknown"));
-  const during = await tapHeld(() => vtest("ipv6", "ipv6-start"), IPV6_ROUTE, true);
-  assert.deepEqual(
-    [during, printed("ipv6"), every(inside(stepOf("ipv6")), "p", "stcost").length, fieldOf("net_ipv6")],
-    [STATION_COPY.ipv6.running, [...STATION_COPY.ipv6.running, STATION_COPY.ipv6.confirmed], 0, IPV6_ON],
-  );
-});
-
-test("Start with the NAA not staying listed prints the wizard's failure line and leaves IPv4", async () => {
-  onNaa();
-  setField("net_device", NAA);
-  await tap(vradio("ipv6", "unknown"));
-  await tapHeld(() => vtest("ipv6", "ipv6-start"), IPV6_ROUTE, false);
-  assert.deepEqual([printed("ipv6").at(-1), fieldOf("net_ipv6")], [STATION_COPY.ipv6.failed, IPV4]);
-});
-
-test("No and Skip keep IPv4 without calling the check", async () => {
-  onNaa();
-  setField("net_ipv6", IPV6_ON);
-  await tap(vradio("ipv6", "no"));
-  const afterNo = fieldOf("net_ipv6");
-  setField("net_ipv6", IPV6_ON);
-  await tap(vradio("ipv6", "unknown"));
-  await tap(vtest("ipv6", "ipv6-skip"));
-  assert.deepEqual([afterNo, fieldOf("net_ipv6"), checks], [IPV4, IPV4, []]);
-});
 
 const USB_ROUTE = "/api/station/checks/usb-listings";
 const FIRST = "hw:CARD=Dac,DEV=0";
@@ -743,19 +619,6 @@ test("a Connection answer that lands after another answer was picked writes noth
   await tap(vradio("connection", "usb"));
   await answerLate(vcheck, CONNECTION_ROUTE, ANNOUNCED, () => fireNow(vradio("connection", "coax"), "onClick", {}));
   assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{ pcm: 4 * 48000, sdm: 64 * 48000 }, String(4 * 48000)]);
-});
-
-test("an IPv6 answer that lands after No was picked leaves IPv4", async () => {
-  onNaa();
-  setField("net_device", NAA);
-  await tap(vradio("ipv6", "yes"));
-  await answerLate(
-    () => vtest("ipv6", "ipv6-start"),
-    IPV6_ROUTE,
-    true,
-    () => fireNow(vradio("ipv6", "no"), "onClick", {}),
-  );
-  assert.equal(fieldOf("net_ipv6"), IPV4);
 });
 
 test("a Connection answer that lands after Discard writes nothing into the reset copy", async () => {

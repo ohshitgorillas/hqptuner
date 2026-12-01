@@ -1,7 +1,8 @@
 // Rendered suite for hqptuner/static/components/faceplate/builders/StationDevice.js: the Station builder's Device step.
 // The listings of the backend the copy is on, in a glass well grouped by host, an include box each; including one
 // listing writes it as the station's device in the copy, including two leaves the device to the disambiguation page;
-// Refresh devices runs the check and the well takes the listings the answer carries.
+// Refresh devices runs the check and the well takes the listings the answer carries. On an NAA station the IPv6 question
+// is a row under them: a pick only selects, Start runs the check whatever is playing, and a late answer writes nothing.
 //
 // Driven at the wire, as station-steps.test.js is: the backends and the network listings as served readings, the
 // Refresh devices route on /api/station/checks. The copy is the store's `fieldOf`. Taps and changes are fired through
@@ -17,11 +18,13 @@ import { html } from "../../../../hqptuner/static/lib/dom.js";
 import { DeviceStep } from "../../../../hqptuner/static/components/faceplate/builders/StationDevice.js";
 import { clearChecks } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
+import { DISCOVERY } from "../../../../hqptuner/static/store/schema/options.js";
+import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { bringUp, fieldOf, pick, setField } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
 import { elements, attr, text, hasAttr } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isEl, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
-import { fieldReading, seedReadings, servedTrees } from "../../support/readings.js";
+import { fieldReading, heldReply, seedReadings, servedTrees } from "../../support/readings.js";
 import { stagingWire, ok, quiesce } from "../../support/wire/wire.js";
 
 /** @typedef {import("../../support/wheel.js").VNode} VNode */
@@ -32,6 +35,7 @@ const env = globalThis;
 const REAL_FETCH = env.fetch;
 
 const LOADED = "Day";
+const IPV6_ROUTE = "/api/station/checks/ipv6";
 
 /** The network listings the daemon's form offers: two of one device on one host, and another host's. */
 const NETWORK_LISTINGS = [
@@ -44,6 +48,10 @@ const REFRESHED = [{ value: "n9", label: "loft: Naa: eth0" }];
 
 /** The checks the wire was asked for, in arrival order. @type {string[]} */
 let called = [];
+/** The IPv6 check's requests in arrival order. @type {{ at: string, body: unknown }[]} */
+let checks = [];
+/** What the IPv6 check's route answers; a test sets it. @type {import("../../support/wire/wire.js").FakeResponse | Promise<import("../../support/wire/wire.js").FakeResponse> | undefined} */
+let ipv6Answer;
 /** @type {StagingWire} */
 let w;
 
@@ -63,8 +71,14 @@ const served = () => ({
   net_device: fieldReading("", { choices: offered }),
 });
 
+/** The manual's paragraph for Discovery, as the metadata the page serves holds it. */
+const DISCOVERY_MAN = "How the daemon finds NAAs.";
+
 beforeEach(async () => {
   called = [];
+  checks = [];
+  ipv6Answer = undefined;
+  metadata.value = { settings: { output: { ipv6: { label: "Discovery", tooltip: DISCOVERY_MAN } } } };
   offered = NETWORK_LISTINGS;
   bringUp.value = null;
   clearChecks();
@@ -75,6 +89,10 @@ beforeEach(async () => {
       if (path === "/api/station/checks/refresh-devices") {
         called.push(`${opts.method} ${path}`);
         return ok({ answer: REFRESHED, restored: null });
+      }
+      if (path === IPV6_ROUTE) {
+        checks.push({ at: path, body: opts.body ? JSON.parse(opts.body) : null });
+        return ipv6Answer;
       }
       if (path.startsWith("/api/preset/")) return ok({ name: path, config: {} });
       return servedTrees(path);
@@ -277,4 +295,158 @@ test("Refresh devices inside the bring-up is the same check as the Device step's
   await fireNow(inner, "onClick", {});
   await quiesce(w);
   assert.deepEqual(called, ["POST /api/station/checks/refresh-devices"]);
+});
+
+// --- the IPv6 row ---------------------------------------------------------------------------------------------------
+
+const CHECKED = { restored: true, unrestored: [] };
+const NAA = "n3";
+const [IPV4, IPV6_ON] = DISCOVERY.map((o) => o.value);
+
+/** The IPv6 row as drawn, if drawn. */
+const ipv6Row = () => every(drawn(), "div", "drow").find((r) => attr(r, "data-field") === "ipv6");
+
+/** The vnode carrying test id `tid`. @param {string} tid */
+const vtest = (tid) => seen().find((v) => v.props?.["data-testid"] === tid);
+
+/** The radio vnode of the IPv6 answer `v`. @param {string} v */
+const vradio = (v) => {
+  const list = seen().find((x) => isV(x, "div", "chlist") && x.props["data-ask"] === "ipv6");
+  const line = descend(list).find((x) => isV(x, "div", "chline") && x.props["data-v"] === v);
+  return descend(line).find((x) => isV(x, "button", "radio"));
+};
+
+/** The lines the IPv6 row prints for its check, in order. */
+const printed = () => every(inside(ipv6Row()), "p", "stline").map((p) => said(p));
+
+/** The IPv6 row's Start and Skip, as drawn. */
+const startSkip = () =>
+  every(inside(ipv6Row()), "button")
+    .filter((b) => ["ipv6-start", "ipv6-skip"].includes(attr(b, "data-testid") ?? ""))
+    .map((b) => said(b));
+
+/** Tap a vnode and let the wire settle. @param {VNode | undefined} v */
+async function tap(v) {
+  await fireNow(v, "onClick", {});
+  await quiesce(w);
+}
+
+/** Let the loop turn until `n` IPv6 checks have been called. @param {number} n */
+async function reached(n) {
+  for (let turn = 0; checks.length < n; turn += 1) {
+    if (turn > 200) throw new Error(`${n} check call(s) never reached the wire; ${checks.length} did`);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+/**
+ * Tap Start with the check's route held, run `meanwhile`, read what the row prints while the check runs, then answer it.
+ *
+ * @param {unknown} answer
+ * @param {() => Promise<void> | void} [meanwhile]  what the user does while the check is out
+ */
+async function startHeld(answer, meanwhile = () => {}) {
+  const held = heldReply();
+  ipv6Answer = held.reply;
+  const done = fireNow(vtest("ipv6-start"), "onClick", {});
+  await reached(1);
+  const during = [...printed()];
+  await meanwhile();
+  held.answer(ok({ answer, readback: CHECKED }));
+  await done;
+  await quiesce(w);
+  return during;
+}
+
+test("an NAA station's Device page holds the IPv6 row with the wizard's three answers and no doc sentence", () => {
+  const row = ipv6Row();
+  assert.deepEqual(
+    [every(inside(row), "div", "chline").map((l) => attr(l, "data-v")), (said(row) ?? "").includes(DISCOVERY_MAN)],
+    [["yes", "no", "unknown"], false],
+  );
+});
+
+test("an ALSA station's Device page holds no IPv6 row", () => {
+  setField("backend", "alsa");
+  assert.equal(ipv6Row(), undefined);
+});
+
+test("Yes only selects: it shows the explanation with Start and Skip and sends the daemon nothing", async () => {
+  setField("net_device", NAA);
+  await tap(vradio("yes"));
+  assert.deepEqual(
+    [
+      every(inside(ipv6Row()), "div", "chline", "cur").map((l) => attr(l, "data-v")),
+      startSkip(),
+      printed(),
+      [checks, fieldOf("net_ipv6")],
+    ],
+    [["yes"], [STATION_COPY.ipv6.start, STATION_COPY.ipv6.skip], [], [[], ""]],
+  );
+});
+
+test("Start after Yes runs the IPv6 check on the copy's NAA, printing the wizard's line before the verdict", async () => {
+  setField("net_device", NAA);
+  await tap(vradio("yes"));
+  const during = await startHeld(true);
+  assert.deepEqual(
+    [checks, during, printed(), fieldOf("net_ipv6")],
+    [
+      [{ at: IPV6_ROUTE, body: { naa: NAA } }],
+      [STATION_COPY.ipv6.yesRunning],
+      [STATION_COPY.ipv6.yesRunning, STATION_COPY.ipv6.yesGot],
+      IPV6_ON,
+    ],
+  );
+});
+
+test("Start after Yes keeps IPv4 and prints the wizard's failure line when the NAA does not stay listed", async () => {
+  setField("net_device", NAA);
+  setField("net_ipv6", IPV4);
+  await tap(vradio("yes"));
+  await startHeld(false);
+  assert.deepEqual([printed().at(-1), fieldOf("net_ipv6")], [STATION_COPY.ipv6.yesFailed, IPV4]);
+});
+
+test("I don't know shows the wizard's explanation with Start and Skip, and runs nothing until Start", async () => {
+  await tap(vradio("unknown"));
+  const shown = said(first(ipv6Row(), "div", "stdetect")) ?? "";
+  assert.deepEqual(
+    [shown.includes(STATION_COPY.ipv6.detect), shown.includes(STATION_COPY.ipv6.skipHint), startSkip(), checks],
+    [true, true, [STATION_COPY.ipv6.start, STATION_COPY.ipv6.skip], []],
+  );
+});
+
+test("Start prints the wizard's running lines, then its verdict and no cost line, and a kept verdict writes IPv6 on", async () => {
+  setField("net_device", NAA);
+  await tap(vradio("unknown"));
+  const during = await startHeld(true);
+  assert.deepEqual(
+    [during, printed(), every(inside(ipv6Row()), "p", "stcost").length, fieldOf("net_ipv6")],
+    [STATION_COPY.ipv6.running, [...STATION_COPY.ipv6.running, STATION_COPY.ipv6.confirmed], 0, IPV6_ON],
+  );
+});
+
+test("Start with the NAA not staying listed prints the wizard's failure line and leaves IPv4", async () => {
+  setField("net_device", NAA);
+  await tap(vradio("unknown"));
+  await startHeld(false);
+  assert.deepEqual([printed().at(-1), fieldOf("net_ipv6")], [STATION_COPY.ipv6.failed, IPV4]);
+});
+
+test("No and Skip keep IPv4 without calling the check", async () => {
+  setField("net_ipv6", IPV6_ON);
+  await tap(vradio("no"));
+  const afterNo = fieldOf("net_ipv6");
+  setField("net_ipv6", IPV6_ON);
+  await tap(vradio("unknown"));
+  await tap(vtest("ipv6-skip"));
+  assert.deepEqual([afterNo, fieldOf("net_ipv6"), checks], [IPV4, IPV4, []]);
+});
+
+test("an IPv6 answer that lands after No was picked leaves IPv4", async () => {
+  setField("net_device", NAA);
+  await tap(vradio("yes"));
+  await startHeld(true, () => fireNow(vradio("no"), "onClick", {}));
+  assert.equal(fieldOf("net_ipv6"), IPV4);
 });

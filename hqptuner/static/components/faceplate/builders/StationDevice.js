@@ -1,18 +1,24 @@
 // The Station builder's Device step: the listings of the copy's backend in a glass well grouped by host, an include box
-// each, and Refresh devices. Their paragraphs are the wizard's, drawn from the runs the copy module holds:
-// plain text, bold, italic, code and links.
+// each, and Refresh devices, then on an NAA station the IPv6 question as a row. Their paragraphs are the wizard's, drawn
+// from the runs the copy module holds: plain text, bold, italic, code and links. The choice lines the steps share are
+// here too.
 
 import { html } from "../../../lib/dom.js";
+import { schema } from "../../../store/schema.js";
+import { describe } from "../../../store/prose.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
 import {
   bringUpShown,
   checkOf,
+  clearChecks,
   include,
   refreshDevices,
   toggleBringUp,
   wellView,
 } from "../../../store/faceplate/builders/station-checks.js";
+import { IPV4, IPV6, NETWORK, ask, asked, fieldOf, setField } from "../../../store/faceplate/builders/station.js";
 import { labelHead } from "../drawer/controls.js";
+import { CheckLines, ran } from "./StationChecks.js";
 
 /** @typedef {import("../../../store/faceplate/builders/station-data.js").Part} Part */
 /** @typedef {import("../../../store/faceplate/builders/station-data.js").Para} Para */
@@ -130,8 +136,103 @@ function naa() {
 }
 
 /**
- * The Device step's row: the well and Refresh devices beside the wizard's paragraphs, the trigger under them. While the
- * bring-up is open it takes the well's place, with its own Refresh devices, so the page holds it whole.
+ * One answer as a choice line: its radio and the wizard's answer, a tap on either picks it.
+ *
+ * @param {{ v: string, label: string }} l
+ * @param {boolean} on
+ * @param {(v: string) => unknown} pick
+ */
+export function choiceLine(l, on, pick) {
+  const tap = () => pick(l.v);
+  return html`
+    <div class=${on ? "chline cur" : "chline"} data-v=${l.v}>
+      <div class="chl">
+        <button type="button" class="radio" role="radio" aria-checked=${String(on)} aria-label=${l.label} onClick=${tap}></button>
+        <span class="chn wide" onClick=${tap}><b>${l.label}</b></span>
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * A choice row: the setting's label over the answers, then the manual's paragraph beside them.
+ *
+ * @param {{ id: string, label: string, lines: { v: string, label: string }[], cur: string, pick: (v: string) => unknown,
+ *   man: string }} c
+ */
+export const choiceRow = ({ id, label, lines, cur, pick, man }) => html`
+  <div class="ctl">${labelHead(label)}</div>
+  <div class="chlist" role="radiogroup" aria-label=${label} data-ask=${id}>
+    ${lines.map((l) => choiceLine(l, l.v === cur, pick))}
+  </div>
+  ${man ? html`<div class="man"><p>${man}</p></div>` : null}
+`;
+
+/** The IPv6 answers' ids, in the wizard's order. */
+const IPV6_ANSWERS = /** @type {const} */ (["yes", "no", "unknown"]);
+
+/**
+ * The IPv6 check run on the copy's NAA, its answer written as the copy's Discovery: IPv6 on only when the NAA stayed
+ * listed.
+ *
+ * @returns {Promise<void>}
+ */
+const runIpv6 = () => ran("ipv6", { naa: fieldOf("net_device") }, (kept) => setField("net_ipv6", kept ? IPV6 : IPV4));
+
+/**
+ * An IPv6 answer picked: it only selects. No keeps IPv4; Yes and I don't know open the explanation with Start and Skip,
+ * and the check runs on Start.
+ *
+ * @param {string} v
+ * @returns {void}
+ */
+function pickIpv6(v) {
+  clearChecks();
+  ask("ipv6", v);
+  if (v === "no") setField("net_ipv6", IPV4);
+}
+
+/** What "I don't know" shows: the wizard's explanation, Start and Skip. */
+const detect = () => html`
+  <div class="stdetect">
+    <p>${STATION_COPY.ipv6.detect}</p>
+    <p>${STATION_COPY.ipv6.skipHint}</p>
+    <div class="dact">
+      <button type="button" class="btn xs" data-testid="ipv6-start" onClick=${runIpv6}>${STATION_COPY.ipv6.start}</button>
+      <button type="button" class="btn xs" data-testid="ipv6-skip" onClick=${() => pickIpv6("no")}>${STATION_COPY.ipv6.skip}</button>
+    </div>
+  </div>
+`;
+
+/**
+ * The IPv6 row an NAA station's Device page holds: the Discovery label over the wizard's three answers, its question
+ * beside them in place of HQPlayer's doc sentence, and the check's lines.
+ */
+function ipv6Row() {
+  const { label } = describe(schema.net_ipv6, "net_ipv6");
+  const cur = asked.value.ipv6 ?? "";
+  const lines = IPV6_ANSWERS.map((v) => ({ v, label: STATION_COPY.ipv6.answers[v] }));
+  const yes = cur === "yes";
+  return html`
+    <div class="drow drow-full pbchoice stchoice" data-field="ipv6">
+      ${choiceRow({ id: "ipv6", label, lines, cur, man: STATION_COPY.ipv6.question, pick: pickIpv6 })} ${yes || cur === "unknown" ? detect() : null}
+      ${
+        yes || cur === "unknown"
+          ? html`<${CheckLines}
+              kind="ipv6"
+              lines=${yes ? [STATION_COPY.ipv6.yesRunning] : undefined}
+              say=${yes ? (/** @type {unknown} */ kept) => (kept ? STATION_COPY.ipv6.yesGot : STATION_COPY.ipv6.yesFailed) : undefined}
+            />`
+          : null
+      }
+    </div>
+  `;
+}
+
+/**
+ * The Device step's rows: the well and Refresh devices beside the wizard's paragraphs, the trigger under them, then the
+ * IPv6 row on an NAA station. While the bring-up is open it takes the well's place, with its own Refresh devices, so the
+ * page holds it whole.
  */
 export function DeviceStep() {
   const open = bringUpShown();
@@ -140,5 +241,6 @@ export function DeviceStep() {
       <div class="ctl">${labelHead(STATION_COPY.listings)} ${open ? null : [well(), refresh("refresh-devices")]}</div>
       ${open ? null : html`<div class="man">${STATION_COPY.deviceMore.map((p) => html`<p>${p}</p>`)}</div>`} ${naa()}
     </div>
+    ${fieldOf("backend") === NETWORK ? ipv6Row() : null}
   `;
 }
