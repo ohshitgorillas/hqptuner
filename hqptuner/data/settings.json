@@ -14,6 +14,7 @@
         "alsa": "Uses an ALSA hardware device.",
         "asio": "Uses an ASIO device.",
         "wasapi": "Uses a Windows audio endpoint.",
+        "coreaudio": "Uses a CoreAudio device.",
         "network": "Uses a Signalyst Network Audio Adapter.",
         "combo": "Combines several output devices into one, with as many channels as the sum of theirs; channel mapping follows the order of the sub-devices."
       },
@@ -43,6 +44,11 @@
       "label": "Output device",
       "tooltip": "Lists all the available audio endpoints in addition to the default endpoint, which is the one selected in Windows Control Panel.",
       "source": "manual §4"
+    },
+    "coreaudio_device": {
+      "label": "Output device",
+      "tooltip": "Lists all the available CoreAudio devices.",
+      "source": "readme §1.3.4"
     },
     "net_device": {
       "label": "Output device",

@@ -1,9 +1,9 @@
-// Behavioral suite for the narrowing a Windows daemon's local backends take part
-// in. ASIO and WASAPI carry the same per-backend settings ALSA does, under their
-// own field names, so each question the store asks of "the active backend" has
-// to reach that backend's own field: its device (store/narrow/devicecaps.js),
-// its DoP switch (same module) and its DSD rate-family flag
-// (store/narrow/match.js).
+// Behavioral suite for the narrowing a Windows or macOS daemon's local backends
+// take part in. ASIO, WASAPI and CoreAudio carry the same per-backend settings
+// ALSA does, under their own field names, so each question the store asks of
+// "the active backend" has to reach that backend's own field: its device
+// (store/narrow/devicecaps.js), its DoP switch (same module) and its DSD
+// rate-family flag (store/narrow/match.js).
 //
 // Every case seeds the /api/config payload whole, through the exported `config`
 // signal over a staging wire, and clears the pending buffer first (the shared
@@ -21,7 +21,7 @@ import { caps, tick, NET_DEVICE, PCM_8X, PCM_OPTIONS, PCM_TO_192 } from "../../s
 
 /** @typedef {import("../../support/devicecaps-harness.js").MenuOption} MenuOption */
 
-const LOCAL = ["asio", "wasapi"];
+const LOCAL = ["asio", "wasapi", "coreaudio"];
 // A device name no other field in a fixture carries.
 const DEVICE = "Studio interface";
 

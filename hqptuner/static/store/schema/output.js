@@ -3,9 +3,11 @@ import { DISCOVERY, DSD_RATE_FAMILIES, DSD_RATES, DSD_TRANSPORT, MODE_CONTROL, P
 
 /**
  * @param {string} prefix the backend's wire value, which its form fields carry
+ * @param {boolean} [buffered] whether the backend has a buffer time; CoreAudio
+ *   has no `period_time` (hqplayerd readme 1.3.4)
  * @returns {Record<string, SchemaField>}
  */
-const localBackend = (prefix) => ({
+const localBackend = (prefix, buffered = true) => ({
   [`${prefix}_device`]: {
     label: "Output Device",
     group: "output",
@@ -32,14 +34,16 @@ const localBackend = (prefix) => ({
     field: `${prefix}_bits`,
     adviseWhen: isSdm,
   },
-  [`${prefix}_period`]: {
-    label: "Buffer time",
-    group: "output",
-    note: "buffer_time",
-    widget: "number",
-    field: `${prefix}_period`,
-    unit: "ms",
-  },
+  ...(buffered && {
+    [`${prefix}_period`]: {
+      label: "Buffer time",
+      group: "output",
+      note: "buffer_time",
+      widget: "number",
+      field: `${prefix}_period`,
+      unit: "ms",
+    },
+  }),
   ...localDsd(prefix),
 });
 
@@ -155,6 +159,7 @@ export const output = {
   ...localBackend("alsa"),
   ...localBackend("asio"),
   ...localBackend("wasapi"),
+  ...localBackend("coreaudio", false),
 
   net_device: {
     label: "Output Device",
