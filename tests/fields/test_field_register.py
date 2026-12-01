@@ -188,6 +188,11 @@ ONE_ATTRIBUTE: dict[str, Location] = {
     "wasapi_offset": Attr("wasapi", "channel_offset"),
     "wasapi_anydsd": Attr("wasapi", "any_dsd"),
     "wasapi_dop": Attr("wasapi", "pack_sdm"),
+    "coreaudio_device": Attr("coreaudio", "device"),
+    "coreaudio_bits": Attr("coreaudio", "dac_bits"),
+    "coreaudio_offset": Attr("coreaudio", "channel_offset"),
+    "coreaudio_anydsd": Attr("coreaudio", "any_dsd"),
+    "coreaudio_dop": Attr("coreaudio", "pack_sdm"),
     "auto_family": Attr("engine", "auto_family"),
     "idle_time": Attr("engine", "idle_time"),
     "channels": Attr("engine", "channels"),
@@ -294,7 +299,13 @@ VOLUME_TRACED = frozenset(
         "adaptive_volume",
     }
 )
-DEVICE_FIELDS = {"network": "net_device", "alsa": "alsa_device", "asio": "asio_device", "wasapi": "wasapi_device"}
+DEVICE_FIELDS = {
+    "network": "net_device",
+    "alsa": "alsa_device",
+    "asio": "asio_device",
+    "wasapi": "wasapi_device",
+    "coreaudio": "coreaudio_device",
+}
 #: The read-only readback proving each write-only matrix profile verb.
 PROVEN_BY = {"matrix_profile_save": "matrix_profiles", "matrix_profile_delete": "matrix_profiles"}
 

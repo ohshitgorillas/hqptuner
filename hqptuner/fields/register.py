@@ -197,6 +197,23 @@ _SETTER_FIELDS: tuple[Field, ...] = (
     ),
 )
 
+# Each local backend's fields, by suffix, and the attribute of its own element the File keeps each at.
+_LOCAL_ATTRIBUTES = (
+    ("device", "device"),
+    ("bits", "dac_bits"),
+    ("period", "period_time"),
+    ("offset", "channel_offset"),
+    ("anydsd", "any_dsd"),
+    ("dop", "pack_sdm"),
+)
+# Every local backend's rows, by name; CoreAudio has no period_time (readme 1.3.4).
+_LOCAL_ROWS = tuple(
+    (f"{backend}_{suffix}", Attr(backend, attribute))
+    for backend in ("alsa", "asio", "wasapi", "coreaudio")
+    for suffix, attribute in _LOCAL_ATTRIBUTES
+    if (backend, suffix) != ("coreaudio", "period")
+)
+
 _ONE_ATTRIBUTE_FIELDS: tuple[Field, ...] = (
     replace(_KEPT, name="title", location=Attr("title", "value")),
     replace(_KEPT, name="backend", location=Attr("output", "type")),
@@ -205,29 +222,12 @@ _ONE_ATTRIBUTE_FIELDS: tuple[Field, ...] = (
     replace(_KEPT, name="defaults_samplerate", location=Attr("defaults", "samplerate")),
     replace(_KEPT, name="defaults_bitrate", location=Attr("defaults", "bitrate")),
     replace(_KEPT, name="defaults_volume", location=Attr("defaults", "volume"), volume_traced=True),
-    replace(_KEPT, name="alsa_device", location=Attr("alsa", "device")),
-    replace(_KEPT, name="alsa_bits", location=Attr("alsa", "dac_bits")),
-    replace(_KEPT, name="alsa_period", location=Attr("alsa", "period_time")),
-    replace(_KEPT, name="alsa_offset", location=Attr("alsa", "channel_offset")),
-    replace(_KEPT, name="alsa_anydsd", location=Attr("alsa", "any_dsd")),
-    replace(_KEPT, name="alsa_dop", location=Attr("alsa", "pack_sdm")),
+    *(replace(_KEPT, name=name, location=location) for name, location in _LOCAL_ROWS),
     replace(_KEPT, name="net_bits", location=Attr("network", "dac_bits")),
     replace(_KEPT, name="net_period", location=Attr("network", "period_time")),
     replace(_KEPT, name="net_anydsd", location=Attr("network", "any_dsd")),
     replace(_KEPT, name="net_ipv6", location=Attr("network", "ipv6")),
     replace(_KEPT, name="net_dop", location=Attr("network", "pack_sdm")),
-    replace(_KEPT, name="asio_device", location=Attr("asio", "device")),
-    replace(_KEPT, name="asio_bits", location=Attr("asio", "dac_bits")),
-    replace(_KEPT, name="asio_period", location=Attr("asio", "period_time")),
-    replace(_KEPT, name="asio_offset", location=Attr("asio", "channel_offset")),
-    replace(_KEPT, name="asio_anydsd", location=Attr("asio", "any_dsd")),
-    replace(_KEPT, name="asio_dop", location=Attr("asio", "pack_sdm")),
-    replace(_KEPT, name="wasapi_device", location=Attr("wasapi", "device")),
-    replace(_KEPT, name="wasapi_bits", location=Attr("wasapi", "dac_bits")),
-    replace(_KEPT, name="wasapi_period", location=Attr("wasapi", "period_time")),
-    replace(_KEPT, name="wasapi_offset", location=Attr("wasapi", "channel_offset")),
-    replace(_KEPT, name="wasapi_anydsd", location=Attr("wasapi", "any_dsd")),
-    replace(_KEPT, name="wasapi_dop", location=Attr("wasapi", "pack_sdm")),
     replace(_KEPT, name="auto_family", location=Attr("engine", "auto_family"), forced="1"),
     replace(_KEPT, name="idle_time", location=Attr("engine", "idle_time")),
     replace(_KEPT, name="channels", location=Attr("engine", "channels")),
@@ -303,17 +303,9 @@ _CONFIG_NUMBERS = frozenset(
         "defaults_volume",
         "gain_comp",
         "channels",
-        "alsa_offset",
-        "alsa_bits",
-        "alsa_period",
         "net_bits",
         "net_period",
-        "asio_offset",
-        "asio_bits",
-        "asio_period",
-        "wasapi_offset",
-        "wasapi_bits",
-        "wasapi_period",
+        *(name for name, location in _LOCAL_ROWS if location.attr in {"channel_offset", "dac_bits", "period_time"}),
     }
 )
 _MATRIX_NUMBERS = frozenset(
@@ -430,6 +422,7 @@ DEVICE_FIELDS: Mapping[str, str | None] = MappingProxyType(  # backend -> the fi
         "alsa": "alsa_device",
         "asio": "asio_device",
         "wasapi": "wasapi_device",
+        "coreaudio": "coreaudio_device",
         "combo": None,  # it drives both devices and the daemon announces one
     }
 )

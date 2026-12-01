@@ -96,6 +96,7 @@ PARENT: dict[str, str] = {
     "alsa": "engine",
     "asio": "engine",
     "wasapi": "engine",
+    "coreaudio": "engine",
     "network": "engine",
     "matrix": "engine",
     "post_process": "matrix",

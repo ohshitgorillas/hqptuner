@@ -79,6 +79,9 @@ def test_a_backend_setting_shows_only_while_the_form_lists_its_backend(release: 
 
 
 ALSA_ONLY = '<form method="post"><select name="backend"><option value="alsa" selected>ALSA</option></select></form>'
+COREAUDIO_ONLY = (
+    '<form method="post"><select name="backend"><option value="coreaudio" selected>CoreAudio</option></select></form>'
+)
 
 
 # Break: name a backend's settings before a form lists the backend, or name those of a backend it leaves out.
@@ -89,6 +92,8 @@ ALSA_ONLY = '<form method="post"><select name="backend"><option value="alsa" sel
         (ALSA_ONLY, "alsa_", True),
         (ALSA_ONLY, "asio_", False),
         (form_html("6.2.1"), "wasapi_", False),
+        (ALSA_ONLY, "coreaudio_", False),
+        (COREAUDIO_ONLY, "coreaudio_", True),
     ],
 )
 def test_a_backend_setting_is_named_only_once_the_form_lists_its_backend(

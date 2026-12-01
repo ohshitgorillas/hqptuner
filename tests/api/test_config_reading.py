@@ -144,7 +144,7 @@ async def test_config_serves_every_number_input_of_the_real_forms_with_limits(
 
 #: The drawers whose settings the page reads from other lanes than ``/api/config``.
 OTHER_LANES = ("hardware", "speakers")
-BACKEND_OF_PREFIX = {"alsa": "alsa", "net": "network", "asio": "asio", "wasapi": "wasapi"}
+BACKEND_OF_PREFIX = {"alsa": "alsa", "net": "network", "asio": "asio", "wasapi": "wasapi", "coreaudio": "coreaudio"}
 
 
 def _drawer_keys(node: object, found: set[str]) -> set[str]:

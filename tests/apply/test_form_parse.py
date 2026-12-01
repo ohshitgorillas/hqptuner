@@ -22,8 +22,9 @@ _FIELDS = {f["name"]: f for f in _PARSED["fields"] if f["name"] is not None}
 # The offline half of the version canary: this catches a parser regression
 # against the frozen 6.0.4 capture, test_live_forms catches the daemon moving
 # under us. post_*/matrix_* live on the /matrix form, not this one, and the
-# asio/wasapi elements belong to a Windows daemon, whose form a Linux capture lacks.
-_LOCAL_BACKENDS = ("asio", "wasapi")
+# asio/wasapi elements belong to a Windows daemon and the coreaudio element to a macOS one, whose forms a Linux
+# capture lacks.
+_LOCAL_BACKENDS = ("asio", "wasapi", "coreaudio")
 _FORM_ATTRIBUTES = {
     name
     for name, location in query.located().items()

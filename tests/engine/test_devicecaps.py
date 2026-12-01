@@ -147,10 +147,11 @@ def test_selected_device_is_none_with_no_form_loaded_and_the_alsa_device_for_als
     [
         (form(backend="asio", asio_device="ASIO Driver A", wasapi_device="Speakers B"), "ASIO Driver A"),
         (form(backend="wasapi", asio_device="ASIO Driver A", wasapi_device="Speakers B"), "Speakers B"),
+        (form(backend="coreaudio", net_device=SELECTED, coreaudio_device="Built-in Output"), "Built-in Output"),
     ],
-    ids=["asio", "wasapi"],
+    ids=["asio", "wasapi", "coreaudio"],
 )
-def test_selected_device_is_the_windows_local_backends_own_device(config_form: ConfigForm, expected: str) -> None:
+def test_selected_device_is_the_local_backends_own_device(config_form: ConfigForm, expected: str) -> None:
     assert devicecaps.selected_device(config_form) == expected
 
 

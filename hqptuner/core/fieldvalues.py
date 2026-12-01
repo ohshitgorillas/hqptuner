@@ -182,7 +182,13 @@ def unread_reason(readings: Readings, row: Field) -> UnreadReason | None:
 
 
 type BackendStanding = Literal["listed", "absent", "unknown"]
-_BACKEND_PREFIX = {"alsa_": "alsa", "net_": "network", "asio_": "asio", "wasapi_": "wasapi"}
+_BACKEND_PREFIX = {
+    "alsa_": "alsa",
+    "net_": "network",
+    "asio_": "asio",
+    "wasapi_": "wasapi",
+    "coreaudio_": "coreaudio",
+}
 
 
 def backend_standing(readings: Readings, row: Field) -> BackendStanding:

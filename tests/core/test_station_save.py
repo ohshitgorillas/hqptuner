@@ -162,6 +162,18 @@ async def test_saving_the_loaded_station_under_a_changed_name_runs_the_renamed_s
     )
 
 
+COREAUDIO = {"backend": "coreaudio", "coreaudio_device": "Built-in Output"}
+
+
+async def test_a_station_saved_with_the_coreaudio_backend_and_a_device_loads_with_both(
+    mgr: ConnectionManager, http_daemon: dict[str, Any]
+) -> None:
+    await stationsave.save_station(mgr, OTHER, source=OTHER, answers=COREAUDIO)
+    with zipfile.ZipFile(io.BytesIO(http_daemon["_restore_bytes"])) as loaded:
+        config = presetconf.read_config(loaded.read("hqplayerd.xml"))
+    assert {name: config.get(name) for name in COREAUDIO} == COREAUDIO
+
+
 async def test_a_daemon_that_refuses_the_load_leaves_the_saved_file_written(
     mgr: ConnectionManager, http_daemon: dict[str, Any]
 ) -> None:

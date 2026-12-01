@@ -35,6 +35,10 @@ def test_a_created_plugin_lands_in_the_post_process_container() -> None:
     assert _parent_of(xmledit.ensure_plugin(BARE, "loudness")[0], "plugin") == "post_process"
 
 
+def test_a_created_coreaudio_element_lands_in_the_engine() -> None:
+    assert _parent_of(presetconf.apply_edits(BARE, {"coreaudio_device": "Built-in Output"}), "coreaudio") == "engine"
+
+
 def test_placing_an_element_leaves_every_existing_byte_alone() -> None:
     xml = b'<hqplayerd>\n\t<engine channels="2">\n\t\t<alsa device="hw:CARD=Live,DEV=0"/>\n\t</engine>\n</hqplayerd>'
     edited = presetconf.apply_edits(xml, {"post_loudness_lowfreq": "80"})
