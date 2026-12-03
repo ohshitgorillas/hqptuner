@@ -4,6 +4,7 @@
 
 import { html, TypedInput } from "../../../lib/dom.js";
 import { truthy } from "../../../lib/coerce.js";
+import { bandsAsked } from "../../../model/builders/station.js";
 import { committed } from "../../../model/store/bounds.js";
 import { field } from "../../../store/core/readings.js";
 import { schema } from "../../../store/schema.js";
@@ -68,7 +69,7 @@ export function RatesStep() {
   const answer = dsdAt48k();
   return html`
     <div class="drow drow-full stdial" data-field="rates">
-      <div class="ctl"><${RateDial} label=${RATE_LABEL} source=${dialSource()} /></div>
+      <div class="ctl"><${RateDial} label=${RATE_LABEL} source=${dialSource()} bands=${bandsAsked(fieldOf("mode"))} /></div>
     </div>
     ${answer ? html`<div class="drow drow-full" data-field="block"><${Block} answer=${answer} /></div>` : null}
   `;

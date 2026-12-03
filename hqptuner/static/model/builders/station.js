@@ -299,6 +299,29 @@ export const joined = (...parts) => parts.filter(Boolean).join(" · ");
 export const labelIn = (list, value) => list.find((o) => String(o.value) === value)?.label ?? "";
 
 /**
+ * The rate bands a station's output mode asks: the PCM band alone on PCM, the SDM band alone on SDM, both on Auto or
+ * while the copy holds no mode.
+ *
+ * @param {string} mode  the copy's output mode, as the daemon's form names it
+ * @returns {("pcm" | "sdm")[]}
+ */
+export const bandsAsked = (mode) => (mode === "pcm" || mode === "sdm" ? [mode] : ["pcm", "sdm"]);
+
+/** @typedef {{ value?: string | number, label: string }[]} Menu */
+
+/**
+ * What the rail reads for Output mode and Rates: the mode's label, and the tier of each band the mode asks, joined.
+ *
+ * @param {(key: string) => string} read  the copy's setting, by form field
+ * @param {{ modes: Menu, pcm: Menu, sdm: Menu }} menus  the modes, then each band's tiers
+ * @returns {{ mode: () => string, rates: () => string }}
+ */
+export const formatReadings = (read, menus) => ({
+  mode: () => labelIn(menus.modes, read("mode")),
+  rates: () => joined(...bandsAsked(read("mode")).map((b) => labelIn(menus[b], read(`${b}_rate`)))),
+});
+
+/**
  * The label of `answer` among a question's answers, "" while it has none.
  *
  * @param {Record<string, string>} answers

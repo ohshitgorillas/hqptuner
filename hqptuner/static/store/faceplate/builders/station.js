@@ -8,6 +8,7 @@ import { NEW, OVERVIEW, savePlan, stateOf } from "../../../model/builders/builde
 import {
   announcedLimits,
   answerLabel,
+  formatReadings,
   hardwareOf,
   joined,
   labelIn,
@@ -198,8 +199,7 @@ const ANSWER = {
   backend: () => labelIn(rowOptions("backend"), fieldOf("backend")),
   device: deviceAnswer,
   connection: () => answerLabel(STATION_COPY.connection.answers, asked.value.connection),
-  mode: () => labelIn(MODES, fieldOf("mode")),
-  rates: () => joined(labelIn(PCM_RATES, fieldOf("pcm_rate")), labelIn(DSD_RATES, fieldOf("sdm_rate"))),
+  ...formatReadings(fieldOf, { modes: MODES, pcm: PCM_RATES, sdm: DSD_RATES }),
   bits: () =>
     joined(fieldOf(backendKey("bits")), fieldOf("gain_comp") && `${fieldOf("gain_comp")} ${schema.gain_comp.unit}`),
   volume: () => {

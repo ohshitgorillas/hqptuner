@@ -280,11 +280,12 @@ const PinPicker = ({ pick }) => html`
  * The rate dial over `pcm_rate` and `sdm_rate` under its row's label line: both bands, their needles, the hatch, the
  * playing lamp, and while pinned rates are allowed the pin picker on the label line and the pinned rate's box. The
  * label carries the restart mark as the dial's view decides. Given a source, the dial reads and writes that instead of
- * the drawer's pending buffer and draws none of the drawer's own marks.
+ * the drawer's pending buffer and draws none of the drawer's own marks. Given bands, only those take input.
  *
- * @param {{ label: string, sub?: string, source?: DialSource }} props  the row's label and sublabel; where the limits live
+ * @param {{ label: string, sub?: string, source?: DialSource, bands?: Band["id"][] }} props  the row's label and
+ *   sublabel; where the limits live; the bands that take input, both unless given
  */
-export function RateDial({ label, sub, source }) {
+export function RateDial({ label, sub, source, bands = ["pcm", "sdm"] }) {
   const view = dialView(source);
   const scale = dialScale(view.tiers.length, W, X0);
   const seam = seamX(scale, view.tiers);
@@ -307,7 +308,9 @@ export function RateDial({ label, sub, source }) {
           ${BANDS.map((b) => html`<${BandGlass} b=${b} view=${view} scale=${scale} />`)}
           ${view.playing == null ? null : html`<circle class="playing" cx=${scale.xs[view.playing]} cy="96" r="3.5" />`}
         </svg>
-        ${BANDS.map((b) => html`<${BandSlider} b=${b} view=${view} scale=${scale} seam=${seam} source=${source} />`)}
+        ${BANDS.filter((b) => bands.includes(b.id)).map(
+          (b) => html`<${BandSlider} b=${b} view=${view} scale=${scale} seam=${seam} source=${source} />`,
+        )}
       </div>
     </div>
   `;

@@ -507,6 +507,28 @@ test("Rates reads the PCM tier and the DSD tier the copy holds", () => {
   assert.equal(railReading("rates"), "8x · DSD128");
 });
 
+/** Put both tiers in the copy, 8x and DSD128, on output mode `mode`. @param {string} mode */
+function bothTiersOn(mode) {
+  setField("pcm_rate", "384000");
+  setField("sdm_rate", "6144000");
+  setField("mode", mode);
+}
+
+test("Rates reads only the PCM tier on a PCM station", () => {
+  bothTiersOn("pcm");
+  assert.equal(railReading("rates"), "8x");
+});
+
+test("Rates reads only the DSD tier on an SDM station", () => {
+  bothTiersOn("sdm");
+  assert.equal(railReading("rates"), "DSD128");
+});
+
+test("Rates reads both tiers joined on an Auto station", () => {
+  bothTiersOn("auto");
+  assert.equal(railReading("rates"), "8x · DSD128");
+});
+
 test("Rates reads the one tier it holds when the other is not set", () => {
   setField("pcm_rate", "96000");
   assert.equal(railReading("rates"), "2x");

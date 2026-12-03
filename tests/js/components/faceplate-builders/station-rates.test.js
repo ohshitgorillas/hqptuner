@@ -280,6 +280,26 @@ test("a number typed into the PCM gain compensation box writes the copy", async 
   assert.equal(fieldOf("gain_comp"), "-3");
 });
 
+// --- the rate the station's output mode asks ----------------------------------------------------------------------
+
+/** The bands the Rates step's dial takes input on, after setting the copy's output mode to `mode`. @param {string} mode */
+function bandsTakingInput(mode) {
+  setField("mode", mode);
+  return every(step(), "div", "bandsl").map((e) => attr(e, "data-band"));
+}
+
+test("on a PCM station the Rates dial takes input on the PCM band only", () => {
+  assert.deepEqual(bandsTakingInput("pcm"), ["pcm"]);
+});
+
+test("on an SDM station the Rates dial takes input on the SDM band only", () => {
+  assert.deepEqual(bandsTakingInput("sdm"), ["sdm"]);
+});
+
+test("on an Auto station the Rates dial takes input on both bands", () => {
+  assert.deepEqual(bandsTakingInput("auto"), ["pcm", "sdm"]);
+});
+
 // --- the Output mode step -----------------------------------------------------------------------------------------
 
 /** The Output mode step's elements. */
