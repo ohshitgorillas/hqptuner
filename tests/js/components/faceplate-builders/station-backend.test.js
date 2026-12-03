@@ -140,3 +140,66 @@ test("on a macOS daemon the direct answer writes CoreAudio, Device lists CoreAud
   const sent = /** @type {{ answers: Record<string, string> }} */ (saves[0]).answers;
   assert.deepEqual([sent.backend, sent.coreaudio_device], ["coreaudio", CORE_DEVICES[0].value]);
 });
+
+// --- WASAPI or ASIO -------------------------------------------------------------------------------------------------
+
+/** The backends a Windows daemon's form lists, in either order. */
+const WINDOWS = [
+  { value: "network", label: "Network Audio" },
+  { value: "wasapi", label: "WASAPI" },
+  { value: "asio", label: "ASIO" },
+];
+const WINDOWS_ASIO_FIRST = [WINDOWS[0], WINDOWS[2], WINDOWS[1]];
+
+/** The driver question's answer list on the Backend step, if drawn. */
+const driverList = () =>
+  every(inside(stepOf("backend")), "div", "chlist").find((l) => attr(l, "data-ask") === "driver");
+
+/** Tap the radio of driver answer `v` and let the wire settle. @param {string} v */
+async function answerDriver(v) {
+  const all = seen(html`<${StepPage} id="backend" />`);
+  const list = all.find((x) => isV(x, "div", "chlist") && x.props["data-ask"] === "driver");
+  const line = descend(list).find((x) => isV(x, "div", "chline") && x.props["data-v"] === v);
+  await tap(descend(line).find((x) => isV(x, "button", "radio")));
+}
+
+/**
+ * On a Windows daemon listing `backends`, answer direct then driver `v`, save, and return the backend the save sent.
+ *
+ * @param {string} v
+ * @param {{ value: string, label: string }[]} backends
+ */
+async function savedWith(v, backends) {
+  await serve(backends);
+  await answer("network");
+  await answer("direct");
+  await answerDriver(v);
+  await save();
+  await quiesce(w);
+  return /** @type {{ answers: Record<string, string> }} */ (saves[0]).answers.backend;
+}
+
+test("the direct answer asks WASAPI or ASIO only where the daemon's form lists both", async () => {
+  await answer("network");
+  await answer("direct");
+  const linux = driverList() !== undefined;
+  await serve(WINDOWS);
+  await answer("network");
+  await answer("direct");
+  assert.deepEqual([linux, driverList() !== undefined], [false, true]);
+});
+
+test("I don't know saves WASAPI, whichever the form lists first", async () => {
+  assert.equal(await savedWith("unknown", WINDOWS_ASIO_FIRST), "wasapi");
+});
+
+test("ASIO saves ASIO, whichever the form lists first", async () => {
+  assert.equal(await savedWith("asio", WINDOWS), "asio");
+});
+
+test("the driver question carries the owner's line under its answers", async () => {
+  await serve(WINDOWS);
+  await answer("network");
+  await answer("direct");
+  assert.equal((said(stepOf("backend")) ?? "").includes(STATION_COPY.driver.note), true);
+});

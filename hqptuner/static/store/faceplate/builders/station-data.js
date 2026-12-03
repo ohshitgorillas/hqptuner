@@ -125,6 +125,13 @@ export const STATION_COPY = {
       sub: "Network Audio Adapter (NAA)",
     },
   },
+  /** The direct answer's question where the daemon offers both WASAPI and ASIO, and the owner's line under it. */
+  driver: {
+    // DRAFT
+    question: "Which Windows audio driver does your DAC use?",
+    answers: { wasapi: "WASAPI", asio: "ASIO", unknown: "I don't know" },
+    note: "Selecting 'I don't know' chooses WASAPI, which works with everything. Only certain devices support ASIO.",
+  },
   /** The Device step: the wizard's two paragraphs after its question, the well's label, and the include box's. */
   deviceMore: [
     "If there are multiple endpoints of the same device/style and you can't tell which is which (e.g., two Holo Reds on the same network), power the other(s) down and click Refresh devices so that only the correct device is left.",
