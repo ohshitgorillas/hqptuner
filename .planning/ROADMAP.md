@@ -6,7 +6,7 @@ The open cycle fixes the login problems Small Green Computer reported on its son
 
 ## Phases
 
-- [ ] **Phase 1: Saved password survives a restart** - A login with save password ticked keeps its password across an HQPTuner restart, even on an install with no connection record yet
+- [x] **Phase 1: Saved password survives a restart** - A login with save password ticked keeps its password across an HQPTuner restart, even on an install with no connection record yet
 - [ ] **Phase 2: Pinned host login** - A login on an install whose environment pins the host is not refused because the login screen holds another spelling of that address
 - [ ] **Phase 3: One state folder setting** - One setting names a writable folder under which every store and the login key default, so an appliance points HQPTuner at one place
 

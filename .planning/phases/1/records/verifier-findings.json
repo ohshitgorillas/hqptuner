@@ -1,0 +1,101 @@
+{
+  "status": "delivered",
+  "score": "8/8",
+  "truths": [
+    {
+      "n": 1,
+      "truth": "On an install with no connection record, a save-password login with a non-default pair, then a restart, leaves that browser's cookie accepted and the 8088 client built with that pair",
+      "status": "VERIFIED",
+      "uat_item": 1,
+      "evidence": "hqptuner/api/login.py:106-108 login_write builds the typed record with body.remember and returns APPLY for a differing pair; :156 calls it with held_record(store) before the cookie is minted (:162); apply_connection (hqptuner/api/routes/connection.py:186) writes stored_form with password_carried=True and ConnectionStore.write keeps the password when remember is true (hqptuner/core/connection.py:127). Value traced end to end by tests run by name, both PASSED: test_a_save_password_login_with_a_new_pair_stays_logged_in_across_a_restart[no-record] (second app over the same store answers the old cookie 200) and test_a_save_password_login_with_a_new_pair_restarts_the_8088_lane_on_that_pair (restarted app's Digest header names 'other' and is built from 'new'), log /tmp/gate-pytest-GUTWyKVt.log."
+    },
+    {
+      "n": 2,
+      "truth": "Over a record holding remember: false, a save-password login with a new pair, then a restart, leaves the cookie accepted and the record holding that password",
+      "status": "VERIFIED",
+      "uat_item": 2,
+      "evidence": "Same APPLY path; the stored record's remember no longer feeds the decision (old remembered(store) argument gone from the login path, hqptuner/api/login.py:106). PASSED by name: test_a_save_password_login_with_a_new_pair_stays_logged_in_across_a_restart[ask-record] (cookie 200 after restart over ASKED) and test_a_save_password_login_with_a_new_pair_over_an_ask_every_time_record_stores_the_password (record reads ConnectionRecord('127.0.0.1','other','new',remember=True)), tests/api/login/test_login_route.py:218-238."
+    },
+    {
+      "n": 3,
+      "truth": "After a log-in-every-time login puts a non-default pair in force with no password on disk, a save-password login with the same pair leaves the record holding that password",
+      "status": "VERIFIED",
+      "uat_item": 3,
+      "evidence": "hqptuner/api/login.py:109-112: remember true with a held record runs stored_form(typed, held, password_carried=True) (hqptuner/core/connection.py:186-202), which takes the typed password and remember true, differs from the held (other, '', False) record, so STORE writes it (:121-122). PASSED by name: test_a_save_password_login_with_the_pair_a_log_in_every_time_login_put_in_force_stores_the_password (tests/api/login/test_login_route.py:241), record reads ('127.0.0.1','other','new',remember=True)."
+    },
+    {
+      "n": 4,
+      "truth": "A log-in-every-time login with a new pair writes the record with an empty password",
+      "status": "VERIFIED",
+      "uat_item": 4,
+      "evidence": "APPLY with typed remember false; ConnectionStore.write writes password '' when remember is false (hqptuner/core/connection.py:127). PASSED by name: test_a_log_in_every_time_login_with_a_new_pair_or_host_stores_it_without_a_password, all six cases (no-record, save-record, ask-record x new-pair, new-host), each asserting a record with password '' and remember False."
+    },
+    {
+      "n": 5,
+      "truth": "A log-in-every-time login with the same pair over a record holding a password leaves the record's bytes unchanged",
+      "status": "VERIFIED",
+      "uat_item": 5,
+      "evidence": "hqptuner/api/login.py:107-113: same pair is not _differs, remember false skips the STORE branch, NOTHING is returned and _write_record (:116-122) matches no case. PASSED by name: test_a_log_in_every_time_login_with_the_pair_in_force_leaves_a_saved_record_as_it_was (tests/api/login/test_login_route.py:189) compares store_path.read_bytes() before and after, status 200."
+    },
+    {
+      "n": 6,
+      "truth": "docs/architecture.md no longer contains the old cookie-alone rule sentence and contains a rule that a save-password login stores the password for the install",
+      "status": "VERIFIED",
+      "uat_item": 6,
+      "evidence": "grep -c of \"`remember` on a login decides that browser's cookie alone and never the stored connection record\" in docs/architecture.md returns 0; docs/architecture.md:47 contains 'A \"save password\" login stores the password for the install' (commit f04ddb8b)."
+    },
+    {
+      "n": 7,
+      "truth": "CHANGELOG.md [Unreleased] ### Fixed holds '- **HQPTuner remembers how different devices log in**, even after a restart.' verbatim",
+      "status": "VERIFIED",
+      "uat_item": 7,
+      "evidence": "Fixed-string grep over the [Unreleased] block of CHANGELOG.md matches line 6 of that block; the block's only ### heading is '### Fixed' at its line 3, so the entry sits under Fixed (commit 3d80968f)."
+    },
+    {
+      "n": 8,
+      "truth": "A login with the pair in force on an install with no record writes no file, and a field the environment pins never reaches the file",
+      "status": "VERIFIED",
+      "uat_item": null,
+      "evidence": "hqptuner/api/login.py:109 requires held is not None for STORE; stored_form substitutes the held or default value for any pinned field (hqptuner/core/connection.py:193-201). PASSED by name: test_a_login_that_changes_nothing_writes_no_record (200, file absent) and test_a_save_password_login_under_a_pinned_password_writes_no_pinned_value_to_the_record. Full offline suite (scripts/gate.sh .venv/bin/pytest -m \"not live\" -q, log /tmp/gate-pytest-u5DPS2Xa.log): 3507 passed, 100 errors, 0 failures; all 100 errors are tests/e2e/* failing at setup with 'BrowserType.launch: Executable doesn't exist at /home/atom/.cache/ms-playwright/chromium_headless_shell-1234/...', a missing Playwright browser in this environment, not on the login path."
+    }
+  ],
+  "passes": [
+    {
+      "k": 1,
+      "name": "Save-password login with no record survives a restart",
+      "evidence": "test_a_save_password_login_with_a_new_pair_stays_logged_in_across_a_restart[no-record] and test_a_save_password_login_with_a_new_pair_restarts_the_8088_lane_on_that_pair PASSED; hqptuner/api/login.py:106-108,156"
+    },
+    {
+      "k": 2,
+      "name": "Save-password login over a remember:false record survives a restart",
+      "evidence": "test_a_save_password_login_with_a_new_pair_stays_logged_in_across_a_restart[ask-record] and test_a_save_password_login_with_a_new_pair_over_an_ask_every_time_record_stores_the_password PASSED"
+    },
+    {
+      "k": 3,
+      "name": "Save-password login with the pair in force stores the password",
+      "evidence": "test_a_save_password_login_with_the_pair_a_log_in_every_time_login_put_in_force_stores_the_password PASSED; hqptuner/api/login.py:109-112"
+    },
+    {
+      "k": 4,
+      "name": "Log-in-every-time login with a new pair stores no password",
+      "evidence": "test_a_log_in_every_time_login_with_a_new_pair_or_host_stores_it_without_a_password, six cases PASSED; hqptuner/core/connection.py:127"
+    },
+    {
+      "k": 5,
+      "name": "Log-in-every-time login with the same pair leaves a saved record untouched",
+      "evidence": "test_a_log_in_every_time_login_with_the_pair_in_force_leaves_a_saved_record_as_it_was PASSED (byte comparison); hqptuner/api/login.py:113"
+    },
+    {
+      "k": 6,
+      "name": "Architecture states the new login record rule",
+      "evidence": "old sentence count 0 in docs/architecture.md; new rule at docs/architecture.md:47"
+    },
+    {
+      "k": 7,
+      "name": "Changelog carries the owner's line verbatim",
+      "evidence": "verbatim fixed-string match under [Unreleased] ### Fixed in CHANGELOG.md"
+    }
+  ],
+  "gaps": [],
+  "human_checks": []
+}
