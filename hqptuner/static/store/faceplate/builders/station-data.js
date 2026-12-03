@@ -54,7 +54,7 @@ export const STATION_COPY = {
     'Unlike sound-shaping settings, many of these options have "correct" answers. The Station Builder helps you figure out those answers and stores them for use again later.',
     "None of these choices are binding: everything can be re-configured later.",
   ],
-  /** The wizard's welcome to the station walk: the first two paragraphs of its section 1. */
+  /** The first two paragraphs of the wizard's section 1: the first opens the Name step, the second (Combo) sits on Backend. */
   intro: /** @type {Para[]} */ ([
     [
       "We'll start by defining your stations, their devices, and backends. Stations are collections of settings applied all at once, useful for switching between different device endpoints/setups, e.g., a headphone rig in a home office versus a speaker rig in the living room, or going from living room to den setups. The \"backend\" setting determines how the 1s and 0s arrive at that station's endpoint, i.e., via direct connection (ALSA) or over your home network (NAA).",

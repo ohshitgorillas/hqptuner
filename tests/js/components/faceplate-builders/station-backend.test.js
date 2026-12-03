@@ -154,6 +154,19 @@ test("the Backend step carries the device line, whose here opens the NAA bring-u
   assert.deepEqual([shown, bringUp.value, page.value], [true, true, "device"]);
 });
 
+/** The walk's nine steps in the owner's order (D-12). */
+const NINE = ["name", "backend", "device", "connection", "mode", "rates", "bits", "volume", "hardware"];
+
+test("the Combo paragraph shows on the Backend step and on no other step, its italic kept", () => {
+  const combo = STATION_COPY.intro[1].map((x) => (typeof x === "string" ? x : Object.values(x)[0])).join("");
+  const italic = /** @type {{ i: string }} */ (STATION_COPY.intro[1].find((x) => typeof x !== "string")).i;
+  const p = every(inside(stepOf("backend")), "p").find((e) => said(e) === combo);
+  assert.deepEqual(
+    [said(p && first(p, "i")), NINE.filter((id) => (said(stepOf(id)) ?? "").includes(combo))],
+    [italic, ["backend"]],
+  );
+});
+
 test("Back in the bring-up opened from the Backend step returns to Backend with the bring-up shut", async () => {
   page.value = "backend";
   await tap(seen(html`<${StepPage} id="backend" />`).find((v) => isV(v, "button", "seemore")));

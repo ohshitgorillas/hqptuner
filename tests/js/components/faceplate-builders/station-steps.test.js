@@ -191,6 +191,12 @@ test("the Name step shows neither the HQPTuner Tips line nor the device line", (
   );
 });
 
+test("the wizard's paragraph on defining stations opens the Name step and shows on no other step", () => {
+  const lead = /** @type {string} */ (STATION_COPY.intro[0][0]);
+  const name = every(inside(stepOf("name")), "p")[0];
+  assert.deepEqual([said(name), NINE.filter((id) => (said(stepOf(id)) ?? "").includes(lead))], [lead, ["name"]]);
+});
+
 /** The vnode on step `id` carrying test id `tid`. @param {string} id @param {string} tid */
 const vtest = (id, tid) => seen(html`<${StepPage} id=${id} />`).find((v) => v.props?.["data-testid"] === tid);
 

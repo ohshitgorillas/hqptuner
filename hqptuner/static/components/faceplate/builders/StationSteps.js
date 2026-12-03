@@ -90,7 +90,8 @@ function deviceLine() {
 
 /**
  * The Backend step's row: the wizard's two answers, each over the backends it covers, the copy's backend lit, under
- * the direct answer the driver question where the daemon offers both WASAPI and ASIO, and the wizard's device line.
+ * the direct answer the driver question where the daemon offers both WASAPI and ASIO, and the wizard's Combo paragraph
+ * and device line.
  */
 function backendRow() {
   const { label } = describe(schema.backend, "backend");
@@ -100,7 +101,7 @@ function backendRow() {
     <div class="drow drow-full pbchoice stchoice" data-field="backend">
       ${choiceRow({ id: "backend", label, lines, cur: lit, man: "", pick: (v) => (v === lit ? undefined : pickBackend(v)) })}
       ${lit === "direct" && asksDriver() ? driverRow() : null}
-      <div class="man">${deviceLine()}</div>
+      <div class="man"><p>${parts(STATION_COPY.intro[1])}</p>${deviceLine()}</div>
     </div>
   `;
 }
@@ -346,7 +347,8 @@ const titleRow = (title, count) => html`
 
 /**
  * One page: title row, guide line and rows, then Back and Next (Review where Next leaves the walk). A step's title row
- * carries its count; the disambiguation page, outside the walk, carries none.
+ * carries its count; the disambiguation page, outside the walk, carries none. The Name step opens with the wizard's
+ * paragraph on defining stations, over its guide line.
  *
  * @param {{ id: string }} props  id: the page shown
  * @returns {unknown}
@@ -359,6 +361,7 @@ export function StepPage({ id }) {
     <div class="pbstepp" data-step=${id}>
       ${titleRow(st.title, at < 0 ? "" : STATION_COPY.stepOf(at + 1, STEP_IDS.length))}
       ${id === STEP_IDS[0] ? html`<${RestartNotice} />` : null}
+      ${id === "name" ? html`<p class="pbguide">${parts(STATION_COPY.intro[0])}</p>` : null}
       <p class="pbguide">${parts(st.guide)}</p>
       <div class="pbsrows">${ROWS[id]?.()}</div>
       <div class="pbnav">
