@@ -1,9 +1,9 @@
-"""``POST /api/station/checks/*``: the Station builder's five checks over REST.
+"""``POST /api/station/checks/*``: the Station builder's four checks over REST.
 
 What each check concludes is the business of ``tests/core/test_naa_bringup.py``, ``test_ipv6_check.py``,
-``test_usb_listings.py``, ``test_connection_check.py`` and ``test_dsd48_check.py``. This file holds the routes'
-answers: each runs and answers its result whether the engine is playing or stopped, and a daemon that fails or a
-backend with no devices is refused by its code.
+``test_usb_listings.py`` and ``test_connection_check.py``. This file holds the routes' answers: each runs and answers
+its result whether the engine is playing or stopped, and a daemon that fails or a backend with no devices is refused by
+its code.
 
 A scene runs the app over the fake 8088 daemon and a fake Control API daemon whose State says what is playing, posts to
 each route once, and keeps the answers; the cases read them. Standing the app up and restarting the fake daemon cost
@@ -42,12 +42,11 @@ CHECKS = {
         DEVICE_BODY,
         {"device": SECOND, "pcm_rates": [44100, 192000], "dsd_rates": [2822400, 3072000]},
     ),
-    "dsd48": ("/api/station/checks/dsd48", DEVICE_BODY, "yes"),
 }
 #: The backend that names no device, put to the USB route.
 NO_LISTINGS = "no-listings"
-#: The two device limit routes, each put a backend that names no device the check can write.
-NOT_CHECKABLE = ["connection", "dsd48"]
+#: The device limit route, put a backend that names no device the check can write.
+NOT_CHECKABLE = ["connection"]
 NAMES = list(CHECKS)
 
 

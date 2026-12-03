@@ -134,17 +134,3 @@ async def check_connection(body: DeviceCheckBody, manager: HttpMgr) -> Checked[D
             return await limitchecks.connection(manager, body.backend, body.device)
         except limitchecks.DeviceNotCheckableError as exc:
             raise refuse(InvalidInputError(error=exc)) from exc
-
-
-@router.post("/station/checks/dsd48")
-async def check_dsd48(body: DeviceCheckBody, manager: HttpMgr) -> Checked[limitchecks.Dsd48]:
-    """Restart the daemon on the backend and device and answer whether the device announces a 48k-family DSD rate.
-
-    ``answer`` is ``yes``, ``no`` or ``nothing`` (the device announced nothing). Two restarts, restored and read back
-    as the connection check's are. 422 for a backend or device the check cannot write.
-    """
-    with deps.preset_refusals():
-        try:
-            return await limitchecks.dsd48(manager, body.backend, body.device)
-        except limitchecks.DeviceNotCheckableError as exc:
-            raise refuse(InvalidInputError(error=exc)) from exc
