@@ -5,6 +5,7 @@ answers the Digest request the check sends. Every record file lives under ``tmp_
 """
 
 import hashlib
+import json
 import re
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack
@@ -14,12 +15,13 @@ from typing import Any
 import fake_http
 import httpx
 import pytest
-from apps import cookie_of, ready_app
+from apps import cookie_of, ready_app, settle_app
 from fake_network import NETWORK
 from fastapi.testclient import TestClient
 from virtual_clock import VirtualClock
 
 from hqptuner.api.factory import create_app
+from hqptuner.api.gate import LOGIN_COOKIE
 from hqptuner.config import Config
 from hqptuner.core.connection import ConnectionRecord, ConnectionStore
 from hqptuner.core.login import SAVED_LIFETIME
@@ -81,6 +83,12 @@ def build(tmp_path: Path, store_path: Path, threaded_daemon_port: int) -> Iterat
 def log_in(client: TestClient, *, remember: bool = False, **fields: object) -> httpx.Response:
     response: httpx.Response = client.post("/api/login", json={**PAIR, "remember": remember, **fields})
     return response
+
+
+def username_of(header: str) -> str:
+    """The username a Digest ``Authorization`` header names."""
+    fields: dict[str, str] = dict(re.findall(r'(\w+)="?([^",]*)"?', header))
+    return fields["username"]
 
 
 def digest_built_from(header: str, password: str) -> bool:
@@ -173,30 +181,94 @@ def test_an_accepted_login_with_a_new_pair_becomes_the_pair_in_force(serve: Serv
     assert client.get("/api/connection").json()["username"] == "other"
 
 
-@pytest.mark.parametrize(
-    ("stored", "remember"),
-    [
-        (ConnectionRecord("127.0.0.1", "admin", "pw", remember=True), False),
-        (ConnectionRecord("127.0.0.1", "admin", "", remember=False), True),
-    ],
-    ids=["save-record-log-in-every-time", "ask-record-save-password"],
-)
-def test_a_login_never_changes_the_stored_remember_choice(
-    serve: Serve, build: Build, store_path: Path, stored: ConnectionRecord, *, remember: bool
+SAVED = ConnectionRecord("127.0.0.1", "admin", "pw", remember=True)
+ASKED = ConnectionRecord("127.0.0.1", "admin", "", remember=False)
+NEW_PAIR = {"username": "other", "password": "new"}
+
+
+def test_a_log_in_every_time_login_with_the_pair_in_force_leaves_a_saved_record_as_it_was(
+    serve: Serve, build: Build, store_path: Path
 ) -> None:
-    # a record that holds no password leaves the app without an 8088 client, so it cannot read ready
-    client = build(serve()["_port"], record=stored, ready=stored.password != "")
+    client = build(serve()["_port"], record=SAVED)
     before = store_path.read_bytes()
-    response = log_in(client, remember=remember, password=stored.password)
+    response = log_in(client, remember=False, password="pw")
     assert (response.status_code, store_path.read_bytes() == before) == (200, True)
 
 
-def test_a_new_pair_over_an_ask_every_time_record_is_stored_without_a_password(
+def status_with(client: TestClient, token: str) -> int:
+    """The status the app answers a client that sends ``token`` as its login cookie and nothing else."""
+    bare = TestClient(client.app)
+    return int(bare.get("/api/connection", headers={"Cookie": f"{LOGIN_COOKIE}={token}"}).status_code)
+
+
+def restart(build: Build, port: int) -> TestClient:
+    """Build a second app over the same record and login secret, handed over once its loops have settled."""
+    restarted = build(port, ready=False)
+    settle_app(restarted)
+    return restarted
+
+
+@pytest.mark.parametrize("stored", [None, ASKED], ids=["no-record", "ask-record"])
+def test_a_save_password_login_with_a_new_pair_stays_logged_in_across_a_restart(
+    serve: Serve, build: Build, stored: ConnectionRecord | None
+) -> None:
+    port = serve()["_port"]
+    # a record that holds no password leaves the app without an 8088 client, so it cannot read ready
+    client = build(port, record=stored, ready=stored is None)
+    token = cookie_of(log_in(client, remember=True, **NEW_PAIR)).value
+    assert status_with(restart(build, port), token) == 200
+
+
+def test_a_save_password_login_with_a_new_pair_restarts_the_8088_lane_on_that_pair(serve: Serve, build: Build) -> None:
+    log_in(build(serve()["_port"]), remember=True, **NEW_PAIR)
+    # the first app keeps polling its own daemon, so the restart is served by a second one that hears it alone
+    restarted = serve(_challenge_auth=True)
+    restart(build, restarted["_port"])
+    headers = [entry["header"] for entry in restarted["_authorizations"][-1:]]
+    assert [(username_of(header), digest_built_from(header, NEW_PAIR["password"])) for header in headers] == [
+        (NEW_PAIR["username"], True)
+    ]
+
+
+def test_a_save_password_login_with_a_new_pair_over_an_ask_every_time_record_stores_the_password(
     serve: Serve, build: Build, store_path: Path
 ) -> None:
-    client = build(serve()["_port"], record=ConnectionRecord("127.0.0.1", "admin", "", remember=False), ready=False)
-    log_in(client, remember=True, username="other", password="new")
-    assert ConnectionStore(store_path).read() == ConnectionRecord("127.0.0.1", "other", "", remember=False)
+    client = build(serve()["_port"], record=ASKED, ready=False)
+    log_in(client, remember=True, **NEW_PAIR)
+    assert ConnectionStore(store_path).read() == ConnectionRecord("127.0.0.1", "other", "new", remember=True)
+
+
+def test_a_save_password_login_with_the_pair_a_log_in_every_time_login_put_in_force_stores_the_password(
+    serve: Serve, build: Build, store_path: Path
+) -> None:
+    client = build(serve()["_port"])
+    log_in(client, remember=False, **NEW_PAIR)
+    log_in(client, remember=True, **NEW_PAIR)
+    assert ConnectionStore(store_path).read() == ConnectionRecord("127.0.0.1", "other", "new", remember=True)
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        (NEW_PAIR, ConnectionRecord("127.0.0.1", "other", "", remember=False)),
+        ({"host": ALIAS}, ConnectionRecord(ALIAS, "admin", "", remember=False)),
+    ],
+    ids=["new-pair", "new-host"],
+)
+@pytest.mark.parametrize("stored", [None, SAVED, ASKED], ids=["no-record", "save-record", "ask-record"])
+def test_a_log_in_every_time_login_with_a_new_pair_or_host_stores_it_without_a_password(
+    serve: Serve,
+    build: Build,
+    store_path: Path,
+    stored: ConnectionRecord | None,
+    change: dict[str, str],
+    expected: ConnectionRecord,
+) -> None:
+    daemon = serve()
+    serve(host=ALIAS, port=daemon["_port"])
+    client = build(daemon["_port"], record=stored, ready=stored is not ASKED)
+    log_in(client, remember=False, **change)
+    assert ConnectionStore(store_path).read() == expected
 
 
 def test_a_login_that_changes_nothing_writes_no_record(serve: Serve, build: Build, store_path: Path) -> None:
@@ -267,3 +339,30 @@ def test_an_empty_pin_is_no_pin(monkeypatch: pytest.MonkeyPatch, serve: Serve, b
     client = build(refusing["_port"])
     refusing["_refuse_auth"] = True
     assert log_in(client, host=ALIAS).status_code == 200
+
+
+def test_a_save_password_login_under_a_pinned_password_writes_no_pinned_value_to_the_record(
+    monkeypatch: pytest.MonkeyPatch, serve: Serve, build: Build, store_path: Path
+) -> None:
+    pin(monkeypatch, password=PINNED_TO["password"])
+    client = build(serve()["_port"], record=ASKED)
+    log_in(client, remember=True)
+    assert json.loads(store_path.read_text())["password"] != PINNED_TO["password"]
+
+
+def test_a_save_password_login_whose_record_cannot_be_written_is_refused_with_no_cookie(
+    serve: Serve, build: Build, store_path: Path
+) -> None:
+    client = build(serve()["_port"], record=ASKED, ready=False)
+    # a directory the process may write into but not list: a record write cannot flush it to disk and fails, while
+    # the login secret's write, which never lists it, goes through
+    store_path.parent.chmod(0o300)
+    try:
+        response = log_in(client, remember=True, password="")
+    finally:
+        store_path.parent.chmod(0o700)
+    assert (response.status_code, response.json().get("code"), "set-cookie" in response.headers) == (
+        500,
+        "store_unwritable",
+        False,
+    )

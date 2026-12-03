@@ -7,6 +7,7 @@ Notable changes to HQPTuner. Format follows [Keep a Changelog](https://keepachan
 ### Fixed
 
 - **The connection panel's guidance is now more clearly worded, and properly discriminates between Docker and other installs.**
+- **HQPTuner remembers how different devices log in**, even after a restart.
 
 ## [1.20.2] — 2026-11-16
 

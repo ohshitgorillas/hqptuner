@@ -4359,7 +4359,7 @@
     },
     "/api/login": {
       "post": {
-        "description": "Check the typed pair against hqplayerd and answer with a login cookie, or refuse with no cookie.\n\nA host that is not a daemon address is refused with ``host_invalid`` before anything else. A host, username or\npassword that the environment pins to another value is refused before anything is sent or written: the cookie is\nbound to the pair in force, which a pin keeps out of the login's reach.\n\nAn accepted pair or host that is not the one in force is applied as a Connection-panel save applies it, carrying\nthe stored ``remember`` choice, never this login's.",
+        "description": "Check the typed pair against hqplayerd and answer with a login cookie, or refuse with no cookie.\n\nA host that is not a daemon address is refused with ``host_invalid`` before anything else. A host, username or\npassword that the environment pins to another value is refused before anything is sent or written: the cookie is\nbound to the pair in force, which a pin keeps out of the login's reach.\n\nAn accepted login writes the record by its own ``remember`` choice. A pair or host that is not the one in force is\napplied as a Connection-panel save applies it. A \"save password\" login stores the password for the install, and\na \"log in every time\" login with the pair in force never changes the record. The record is written before the\nsecret is kept and the cookie minted, so a record the store cannot write sets no cookie.",
         "operationId": "login_api_login_post",
         "requestBody": {
           "content": {

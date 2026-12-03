@@ -155,9 +155,12 @@ def connection_report(cfg: Config, *, remembered: bool) -> ConnectionReport:
 
 
 def remembered(store: ConnectionStore) -> bool:
-    """Whether the stored record asks for the password to be kept; nothing saved yet reads as no.
+    """Whether the stored record keeps the password; nothing saved yet reads as no.
 
-    No is the default because storing a password is the choice with the consequence, and an install holding no
+    The record is the install's, and the latest choice to write it decides: a Connection-panel save, or a login whose
+    own choice it carries. A "save password" login stores the password for the install, and a "log in every time"
+    login with the pair in force never changes the record, so one device's choice never clears a password another
+    saved. No is the default because storing a password is the choice with the consequence, and an install holding no
     record has not asked for it. A record the store refuses, corrupt or naming an invalid host, is no choice made
     and reads as no: the login that follows a start without it must not fail on the file the save that replaces it
     is meant to fix.
