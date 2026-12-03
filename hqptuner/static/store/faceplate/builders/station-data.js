@@ -48,6 +48,12 @@ export const STATION_COPY = {
    * @param {number} t
    */
   stepOf: (n, t) => `Step ${n} of ${t}`,
+  /** The Overview's greeting: the owner's three paragraphs on what the builder is for. */
+  greeting: [
+    "The Station Builder offers a guided approach to building a station (or \"profile\" in the HQPlayer's official parlance). This is a collection of settings that tell HQPlayer how to get the music to your DDC, streamer, or DAC: the device it's streaming to, how it streams that music, and in what format. People who only have one working HQPlayer-capable setup don't need to fuss with this; people who need to switch between, e.g., living room and den setups, or separate speaker and headphone rigs, should set up a station for each.",
+    'Unlike sound-shaping settings, many of these options have "correct" answers. The Station Builder helps you figure out those answers and stores them for use again later.',
+    "None of these choices are binding: everything can be re-configured later.",
+  ],
   /** The wizard's welcome to the station walk: the first two paragraphs of its section 1. */
   intro: /** @type {Para[]} */ ([
     [

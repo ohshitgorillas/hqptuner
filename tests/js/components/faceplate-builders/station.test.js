@@ -301,6 +301,27 @@ test("the chain picture lights Volume and Output as the station's part and no ot
   assert.deepEqual([lit, all > 2], [["Volume", "Output"], true]);
 });
 
+/**
+ * A paragraph as a reader sees it: its runs' text joined, the tags gone.
+ *
+ * @param {string | import("../../../../hqptuner/static/store/faceplate/builders/station-data.js").Para} para
+ */
+const plain = (para) =>
+  typeof para === "string" ? para : para.map((x) => (typeof x === "string" ? x : Object.values(x).at(-1))).join("");
+
+test("the Overview opens with the owner's greeting, its three paragraphs whole and first", () => {
+  const paras = every(drawn(), "p").slice(0, 3).map(said);
+  assert.deepEqual(paras, STATION_COPY.greeting.map(plain));
+});
+
+test("the wizard's paragraphs on defining stations and on Combo are not on the Overview", () => {
+  const shown = said(one("div", "stov")) ?? "";
+  assert.deepEqual(
+    STATION_COPY.intro.map((p) => shown.includes(plain(p))),
+    [false, false],
+  );
+});
+
 /** The walk's nine steps in the owner's order (D-12). */
 const NINE = ["name", "backend", "device", "connection", "mode", "rates", "bits", "volume", "hardware"];
 

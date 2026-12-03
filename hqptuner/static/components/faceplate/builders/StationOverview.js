@@ -1,4 +1,4 @@
-// The Station builder's overview page: the title row with ×, the intro and what the station holds beside the chain
+// The Station builder's overview page: the title row with ×, the owner's greeting and what the station holds beside the chain
 // picture with the station's part lit, Matrix profiles, the restart line of a new station while the engine plays, the Station picker, the name window, the confirm line and the foot
 // with the state line, Start from scratch, Change something, Delete (offered only for a saved station other than the
 // loaded one), Discard and Save.
@@ -27,7 +27,6 @@ import { railNow, railStages } from "../../../store/faceplate/chain.js";
 import { enginePlaying } from "../../../store/signals.js";
 import { showBody } from "../../../store/faceplate/view.js";
 import { restartMark } from "../drawer/controls.js";
-import { parts } from "./StationDevice.js";
 
 const SHUT = "×";
 const GO = "›";
@@ -194,7 +193,7 @@ function foot() {
   `;
 }
 
-/** The overview: the title row, the intro and the holds beside the chain picture, then which station and its name, the confirm line and the foot. */
+/** The overview: the title row, the greeting and the holds beside the chain picture, then which station and its name, the confirm line and the foot. */
 export function StationOverview() {
   return html`
     <div class="pbov stov">
@@ -202,7 +201,7 @@ export function StationOverview() {
       <${RestartNotice} />
       <div class="pbovtop">
         <div class="pbovl">
-          ${STATION_COPY.intro.map((p) => html`<p class="pbintro">${parts(p)}</p>`)} ${holds()}
+          ${STATION_COPY.greeting.map((p) => html`<p class="pbintro">${p}</p>`)} ${holds()}
         </div>
         ${chainPicture()}
       </div>
