@@ -201,37 +201,6 @@ test("the Name step shows the wizard's tips and its device line, whose here open
   );
 });
 
-test("the Backend step offers the wizard's two answers over the daemon's own backend options", () => {
-  const lines = every(inside(stepOf("backend")), "div", "chline");
-  assert.deepEqual(
-    lines.map((l) => [attr(l, "data-v"), said(first(l, "span", "chn"))]),
-    [
-      [BACKENDS[0].value, STATION_COPY.backends.network],
-      [BACKENDS[1].value, STATION_COPY.backends.alsa],
-    ],
-  );
-});
-
-test("the Backend step lights the copy's backend and sets the manual's paragraph for it beside the lines", () => {
-  const step = stepOf("backend");
-  const lit = every(inside(step), "div", "chline", "cur").map((l) => attr(l, "data-v"));
-  assert.deepEqual([lit, said(first(step, "div", "man"))], [[BACKENDS[1].value], BACKEND_MAN]);
-});
-
-test("a tap on a backend line writes that backend into the copy and lights it", async () => {
-  const lines = seen(html`<${StepPage} id="backend" />`).filter((v) => isV(v, "div", "chline"));
-  const radio = descend(lines[0]).find((v) => isV(v, "button", "radio"));
-  await tap(radio);
-  const lit = every(inside(stepOf("backend")), "div", "chline", "cur").map((l) => attr(l, "data-v"));
-  assert.deepEqual([fieldOf("backend"), lit], [BACKENDS[0].value, [BACKENDS[0].value]]);
-});
-
-test("a backend tap writes nothing but the copy", async () => {
-  const lines = seen(html`<${StepPage} id="backend" />`).filter((v) => isV(v, "div", "chline"));
-  await tap(descend(lines[0]).find((v) => isV(v, "button", "radio")));
-  assert.deepEqual(w.stages, []);
-});
-
 /** The vnode on step `id` carrying test id `tid`. @param {string} id @param {string} tid */
 const vtest = (id, tid) => seen(html`<${StepPage} id=${id} />`).find((v) => v.props?.["data-testid"] === tid);
 

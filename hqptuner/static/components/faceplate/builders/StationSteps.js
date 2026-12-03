@@ -17,6 +17,7 @@ import {
   followDsdAt48k,
 } from "../../../store/faceplate/builders/station-checks.js";
 import {
+  NETWORK,
   TIERS,
   ask,
   asked,
@@ -67,17 +68,37 @@ const nameRow = () => html`
   </div>
 `;
 
-/** The Backend step's row: the wizard's answers the daemon offers, the copy's backend lit, the manual's paragraph. */
+/** The backends a device reached directly runs on, as the daemon's form names them. */
+const LOCAL = ["alsa", "coreaudio", "wasapi", "asio"];
+
+/**
+ * The Backend answer `backend` lights: the network answer for the network backend, the direct one for a local backend.
+ *
+ * @param {string} backend
+ * @returns {string}
+ */
+const backendAnswer = (backend) => (backend === NETWORK ? NETWORK : LOCAL.includes(backend) ? "direct" : "");
+
+/**
+ * A Backend answer picked: the network answer writes the network backend, the direct one the local backend the daemon's
+ * form lists. Nothing is sent to the daemon.
+ *
+ * @param {string} v
+ * @returns {void}
+ */
+function pickBackend(v) {
+  const local = rowOptions("backend").find((o) => LOCAL.includes(String(o.value)));
+  setField("backend", v === NETWORK ? NETWORK : String(local?.value ?? ""));
+}
+
+/** The Backend step's row: the wizard's two answers, each over the backends it covers, the copy's backend lit. */
 function backendRow() {
-  const answers = /** @type {Record<string, string>} */ (STATION_COPY.backends);
-  const lines = rowOptions("backend")
-    .filter((o) => String(o.value) in answers)
-    .map((o) => ({ v: String(o.value), label: answers[String(o.value)] }));
-  const { label, tooltip } = describe(schema.backend, "backend");
-  const lit = fieldOf("backend");
+  const { label } = describe(schema.backend, "backend");
+  const lit = backendAnswer(fieldOf("backend"));
+  const lines = Object.entries(STATION_COPY.backends).map(([v, a]) => ({ v, ...a }));
   return html`
     <div class="drow drow-full pbchoice stchoice" data-field="backend">
-      ${choiceRow({ id: "backend", label, lines, cur: lit, man: tooltip, pick: (v) => (v === lit ? undefined : setField("backend", v)) })}
+      ${choiceRow({ id: "backend", label, lines, cur: lit, man: "", pick: (v) => (v === lit ? undefined : pickBackend(v)) })}
     </div>
   `;
 }

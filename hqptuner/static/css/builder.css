@@ -224,6 +224,8 @@ input.vfd.pq.peqq{width:100%;height:var(--ctl-h-sm);font-size:var(--fs-4);text-a
 /* The Station builder's choice lines: the name is a sentence, so it takes the line rather than the name column, and the
    line stays inside the page rather than reaching past its left edge. */
 .chn.wide{width:auto;flex-shrink:1}
+.chn.two{flex-direction:column;align-items:flex-start;gap:0}
+.chn.two b{white-space:nowrap}
 .stchoice .chline{margin-left:0}
 .dnaa{grid-column:1/-1;margin-top:var(--sp-4);font-size:var(--fs-4)}
 .dbring{margin-top:var(--sp-4);font-size:var(--fs-4);line-height:1.45;color:var(--ink-2)}

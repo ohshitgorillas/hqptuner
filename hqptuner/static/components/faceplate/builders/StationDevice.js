@@ -135,10 +135,12 @@ function naa() {
   `;
 }
 
+/** @typedef {{ v: string, label: string, sub?: string }} Answer  an answer, and the second line under it if it has one */
+
 /**
- * One answer as a choice line: its radio and the wizard's answer, a tap on either picks it.
+ * One answer as a choice line: its radio and the wizard's answer, any second line under it, a tap on either picks it.
  *
- * @param {{ v: string, label: string }} l
+ * @param {Answer} l
  * @param {boolean} on
  * @param {(v: string) => unknown} pick
  */
@@ -148,7 +150,9 @@ export function choiceLine(l, on, pick) {
     <div class=${on ? "chline cur" : "chline"} data-v=${l.v}>
       <div class="chl">
         <button type="button" class="radio" role="radio" aria-checked=${String(on)} aria-label=${l.label} onClick=${tap}></button>
-        <span class="chn wide" onClick=${tap}><b>${l.label}</b></span>
+        <span class=${l.sub ? "chn wide two" : "chn wide"} onClick=${tap}>
+          <b>${l.label}</b>${l.sub ? html`<span class="s">${l.sub}</span>` : null}
+        </span>
       </div>
     </div>
   `;
@@ -157,8 +161,7 @@ export function choiceLine(l, on, pick) {
 /**
  * A choice row: the setting's label over the answers, then the manual's paragraph beside them.
  *
- * @param {{ id: string, label: string, lines: { v: string, label: string }[], cur: string, pick: (v: string) => unknown,
- *   man: string }} c
+ * @param {{ id: string, label: string, lines: Answer[], cur: string, pick: (v: string) => unknown, man: string }} c
  */
 export const choiceRow = ({ id, label, lines, cur, pick, man }) => html`
   <div class="ctl">${labelHead(label)}</div>

@@ -112,10 +112,18 @@ export const STATION_COPY = {
     { here: "here" },
     ".",
   ]),
-  /** The Backend step's two answers, the wizard's. */
+  /** The Backend step's two answers, the wizard's, each over the backends it covers. */
   backends: {
-    network: "HQPlayer streams to this endpoint over my home network (NAA)",
-    alsa: "My HQPlayer device outputs directly to my DAC or DDC (ALSA)",
+    direct: {
+      // DRAFT
+      label: "My HQPlayer device outputs directly to my DAC or DDC",
+      sub: "ALSA, CoreAudio, WASAPI/ASIO",
+    },
+    network: {
+      // DRAFT
+      label: "HQPlayer streams to this endpoint over my home network",
+      sub: "Network Audio Adapter (NAA)",
+    },
   },
   /** The Device step: the wizard's two paragraphs after its question, the well's label, and the include box's. */
   deviceMore: [
