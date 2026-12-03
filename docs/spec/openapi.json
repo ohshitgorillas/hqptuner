@@ -2091,7 +2091,7 @@
         "type": "object"
       },
       "MergedEnums": {
-        "description": "The live enumerations merged with static prose, as ``GET /api/enumerations`` serves them.",
+        "description": "The live enumerations merged with static prose, with the Engine's matrix profile names.\n\nThis is the body ``GET /api/enumerations`` serves.",
         "properties": {
           "filters": {
             "items": {
@@ -2108,6 +2108,13 @@
               "type": "object"
             },
             "title": "Junk Filters",
+            "type": "array"
+          },
+          "matrix_profiles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matrix Profiles",
             "type": "array"
           },
           "mode": {
@@ -2148,7 +2155,7 @@
             "type": "array"
           }
         },
-        "required": ["modes", "filters", "shapers", "rates", "junk_filters"],
+        "required": ["modes", "filters", "shapers", "rates", "junk_filters", "matrix_profiles"],
         "title": "MergedEnums",
         "type": "object"
       },

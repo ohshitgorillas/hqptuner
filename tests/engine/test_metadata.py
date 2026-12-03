@@ -12,6 +12,7 @@ import json
 import shutil
 from typing import TYPE_CHECKING
 
+import pytest
 from answered_reading import Answered
 from conftest import METADATA_MIN as FIXTURE_DIR
 
@@ -64,3 +65,18 @@ def test_merge_enumerations_serves_the_junk_filters_list_of_the_engine_view_it_i
     static = StaticMetadata(FIXTURE_DIR)
     view = EngineView.of(Answered(None, None, {"junk_filters": JUNK_FILTERS}, None))
     assert merge_enumerations(view, static, "PCM").junk_filters == JUNK_FILTERS
+
+
+@pytest.mark.parametrize("profiles", [["Default", "fixture-mixdown"], ["fixture-only"]])
+def test_merge_enumerations_serves_the_matrix_profiles_the_engine_view_lists(profiles: list[str]) -> None:
+    static = StaticMetadata(FIXTURE_DIR)
+    view = EngineView.of(Answered(None, None, {"junk_filters": JUNK_FILTERS}, profiles))
+    assert merge_enumerations(view, static, "PCM").matrix_profiles == profiles
+
+
+def test_merge_enumerations_serves_a_newly_listed_matrix_profile_under_unchanged_enumerations() -> None:
+    static = StaticMetadata(FIXTURE_DIR)
+    enums = {"junk_filters": JUNK_FILTERS}
+    merge_enumerations(EngineView.of(Answered(None, None, enums, ["Default"])), static, "PCM")
+    later = EngineView.of(Answered(None, None, enums, ["Default", "fixture-saved"]))
+    assert merge_enumerations(later, static, "PCM").matrix_profiles == ["Default", "fixture-saved"]

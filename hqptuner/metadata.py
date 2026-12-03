@@ -147,34 +147,36 @@ class StaticMetadata:
 Enums = Mapping[str, Sequence[Mapping[str, str]]] | None
 
 #: Each ``StaticMetadata``'s last merge: the very ``enums`` object it read (held, so its id cannot be reused by
-#: another), the mode name, and the result.
+#: another), the mode name, and the result (which holds the profile names it read).
 _LAST_MERGE: weakref.WeakKeyDictionary[StaticMetadata, tuple[Enums, str, MergedEnums]] = weakref.WeakKeyDictionary()
 
 
 def merge_enumerations(view: EngineView, static: StaticMetadata, mode_name: str) -> MergedEnums:
-    """Attach static prose to the live enumeration items of ``view``.
+    """Attach static prose to the live enumeration items of ``view`` and carry its matrix profile names.
 
     Unmatched engine entries still render (static: null). Live facets (quality/focus/ratio in the description,
-    apodizing in arg bit 0) stay on the engine item. The live enumerations are only ever replaced whole, never edited
-    in place, so a view holding the same enumerations object under the same mode returns the merge already built
-    for it.
+    apodizing in arg bit 0) stay on the engine item. An unread profile list serves as empty. The live enumerations
+    are only ever replaced whole, never edited in place, so a view holding the same enumerations object under the
+    same mode and the same profile names returns the merge already built for it; a changed profile list rebuilds it.
     """
+    profiles = list(view.matrix_profiles or ())
     last = _LAST_MERGE.get(static)
-    if last is not None and last[0] is view.enums and last[1] == mode_name:
+    if last is not None and last[0] is view.enums and last[1] == mode_name and last[2].matrix_profiles == profiles:
         return last[2]
-    merged = _merge(view, static, mode_name)
+    merged = _merge(view, static, mode_name, profiles)
     _LAST_MERGE[static] = (view.enums, mode_name, merged)
     return merged
 
 
-def _merge(view: EngineView, static: StaticMetadata, mode_name: str) -> MergedEnums:
-    """Build the merged lists ``merge_enumerations`` serves."""
+def _merge(view: EngineView, static: StaticMetadata, mode_name: str, profiles: list[str]) -> MergedEnums:
+    """Build the merged lists ``merge_enumerations`` serves, with ``profiles`` as the matrix profile names."""
     return MergedEnums(
         modes=view.each(Enumeration.MODES, dict),
         filters=view.each(Enumeration.FILTERS, lambda item: _filter_item(item, static)),
         shapers=view.each(Enumeration.SHAPERS, lambda item: _shaper_item(item, static, mode_name)),
         rates=view.each(Enumeration.RATES, dict),
         junk_filters=view.each(Enumeration.JUNK_FILTERS, dict),
+        matrix_profiles=profiles,
     )
 
 

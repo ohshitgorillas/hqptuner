@@ -160,11 +160,15 @@ class ModeInfo(TypedDict):
 
 @dataclass(frozen=True)
 class MergedEnums:
-    """The live enumerations merged with static prose, as ``GET /api/enumerations`` serves them."""
+    """The live enumerations merged with static prose, with the Engine's matrix profile names.
+
+    This is the body ``GET /api/enumerations`` serves.
+    """
 
     modes: list[dict[str, str]]
     filters: list[EnumFilterItem]
     shapers: list[EnumShaperItem]
     rates: list[dict[str, str]]
     junk_filters: list[dict[str, str]]
+    matrix_profiles: list[str]
     mode: ModeInfo | None = None
