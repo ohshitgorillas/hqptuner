@@ -1,7 +1,6 @@
 // The Station builder's Rates step: the drawer's rate dial given the builder's copy as its source, with the limits the
-// Connection answer fixed as its hatch, then the station backend's DSD support and DSD rates rows with the manual's
-// paragraphs, bound to the copy. Once the device's DSD rates are known the wizard's block of what the hardware supports
-// shows, its 48kHz DSD line read from those rates. Nothing here reaches the shared pending buffer or the daemon.
+// Connection answer fixed as its hatch. Once the device's DSD rates are known the wizard's block of what the hardware
+// supports shows, its 48kHz DSD line read from those rates. Nothing here reaches the shared pending buffer or the daemon.
 
 import { html, TypedInput } from "../../../lib/dom.js";
 import { truthy } from "../../../lib/coerce.js";
@@ -14,8 +13,7 @@ import { RATE_LABEL } from "../../../store/ui/wirelabels.js";
 import { dsdAt48k } from "../../../store/faceplate/builders/station-checks.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
 import { backendKey, fieldOf, limits, setField } from "../../../store/faceplate/builders/station.js";
-import { rowOptions } from "../../../store/faceplate/drawer.js";
-import { grayLine, labelHead, segButtons } from "../drawer/controls.js";
+import { grayLine, labelHead } from "../drawer/controls.js";
 import { RateDial } from "../drawers/output/RateDial.js";
 
 /** The words the block prints for its 48kHz DSD and SDM lines. */
@@ -26,29 +24,6 @@ export const BLOCK_WORDS = {
   none: "None",
   dop: "via DoP",
 };
-
-/**
- * One drawer row bound to the copy: the setting's label and its segment of options, the manual's paragraph beside it.
- *
- * @param {string} id  the row's id
- * @param {string} key  the setting, as the daemon's form names it
- */
-function copySegment(id, key) {
-  const { label, tooltip } = describe(schema[key], key);
-  const control = segButtons({
-    options: rowOptions(key),
-    value: truthy(fieldOf(key)) ? "1" : "0",
-    label,
-    off: false,
-    pick: (v) => setField(key, v),
-  });
-  return html`
-    <div class="drow" data-field=${id}>
-      <div class="ctl">${labelHead(label)} ${control}</div>
-      <div class="man"><p>${tooltip}</p></div>
-    </div>
-  `;
-}
 
 /** The rate dial's source: the copy's two limits, written back to the copy, hatched beyond what the Connection fixed. */
 const dialSource = () => ({ read: fieldOf, write: setField, limits: limits.value });
@@ -88,14 +63,13 @@ function Block({ answer }) {
   `;
 }
 
-/** The Rates step's rows: the dial, the two DSD rows and, once the device's DSD rates are known, the block. */
+/** The Rates step's rows: the dial and, once the device's DSD rates are known, the block. */
 export function RatesStep() {
   const answer = dsdAt48k();
   return html`
     <div class="drow drow-full stdial" data-field="rates">
       <div class="ctl"><${RateDial} label=${RATE_LABEL} source=${dialSource()} /></div>
     </div>
-    ${copySegment("dsd-dop", backendKey("dop"))} ${copySegment("dsd-anydsd", backendKey("anydsd"))}
     ${answer ? html`<div class="drow drow-full" data-field="block"><${Block} answer=${answer} /></div>` : null}
   `;
 }

@@ -1,7 +1,7 @@
 // Rendered suite for hqptuner/static/components/faceplate/builders/StationRates.js: the Station builder's Rates step. The
 // rate dial is the drawer's own, given the builder's copy as its source: a pick writes the copy and never the shared
-// pending buffer, and the tiers beyond the limits the Connection answer fixed are hatched. Beneath it the station
-// backend's DSD support and DSD rates rows, bound to the copy. Once the device's DSD rates are known, from the Connection
+// pending buffer, and the tiers beyond the limits the Connection answer fixed are hatched. The DSD support and DSD rates
+// rows are on Connection, not here. Once the device's DSD rates are known, from the Connection
 // check's answer or the held announcement naming the station's device, the block of what the hardware supports is
 // printed, its 48kHz DSD line read from those rates with no button and no request of its own.
 //
@@ -18,24 +18,18 @@ import { html } from "../../../../hqptuner/static/lib/dom.js";
 import { BLOCK_WORDS } from "../../../../hqptuner/static/components/faceplate/builders/StationRates.js";
 import { StepPage } from "../../../../hqptuner/static/components/faceplate/builders/StationSteps.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
-import { clearChecks, runCheck } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
-import {
-  fieldOf,
-  page,
-  pick,
-  setField,
-  setLimits,
-} from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import { runCheck } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
+import { fieldOf, page, setField, setLimits } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
 import { effective } from "../../../../hqptuner/static/store/resolve.js";
-import { DSD_RATE_FAMILIES } from "../../../../hqptuner/static/store/schema/options.js";
 import { metadata } from "../../../../hqptuner/static/store/signals.js";
-import { elements, attr, text, classes, hasAttr } from "../../support/markup.js";
+import { elements, attr, classes, hasAttr } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
-import { every, inside, first, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
+import { every, inside, first, isV, fire as fireNow } from "../../support/rendered/treewalk.js";
 import { fire } from "../../support/rendered/drawer-render.js";
 import { keyEvent, slider } from "../../support/rendered/outputdrawer.js";
-import { fieldReading, seedReadings } from "../../support/readings.js";
-import { stagingWire, ok, quiesce } from "../../support/wire/wire.js";
+import { CHECKED, heard, openStation, said, stationReadings, stationWire } from "../../support/rendered/stationwire.js";
+import { fieldReading } from "../../support/readings.js";
+import { ok, quiesce } from "../../support/wire/wire.js";
 
 /** @typedef {import("../../support/wheel.js").VNode} VNode */
 /** @typedef {import("../../support/wire/wire.js").StagingWire} StagingWire */
@@ -44,9 +38,7 @@ import { stagingWire, ok, quiesce } from "../../support/wire/wire.js";
 const env = globalThis;
 const REAL_FETCH = env.fetch;
 
-const LOADED = "Day";
 const DAC = "hw:CARD=Dac,DEV=0";
-const CHECKED = { restored: true, unrestored: [] };
 const DOP_MAN = "How DSD reaches the DAC.";
 const BITS_MAN = "Where the DAC's noise floor sits.";
 const GAIN_MAN = "Evens the level between PCM and DSD.";
@@ -54,30 +46,10 @@ const ANY_MAN = "Which DSD rate families the DAC takes.";
 
 /** @type {StagingWire} */
 let w;
-/** What the check routes answer; a test sets it. @type {import("../../support/wire/wire.js").FakeResponse | undefined} */
-let answered;
-/** The checks' requests in arrival order. @type {{ at: string, body: unknown }[]} */
-let checks = [];
 
 beforeEach(async () => {
-  answered = undefined;
-  checks = [];
-  clearChecks();
-  const served = /** @type {Record<string, () => import("../../support/wire/wire.js").FakeResponse>} */ ({
-    "/api/engine": () => ok({ engine: {}, active_config: LOADED }),
-  });
-  w = stagingWire({
-    routes: (path, opts) => {
-      if (!path.startsWith("/api/station/checks/")) {
-        return path.startsWith("/api/preset/") ? ok({ name: path, config: {} }) : served[path]?.();
-      }
-      checks.push({ at: path, body: JSON.parse(String(opts.body)) });
-      return answered;
-    },
-  });
-  await seedReadings({
-    active_preset: { value: LOADED, readonly: true },
-    profiles: { value: { options: [{ value: "" }, { value: LOADED }] }, readonly: true },
+  w = stationWire();
+  await stationReadings({
     backend: fieldReading("alsa", { choices: [{ value: "alsa", label: "ALSA" }] }),
     pcm_rate: fieldReading("384000"),
     sdm_rate: fieldReading("12288000"),
@@ -92,9 +64,7 @@ beforeEach(async () => {
       volume: { gain_compensation: { label: "PCM gain compensation", tooltip: GAIN_MAN } },
     },
   };
-  await pick(LOADED);
-  await quiesce(w);
-  setField("backend", "alsa");
+  await openStation();
   setField("alsa_device", DAC);
   setField("pcm_rate", "96000");
   setField("sdm_rate", "6144000");
@@ -105,14 +75,8 @@ afterEach(() => {
   env.fetch = REAL_FETCH;
 });
 
-/** What a reader sees inside an element. @param {import("../../support/markup.js").MarkupElement | undefined} e */
-const said = (e) => (e ? text(e) : null);
-
 /** The Rates step as drawn. */
 const stepTree = () => html`<${StepPage} id="rates" />`;
-
-/** The vnodes of one render of the Rates step. */
-const seen = () => /** @type {VNode[]} */ (renderTree(stepTree()).seen);
 
 /** The step's elements. */
 const step = () => elements(render(stepTree()));
@@ -122,12 +86,6 @@ const tiersWith = (cls) =>
   step()
     .filter((e) => e.name === "g" && attr(e, "data-i") !== undefined && classes(e).includes(cls))
     .map((e) => attr(e, "data-i"));
-
-/** The vnode of the segment button of row `field` holding value `v`. @param {string} field @param {string} v */
-const vseg = (field, v) => {
-  const row = seen().find((x) => isV(x, "div", "drow") && x.props["data-field"] === field);
-  return descend(row).find((x) => x.type === "button" && x.props["data-v"] === v);
-};
 
 test("a dial pick writes the builder's copy and never the shared pending buffer", async () => {
   const buffer = effective("pcm_rate");
@@ -152,26 +110,8 @@ test("with no limits fixed the dial hatches nothing", () => {
 /** The row of setting `field` on the step. @param {string} field */
 const row = (field) => every(step(), "div", "drow").find((e) => attr(e, "data-field") === field);
 
-test("the station backend's DSD support and DSD rates rows show their paragraphs, lit as the copy holds them", () => {
-  setField("alsa_dop", "1");
-  setField("alsa_anydsd", DSD_RATE_FAMILIES[0].value);
-  const lit = (/** @type {string} */ field) => every(inside(row(field)), "button", "on").map((b) => attr(b, "data-v"));
-  assert.deepEqual(
-    [
-      lit("dsd-dop"),
-      lit("dsd-anydsd"),
-      said(first(row("dsd-dop"), "div", "man")),
-      said(first(row("dsd-anydsd"), "div", "man")),
-    ],
-    [["1"], [DSD_RATE_FAMILIES[0].value], DOP_MAN, ANY_MAN],
-  );
-});
-
-test("a tap on a DSD support or DSD rates option writes the copy and nothing else", async () => {
-  await fireNow(vseg("dsd-dop", "1"), "onClick", {});
-  await fireNow(vseg("dsd-anydsd", DSD_RATE_FAMILIES[1].value), "onClick", {});
-  await quiesce(w);
-  assert.deepEqual([fieldOf("alsa_dop"), fieldOf("alsa_anydsd"), w.stages], ["1", DSD_RATE_FAMILIES[1].value, []]);
+test("the Rates step carries no DSD support or DSD rates row: they are on Connection", () => {
+  assert.deepEqual([row("dsd-dop"), row("dsd-anydsd")], [undefined, undefined]);
 });
 
 /** A DSD64 rate of each family, in Hz. */
@@ -187,9 +127,7 @@ const NAA_DEVICE = "naa.local/Dac";
  * @param {Record<string, unknown>} caps
  */
 async function holding(caps) {
-  await seedReadings({
-    active_preset: { value: LOADED, readonly: true },
-    profiles: { value: { options: [{ value: "" }, { value: LOADED }] }, readonly: true },
+  await stationReadings({
     pcm_rate: fieldReading("384000"),
     sdm_rate: fieldReading("12288000"),
     device_caps: { value: caps, readonly: true },
@@ -204,7 +142,7 @@ async function holding(caps) {
  * @param {unknown} answer
  */
 async function connectionAnswered(answer) {
-  answered = ok({ answer, readback: CHECKED });
+  heard.answered["/api/station/checks/connection"] = ok({ answer, readback: CHECKED });
   await runCheck("connection", { backend: "alsa", device: DAC });
   await quiesce(w);
 }
@@ -246,7 +184,7 @@ const HELD_ANNOUNCEMENTS = [
 for (const [what, dsd, word] of HELD_ANNOUNCEMENTS) {
   test(`the held announcement naming the station's device with ${what} prints the block reading ${word}, nothing sent`, async () => {
     await holding({ device: NAA_DEVICE, pcm_rates: [48000, 352800], dsd_rates: dsd });
-    assert.deepEqual([line48(), checks, w.stages], [reads(word), [], []]);
+    assert.deepEqual([line48(), heard.checks, w.stages], [reads(word), [], []]);
   });
 }
 

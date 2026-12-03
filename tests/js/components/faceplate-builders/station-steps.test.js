@@ -21,22 +21,29 @@ import { OVERVIEW } from "../../../../hqptuner/static/model/builders/builder.js"
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
 import {
   bringUp,
-  discardCopy,
   fieldOf,
-  limits,
   page,
-  pick,
   setField,
   typed,
 } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
-import { clearChecks, include } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
+import { include } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { body, openPopover } from "../../../../hqptuner/static/store/faceplate/view.js";
-import { elements, attr, text, hasAttr } from "../../support/markup.js";
+import { elements, attr, hasAttr } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
-import { fieldReading, heldReply, seedReadings } from "../../support/readings.js";
-import { stagingWire, ok, quiesce } from "../../support/wire/wire.js";
+import {
+  heard,
+  openStation,
+  printed,
+  said,
+  stationReadings,
+  stationWire,
+  stepOf,
+  tap,
+  tapHeld,
+} from "../../support/rendered/stationwire.js";
+import { fieldReading } from "../../support/readings.js";
 
 /** @typedef {import("../../support/wheel.js").VNode} VNode */
 /** @typedef {import("../../support/wire/wire.js").StagingWire} StagingWire */
@@ -44,8 +51,6 @@ import { stagingWire, ok, quiesce } from "../../support/wire/wire.js";
 /** @type {{ fetch?: unknown }} */
 const env = globalThis;
 const REAL_FETCH = env.fetch;
-
-const LOADED = "Day";
 
 /** The backends the daemon's form lists. */
 const BACKENDS = [
@@ -63,33 +68,9 @@ const GAIN_MAN = "Evens the level between PCM and DSD.";
 /** @type {StagingWire} */
 let w;
 
-/** What each check route answers; a test sets it. @type {Record<string, import("../../support/wire/wire.js").FakeResponse | Promise<import("../../support/wire/wire.js").FakeResponse>>} */
-let answered = {};
-/** The checks' requests in arrival order. @type {{ at: string, body: unknown }[]} */
-let checks = [];
-/** Every request that is not a GET, as `METHOD path`, in arrival order. @type {string[]} */
-let writes = [];
-
 beforeEach(async () => {
-  answered = {};
-  checks = [];
-  writes = [];
-  clearChecks();
-  w = stagingWire({
-    routes: (path, opts) => {
-      if ((opts.method ?? "GET") !== "GET") writes.push(`${opts.method} ${path}`);
-      if (path.startsWith("/api/station/checks/")) {
-        checks.push({ at: path, body: opts.body ? JSON.parse(opts.body) : null });
-        return answered[path];
-      }
-      if (path === "/api/engine") return ok({ engine: {}, active_config: LOADED });
-      if (!path.startsWith("/api/preset/")) return undefined;
-      return ok({ name: path, config: {} });
-    },
-  });
-  await seedReadings({
-    active_preset: { value: LOADED, readonly: true },
-    profiles: { value: { options: [{ value: "" }, { value: LOADED }] }, readonly: true },
+  w = stationWire();
+  await stationReadings({
     backend: fieldReading("alsa", { choices: BACKENDS }),
   });
   metadata.value = {
@@ -102,23 +83,12 @@ beforeEach(async () => {
       volume: { gain_compensation: { label: "PCM gain compensation", tooltip: GAIN_MAN } },
     },
   };
-  bringUp.value = false;
-  body.value = "station";
-  await pick(LOADED);
-  await quiesce(w);
-  page.value = OVERVIEW;
-  setField("backend", "alsa");
+  await openStation();
 });
 
 afterEach(() => {
   env.fetch = REAL_FETCH;
 });
-
-/** @type {Record<string, string>} */
-const ENTITY = { quot: '"', "#39": "'", lt: "<", gt: ">", amp: "&" };
-
-/** What a reader sees inside an element, the renderer's entities decoded. @param {import("../../support/markup.js").MarkupElement | undefined} e */
-const said = (e) => (e ? text(e).replace(/&(quot|#39|lt|gt|amp);/g, (_, k) => ENTITY[k]) : null);
 
 /** The rail's entries, in document order. */
 const entries = () => every(elements(render(html`<${StationRail} />`)), "button", "st");
@@ -126,18 +96,9 @@ const entries = () => every(elements(render(html`<${StationRail} />`)), "button"
 /** The vnodes of one render of `tree`. @param {Parameters<typeof renderTree>[0]} tree */
 const seen = (tree) => /** @type {VNode[]} */ (renderTree(tree).seen);
 
-/** Tap a vnode and let the wire settle. @param {VNode | undefined} v */
-async function tap(v) {
-  await fireNow(v, "onClick", {});
-  await quiesce(w);
-}
-
 /** The rail's entry vnode for step `id`. @param {string} id */
 const vEntry = (id) =>
   seen(html`<${StationRail} />`).find((v) => isV(v, "button", "st") && v.props["data-stage"] === id);
-
-/** The step page as drawn for `id`. @param {string} id */
-const stepOf = (id) => every(elements(render(html`<${StepPage} id=${id} />`)), "div", "pbstepp")[0];
 
 /** The step page's Back and Next vnodes. @param {string} id */
 const vnav = (id) => {
@@ -271,8 +232,6 @@ test("a backend tap writes nothing but the copy", async () => {
   assert.deepEqual(w.stages, []);
 });
 
-const CHECKED = { restored: true, unrestored: [] };
-
 /** The vnode on step `id` carrying test id `tid`. @param {string} id @param {string} tid */
 const vtest = (id, tid) => seen(html`<${StepPage} id=${id} />`).find((v) => v.props?.["data-testid"] === tid);
 
@@ -283,36 +242,6 @@ const vradio = (id, v, row) => {
   const line = (list ? descend(list) : all).find((x) => isV(x, "div", "chline") && x.props["data-v"] === v);
   return descend(line).find((x) => isV(x, "button", "radio"));
 };
-
-/** The lines a step prints for its check, in order. @param {string} id */
-const printed = (id) => every(inside(stepOf(id)), "p", "stline").map((p) => said(p));
-
-/** Let the loop turn until `n` checks have been called. @param {number} n */
-async function reached(n) {
-  for (let turn = 0; checks.length < n; turn += 1) {
-    if (turn > 200) throw new Error(`${n} check call(s) never reached the wire; ${checks.length} did`);
-    await new Promise((resolve) => setImmediate(resolve));
-  }
-}
-
-/**
- * Tap `v` with the check's route held, read what the step prints while the check runs, then answer it.
- *
- * @param {() => VNode | undefined} v  the tap
- * @param {string} route
- * @param {unknown} answer
- */
-async function tapHeld(v, route, answer) {
-  const held = heldReply();
-  answered[route] = held.reply;
-  const done = fireNow(v(), "onClick", {});
-  await reached(1);
-  const during = [...printed(page.value)];
-  held.answer(ok({ answer, readback: CHECKED }));
-  await done;
-  await quiesce(w);
-  return during;
-}
 
 const USB_ROUTE = "/api/station/checks/usb-listings";
 const FIRST = "hw:CARD=Dac,DEV=0";
@@ -339,7 +268,7 @@ test("a tap runs the USB listings check on the two listings and prints its lines
   withTwoListings();
   const during = await tapHeld(() => vtest("usb", "usb-run"), USB_ROUTE, { device: FIRST });
   assert.deepEqual(
-    [checks, during, printed("usb"), every(inside(stepOf("usb")), "p", "stcost").length],
+    [heard.checks, during, printed("usb"), every(inside(stepOf("usb")), "p", "stcost").length],
     [
       [{ at: USB_ROUTE, body: { backend: "alsa", first: FIRST, second: SECOND } }],
       [STATION_COPY.usb.running],
@@ -358,7 +287,7 @@ test("the device verdict writes the listing that went as the copy's device, and 
 test("each failure verdict prints the line naming which and writes no device", async () => {
   const got = [];
   for (const reason of ["both listings are gone", "neither listing is gone"]) {
-    checks = [];
+    heard.checks = [];
     withTwoListings();
     const before = fieldOf("alsa_device");
     await tapHeld(() => vtest("usb", "usb-run"), USB_ROUTE, { reason });
@@ -368,133 +297,6 @@ test("each failure verdict prints the line naming which and writes no device", a
     [STATION_COPY.usb.failed(STATION_COPY.usb.bothGone), true],
     [STATION_COPY.usb.failed(STATION_COPY.usb.neitherGone), true],
   ]);
-});
-
-const CONNECTION_ROUTE = "/api/station/checks/connection";
-const DAC = "hw:CARD=Dac,DEV=0";
-
-/** What a DAC announces: PCM to 8x through the 44.1k member of 8x, DSD to DSD128. */
-const ANNOUNCED = {
-  device: DAC,
-  pcm_rates: [44100, 48000, 88200, 96000, 176400, 192000, 352800],
-  dsd_rates: [2822400, 3072000, 5644800, 6144000],
-};
-
-/** Open the Connection step on ALSA with a device in the copy. */
-function onConnection() {
-  setField("backend", "alsa");
-  setField("alsa_device", DAC);
-  page.value = "connection";
-}
-
-test("the Connection step offers the wizard's three answers", () => {
-  onConnection();
-  assert.deepEqual(
-    every(inside(stepOf("connection")), "div", "chline").map((l) => [attr(l, "data-v"), said(first(l, "span", "chn"))]),
-    [
-      ["usb", STATION_COPY.connection.answers.usb],
-      ["coax", STATION_COPY.connection.answers.coax],
-      ["toslink", STATION_COPY.connection.answers.toslink],
-    ],
-  );
-});
-
-test("coax and Toslink fix the limits themselves, writing them as the copy's rates and hatching beyond them", async () => {
-  onConnection();
-  await tap(vradio("connection", "coax"));
-  const coax = [limits.value, fieldOf("pcm_rate"), fieldOf("sdm_rate")];
-  await tap(vradio("connection", "toslink"));
-  assert.deepEqual(
-    [coax, [limits.value, fieldOf("pcm_rate")], checks],
-    [
-      [{ pcm: 4 * 48000, sdm: 64 * 48000 }, String(4 * 48000), String(64 * 48000)],
-      [{ pcm: 2 * 48000, sdm: 0 }, String(2 * 48000)],
-      [],
-    ],
-  );
-});
-
-/** The Connection check's button vnode. */
-const vcheck = () => vtest("connection", "connection-run");
-
-test("picking USB or I2S only selects it: no check, no limits, nothing sent, the check's button under it", async () => {
-  onConnection();
-  await tap(vradio("connection", "usb"));
-  const step = stepOf("connection");
-  assert.deepEqual(
-    [
-      every(inside(step), "div", "chline", "cur").map((l) => attr(l, "data-v")),
-      every(inside(step), "button")
-        .filter((b) => attr(b, "data-testid") === "connection-run")
-        .map((b) => said(b)),
-      [checks, writes, limits.value, fieldOf("pcm_rate")],
-    ],
-    [["usb"], [STATION_COPY.connection.check], [[], [], {}, ""]],
-  );
-});
-
-test("the Connection check's button is drawn only with the USB or I2S answer", async () => {
-  onConnection();
-  const unanswered = vcheck();
-  await tap(vradio("connection", "coax"));
-  const coax = vcheck();
-  assert.deepEqual([unanswered, coax], [undefined, undefined]);
-});
-
-test("the Connection check runs on its button for the copy's device and its answer sets the limits", async () => {
-  onConnection();
-  await tap(vradio("connection", "usb"));
-  const during = await tapHeld(vcheck, CONNECTION_ROUTE, ANNOUNCED);
-  assert.deepEqual(
-    [checks, during, printed("connection"), limits.value, fieldOf("pcm_rate"), fieldOf("sdm_rate")],
-    [
-      [{ at: CONNECTION_ROUTE, body: { backend: "alsa", device: DAC } }],
-      [STATION_COPY.connection.checking],
-      [STATION_COPY.connection.checking, STATION_COPY.connection.got],
-      { pcm: 8 * 48000, sdm: 128 * 48000 },
-      String(8 * 48000),
-      String(128 * 48000),
-    ],
-  );
-});
-
-test("a device that announced nothing fixes nothing, and clears the limits a earlier answer fixed", async () => {
-  onConnection();
-  await tap(vradio("connection", "toslink"));
-  await tap(vradio("connection", "usb"));
-  await tapHeld(vcheck, CONNECTION_ROUTE, null);
-  assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{}, String(2 * 48000)]);
-});
-
-/** The network station's device and the announcement the app holds for it. */
-const NAA_DEVICE = "naa.local/Dac";
-const NAA_ANNOUNCED = { device: NAA_DEVICE, pcm_rates: [44100, 48000, 352800], dsd_rates: [6144000] };
-
-/** Hold `caps` as the announcement the app holds, and put the copy on the network backend with its device. @param {Record<string, unknown>} caps */
-async function holding(caps) {
-  await seedReadings({
-    active_preset: { value: LOADED, readonly: true },
-    profiles: { value: { options: [{ value: "" }, { value: LOADED }] }, readonly: true },
-    device_caps: { value: caps, readonly: true },
-  });
-  setField("backend", "network");
-  setField("net_device", NAA_DEVICE);
-  page.value = "connection";
-}
-
-test("picking USB or I2S with the held announcement naming the station's device sets its limits and sends nothing", async () => {
-  await holding(NAA_ANNOUNCED);
-  await tap(vradio("connection", "usb"));
-  assert.deepEqual(
-    [checks, writes, limits.value, fieldOf("pcm_rate"), fieldOf("sdm_rate")],
-    [[], [], { pcm: 8 * 48000, sdm: 128 * 48000 }, String(8 * 48000), String(128 * 48000)],
-  );
-});
-
-test("picking USB or I2S with another device's announcement fixes no limits", async () => {
-  await holding({ ...NAA_ANNOUNCED, device: "naa.local/Other" });
-  await tap(vradio("connection", "usb"));
-  assert.deepEqual([checks, writes, limits.value], [[], [], {}]);
 });
 
 /** What each volume answer writes into the copy, as the daemon's file holds it. */
@@ -591,46 +393,4 @@ test("Hint 2 shows in place with its link, and the rest of it stays in a closed 
     [shown(String(STATION_COPY.volume.hint2[1])), closed, hasAttr(panel(), "hidden")],
     [true, [true, true], false],
   );
-});
-
-// --- a check answer that lands late ------------------------------------------------------------------------------
-
-/**
- * Tap `v` with the check's route held, run `meanwhile`, then answer the held check and let it land.
- *
- * @param {() => VNode | undefined} v  the tap that starts the check
- * @param {string} route
- * @param {unknown} answer
- * @param {() => Promise<void> | void} meanwhile  what the user does while the check is out
- */
-async function answerLate(v, route, answer, meanwhile) {
-  const held = heldReply();
-  answered[route] = held.reply;
-  const started = fireNow(v(), "onClick", {});
-  await reached(1);
-  await meanwhile();
-  held.answer(ok({ answer, readback: CHECKED }));
-  await started;
-  await quiesce(w);
-}
-
-test("a Connection answer that lands after another answer was picked writes nothing", async () => {
-  onConnection();
-  await tap(vradio("connection", "usb"));
-  await answerLate(vcheck, CONNECTION_ROUTE, ANNOUNCED, () => fireNow(vradio("connection", "coax"), "onClick", {}));
-  assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{ pcm: 4 * 48000, sdm: 64 * 48000 }, String(4 * 48000)]);
-});
-
-test("a Connection answer that lands after Discard writes nothing into the reset copy", async () => {
-  onConnection();
-  await tap(vradio("connection", "usb"));
-  await answerLate(vcheck, CONNECTION_ROUTE, ANNOUNCED, () => discardCopy());
-  assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{}, ""]);
-});
-
-test("a Connection answer that lands after another station was picked writes nothing into its copy", async () => {
-  onConnection();
-  await tap(vradio("connection", "usb"));
-  await answerLate(vcheck, CONNECTION_ROUTE, ANNOUNCED, () => pick(LOADED));
-  assert.deepEqual([limits.value, fieldOf("pcm_rate")], [{}, ""]);
 });

@@ -35,7 +35,7 @@ import {
 } from "../../../store/faceplate/builders/station.js";
 import { showBody } from "../../../store/faceplate/view.js";
 import { rowOptions } from "../../../store/faceplate/drawer.js";
-import { labelHead } from "../drawer/controls.js";
+import { labelHead, segButtons } from "../drawer/controls.js";
 import { MoreNote, seeMore } from "../SeeMore.js";
 import { CheckLines, ran } from "./StationChecks.js";
 import { DeviceStep, choiceLine, choiceRow, parts } from "./StationDevice.js";
@@ -122,10 +122,13 @@ function runConnection() {
   });
 }
 
+/** The DoP value the copy's DSD support setting is on at. */
+const DOP_ON = "1";
+
 /**
- * A Connection answer picked: it only selects. Coax and Toslink fix the limits themselves; USB or I2S takes them from the
- * held announcement when it names the copy's device, with the copy's any-DSD from its 48 kHz DSD answer, and fixes
- * none otherwise. The check runs on its button.
+ * A Connection answer picked: it only selects. Coax and Toslink fix the limits themselves, coax settling DSD64 via DoP
+ * and so writing DoP on; USB or I2S takes them from the held announcement when it names the copy's device, with the
+ * copy's any-DSD from its 48 kHz DSD answer, and fixes none otherwise. The check runs on its button.
  *
  * @param {string} v
  * @returns {void}
@@ -135,6 +138,7 @@ function pickConnection(v) {
   ask("connection", v);
   setLimits(v === "usb" ? (heldLimits() ?? {}) : limitsOf(v, TIERS));
   if (v === "usb") followDsdAt48k();
+  if (v === "coax") setField(backendKey("dop"), DOP_ON);
 }
 
 /** The Connection step's row: the wizard's three answers, and under USB or I2S the check's button and lines. */
@@ -160,6 +164,29 @@ function connectionRow() {
             `
           : null
       }
+    </div>
+  `;
+}
+
+/**
+ * One drawer row bound to the copy: the setting's label and its segment of options, the manual's paragraph beside it.
+ *
+ * @param {string} id  the row's id
+ * @param {string} key  the setting, as the daemon's form names it
+ */
+function copySegment(id, key) {
+  const { label, tooltip } = describe(schema[key], key);
+  const control = segButtons({
+    options: rowOptions(key),
+    value: truthy(fieldOf(key)) ? "1" : "0",
+    label,
+    off: false,
+    pick: (v) => setField(key, v),
+  });
+  return html`
+    <div class="drow" data-field=${id}>
+      <div class="ctl">${labelHead(label)} ${control}</div>
+      <div class="man"><p>${tooltip}</p></div>
     </div>
   `;
 }
@@ -254,7 +281,11 @@ const ROWS = {
   backend: backendRow,
   device: () => html`<${DeviceStep} />`,
   usb: usbRow,
-  connection: connectionRow,
+  connection: () => [
+    connectionRow(),
+    copySegment("dsd-dop", backendKey("dop")),
+    copySegment("dsd-anydsd", backendKey("anydsd")),
+  ],
   rates: () => html`<${RatesStep} />`,
   bits: () => html`<${BitsStep} />`,
   volume: volumeRow,
