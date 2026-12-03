@@ -178,8 +178,8 @@ const fixedLevel = () =>
     : labelIn(ISO_LEVELS, fieldOf("volume_fixed"));
 
 /**
- * Each step's answer as the copy holds it: an answer's own label, an option's label, a value with its unit, and Volume's
- * own reading. A step with no answer yet reads nothing.
+ * Each step's answer as the copy holds it: an answer's own label (Connection's without its line), an option's label, a
+ * value with its unit, and Volume's own reading. A step with no answer yet reads nothing.
  *
  * @type {Record<string, () => string>}
  */
@@ -187,7 +187,10 @@ const ANSWER = {
   name: () => typed.value,
   backend: () => labelIn(rowOptions("backend"), fieldOf("backend")),
   device: deviceAnswer,
-  connection: () => answerLabel(STATION_COPY.connection.answers, asked.value.connection),
+  connection: () => {
+    const labels = Object.entries(STATION_COPY.connection.answers).map(([v, a]) => [v, a.label]);
+    return answerLabel(Object.fromEntries(labels), asked.value.connection);
+  },
   ...formatReadings(fieldOf, { modes: MODES, pcm: PCM_RATES, sdm: DSD_RATES }),
   bits: () =>
     joined(fieldOf(backendKey("bits")), fieldOf("gain_comp") && `${fieldOf("gain_comp")} ${schema.gain_comp.unit}`),

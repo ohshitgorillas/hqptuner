@@ -165,11 +165,13 @@ function pickConnection(v) {
   if (v === "coax") setField(backendKey("dop"), DOP_ON);
 }
 
-/** The Connection step's row: the wizard's three answers, and under USB or I2S the check's button and lines. */
+/**
+ * The Connection step's row: the owner's three answers, each its label over its line, and under USB or I2S the check's
+ * button and lines.
+ */
 function connectionRow() {
   const cur = asked.value.connection ?? "";
-  const answers = /** @type {Record<string, string>} */ (STATION_COPY.connection.answers);
-  const lines = Object.keys(answers).map((v) => ({ v, label: answers[v] }));
+  const lines = Object.entries(STATION_COPY.connection.answers).map(([v, a]) => ({ v, ...a }));
   return html`
     <div class="drow drow-full pbchoice stchoice" data-field="connection">
       <div class="ctl">${labelHead(STATION_COPY.steps.connection.title)}</div>

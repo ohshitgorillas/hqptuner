@@ -333,7 +333,10 @@ test("what the station holds lists the nine steps by title, then Matrix profiles
 test("what the station holds reads an answered step's value beside its title", () => {
   askStep("connection", "usb");
   const rows = every(inside(one("div", "pbholds")), "button", "pbhold");
-  assert.equal(said(first(rows[STEP_IDS.indexOf("connection")], "span", "pa")), STATION_COPY.connection.answers.usb);
+  assert.equal(
+    said(first(rows[STEP_IDS.indexOf("connection")], "span", "pa")),
+    STATION_COPY.connection.answers.usb.label,
+  );
 });
 
 test("a hold's › opens its step", async () => {

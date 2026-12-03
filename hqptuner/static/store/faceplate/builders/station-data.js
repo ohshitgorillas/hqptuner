@@ -228,12 +228,12 @@ export const STATION_COPY = {
     bothGone: "both devices disappeared",
     neitherGone: "neither device went down",
   },
-  /** The Connection step: the wizard's three answers and the lines the 48k-family check prints. */
+  /** The Connection step: the owner's three answers, each a label over a line, and the lines the 48k-family check prints. */
   connection: {
     answers: {
-      usb: "USB or I2S/IIS",
-      coax: "AES/EBU or S/PDIF coaxial (4x PCM, DSD64 via DoP)",
-      toslink: "S/PDIF Toslink (2x PCM, no DSD)",
+      usb: { label: "USB or I2S/IIS", sub: "Up to 32x PCM or DSD2048, pending device limitations." },
+      coax: { label: "S/PDIF coaxial", sub: "Up to 4x PCM or DSD64 via DoP." },
+      toslink: { label: "S/PDIF Toslink", sub: "Up to 2x PCM" },
     },
     running: "Checking whether your hardware supports 48kHz-family DSD rates...",
     got: "Got it.",

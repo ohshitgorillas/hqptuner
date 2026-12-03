@@ -473,9 +473,9 @@ test("a step with no answer yet reads empty on the rail", async () => {
   assert.deepEqual(["connection", "rates", "bits", "volume"].map(railReading), ["", "", "", ""]);
 });
 
-test("Connection reads the label of the answer given", () => {
+test("Connection reads the label of the answer given, without its line", () => {
   ask("connection", "coax");
-  assert.equal(railReading("connection"), STATION_COPY.connection.answers.coax);
+  assert.equal(railReading("connection"), STATION_COPY.connection.answers.coax.label);
 });
 
 test("Volume reads Adjustable for Yes and Fixed with its level for No at −3 dB", () => {

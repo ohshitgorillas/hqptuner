@@ -126,14 +126,19 @@ function onConnection() {
   page.value = "connection";
 }
 
-test("the Connection step offers the wizard's three answers", () => {
+test("the Connection step offers the owner's three answers, each its label over its line", () => {
   onConnection();
+  const { usb, coax, toslink } = STATION_COPY.connection.answers;
   assert.deepEqual(
-    every(inside(stepOf("connection")), "div", "chline").map((l) => [attr(l, "data-v"), said(first(l, "span", "chn"))]),
+    every(inside(stepOf("connection")), "div", "chline").map((l) => [
+      attr(l, "data-v"),
+      said(first(l, "b")),
+      said(first(l, "span", "s")),
+    ]),
     [
-      ["usb", STATION_COPY.connection.answers.usb],
-      ["coax", STATION_COPY.connection.answers.coax],
-      ["toslink", STATION_COPY.connection.answers.toslink],
+      ["usb", usb.label, usb.sub],
+      ["coax", coax.label, coax.sub],
+      ["toslink", toslink.label, toslink.sub],
     ],
   );
 });
