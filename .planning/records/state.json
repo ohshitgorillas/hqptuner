@@ -3,25 +3,20 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 1,
-    "status": "planned",
-    "next": "/cad-execute 1",
-    "updated": "2026-12-03",
-    "plan": {
-      "k": 1,
-      "j": 1,
-      "name": "A save-password login stores the password"
-    }
+    "status": "executed",
+    "next": "/cad-verify 1",
+    "updated": "2026-12-03"
   },
   "phases": [
     {
       "n": 1,
       "name": "Saved password survives a restart",
       "description": "A login with save password ticked keeps its password across an HQPTuner restart, even on an install with no connection record yet",
-      "status": "planned",
+      "status": "executed",
       "plans": [
         {
           "file": "PLAN.md",
-          "finished": false
+          "finished": true
         }
       ]
     },
