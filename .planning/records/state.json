@@ -1,12 +1,34 @@
 {
   "layout": 1,
-  "cycleOpen": false,
+  "cycleOpen": true,
   "cursor": {
     "phase": 1,
     "status": "ready to plan",
-    "next": "/cad-phase add",
-    "updated": "2026-11-16"
+    "next": "/cad-context 1",
+    "updated": "2026-12-03"
   },
-  "phases": [],
+  "phases": [
+    {
+      "n": 1,
+      "name": "Saved password survives a restart",
+      "description": "A login with save password ticked keeps its password across an HQPTuner restart, even on an install with no connection record yet",
+      "status": "unplanned",
+      "plans": []
+    },
+    {
+      "n": 2,
+      "name": "Pinned host login",
+      "description": "A login on an install whose environment pins the host is not refused because the login screen holds another spelling of that address",
+      "status": "unplanned",
+      "plans": []
+    },
+    {
+      "n": 3,
+      "name": "One state folder setting",
+      "description": "One setting names a writable folder under which every store and the login key default, so an appliance points HQPTuner at one place",
+      "status": "unplanned",
+      "plans": []
+    }
+  ],
   "requirements": []
 }

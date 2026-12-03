@@ -6,9 +6,9 @@
 
 ## Active
 
-No cycle open.
+The open cycle holds phases 1 to 3, the Small Green Computer login fixes; their requirements are written when each phase is planned.
 
-Milestone v1.20.2 shipped WIN-01 and WIN-02; their rows are under `## Shipped`. `/cad-phase add` opens the next cycle.
+Milestone v1.20.2 shipped WIN-01 and WIN-02; their rows are under `## Shipped`.
 
 ## Shipped
 
