@@ -7,7 +7,7 @@ import { OVERVIEW } from "../../../model/builders/builder.js";
 import { STEP_IDS, backOf, limitsOf, nextOf, volumeAnswers } from "../../../model/builders/station.js";
 import { truthy } from "../../../lib/coerce.js";
 import { schema } from "../../../store/schema.js";
-import { ISO_LEVELS } from "../../../store/schema/options.js";
+import { ISO_LEVELS, MODES } from "../../../store/schema/options.js";
 import { describe } from "../../../store/prose.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
 import {
@@ -172,24 +172,36 @@ function connectionRow() {
  * One drawer row bound to the copy: the setting's label and its segment of options, the manual's paragraph beside it.
  *
  * @param {string} id  the row's id
- * @param {string} key  the setting, as the daemon's form names it
+ * @param {string} about  the setting's schema key, which its label and paragraph are read from
+ * @param {{ options: { value: unknown, label: string }[], value: string, pick: (v: string) => unknown }} seg  the
+ *   options, the one lit, and what a tap on another does
  */
-function copySegment(id, key) {
-  const { label, tooltip } = describe(schema[key], key);
-  const control = segButtons({
-    options: rowOptions(key),
-    value: truthy(fieldOf(key)) ? "1" : "0",
-    label,
-    off: false,
-    pick: (v) => setField(key, v),
-  });
+function copyRow(id, about, seg) {
+  const { label, tooltip } = describe(schema[about], about);
   return html`
     <div class="drow" data-field=${id}>
-      <div class="ctl">${labelHead(label)} ${control}</div>
+      <div class="ctl">${labelHead(label)} ${segButtons({ ...seg, label, off: false })}</div>
       <div class="man"><p>${tooltip}</p></div>
     </div>
   `;
 }
+
+/**
+ * The row of an on-or-off setting in the copy, as the drawer draws it.
+ *
+ * @param {string} id  the row's id
+ * @param {string} key  the setting, as the daemon's form names it
+ */
+const copySegment = (id, key) =>
+  copyRow(id, key, {
+    options: rowOptions(key),
+    value: truthy(fieldOf(key)) ? "1" : "0",
+    pick: (v) => setField(key, v),
+  });
+
+/** The Output mode step's row: the Output drawer's Output mode control over the copy's mode, PCM, SDM (DSD) and Auto. */
+const modeRow = () =>
+  copyRow("mode", "output_mode", { options: MODES, value: fieldOf("mode"), pick: (v) => setField("mode", v) });
 
 /** Auto headroom's values as the file writes them: off, -3 dB, -6 dB. */
 const LEVELS = ISO_LEVELS.map((o) => o.value);
@@ -286,6 +298,7 @@ const ROWS = {
     copySegment("dsd-dop", backendKey("dop")),
     copySegment("dsd-anydsd", backendKey("anydsd")),
   ],
+  mode: modeRow,
   rates: () => html`<${RatesStep} />`,
   bits: () => html`<${BitsStep} />`,
   volume: volumeRow,

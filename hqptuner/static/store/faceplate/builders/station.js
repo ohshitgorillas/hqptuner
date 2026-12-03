@@ -23,7 +23,7 @@ import { metadataValue, refreshReadings } from "../../core/readings.js";
 import { refreshLivePresets } from "../../live/presets.js";
 import { hydrateMatrixModes } from "../../matrix/mode.js";
 import { fixedVolumeMode } from "../../schema/gray.js";
-import { CUDA, DISCOVERY, DSD_RATES, ECORES, ISO_LEVELS, PCM_RATES } from "../../schema/options.js";
+import { CUDA, DISCOVERY, DSD_RATES, ECORES, ISO_LEVELS, MODES, PCM_RATES } from "../../schema/options.js";
 import { schema } from "../../schema.js";
 import { rowOptions } from "../drawer.js";
 import { cancelAsk, confirm, refused } from "./shell.js";
@@ -198,6 +198,7 @@ const ANSWER = {
   backend: () => labelIn(rowOptions("backend"), fieldOf("backend")),
   device: deviceAnswer,
   connection: () => answerLabel(STATION_COPY.connection.answers, asked.value.connection),
+  mode: () => labelIn(MODES, fieldOf("mode")),
   rates: () => joined(labelIn(PCM_RATES, fieldOf("pcm_rate")), labelIn(DSD_RATES, fieldOf("sdm_rate"))),
   bits: () =>
     joined(fieldOf(backendKey("bits")), fieldOf("gain_comp") && `${fieldOf("gain_comp")} ${schema.gain_comp.unit}`),

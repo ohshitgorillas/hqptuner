@@ -19,7 +19,7 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
 import { NEW } from "../../../../hqptuner/static/model/builders/builder.js";
-import { CUDA, DISCOVERY, ECORES, ISO_LEVELS } from "../../../../hqptuner/static/store/schema/options.js";
+import { CUDA, DISCOVERY, ECORES, ISO_LEVELS, MODES } from "../../../../hqptuner/static/store/schema/options.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
 import { answerAsk } from "../../../../hqptuner/static/store/faceplate/builders/shell.js";
 import { stations } from "../../../../hqptuner/static/store/faceplate/builders/snapshot.js";
@@ -483,6 +483,22 @@ test("Volume reads Adjustable for Yes and Fixed with its level for No at −3 dB
     [yes, railReading("volume")],
     [STATION_COPY.volume.reading?.adjustable, STATION_COPY.volume.reading?.fixed(ISO_LEVELS[1].label)],
   );
+});
+
+test("Output mode reads the label of the mode the copy holds", () => {
+  const read = MODES.map(({ value }) => {
+    setField("mode", value);
+    return railReading("mode");
+  });
+  assert.deepEqual(
+    read,
+    MODES.map(({ label }) => label),
+  );
+});
+
+test("Output mode reads empty while the copy holds no mode", async () => {
+  await pick(OTHER);
+  assert.equal(railReading("mode"), "");
 });
 
 test("Rates reads the PCM tier and the DSD tier the copy holds", () => {

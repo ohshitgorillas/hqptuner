@@ -19,7 +19,14 @@ import { BLOCK_WORDS } from "../../../../hqptuner/static/components/faceplate/bu
 import { StepPage } from "../../../../hqptuner/static/components/faceplate/builders/StationSteps.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
 import { runCheck } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
-import { fieldOf, page, setField, setLimits } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import {
+  fieldOf,
+  page,
+  pick,
+  setField,
+  setLimits,
+} from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import { MODES, MODE_CONTROL } from "../../../../hqptuner/static/store/schema/options.js";
 import { effective } from "../../../../hqptuner/static/store/resolve.js";
 import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { elements, attr, classes, hasAttr } from "../../support/markup.js";
@@ -27,7 +34,15 @@ import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isV, fire as fireNow } from "../../support/rendered/treewalk.js";
 import { fire } from "../../support/rendered/drawer-render.js";
 import { keyEvent, slider } from "../../support/rendered/outputdrawer.js";
-import { CHECKED, heard, openStation, said, stationReadings, stationWire } from "../../support/rendered/stationwire.js";
+import {
+  CHECKED,
+  LOADED,
+  heard,
+  openStation,
+  said,
+  stationReadings,
+  stationWire,
+} from "../../support/rendered/stationwire.js";
 import { fieldReading } from "../../support/readings.js";
 import { ok, quiesce } from "../../support/wire/wire.js";
 
@@ -43,6 +58,7 @@ const DOP_MAN = "How DSD reaches the DAC.";
 const BITS_MAN = "Where the DAC's noise floor sits.";
 const GAIN_MAN = "Evens the level between PCM and DSD.";
 const ANY_MAN = "Which DSD rate families the DAC takes.";
+const MODE_MAN = "Which format reaches the DAC.";
 
 /** @type {StagingWire} */
 let w;
@@ -57,6 +73,7 @@ beforeEach(async () => {
   metadata.value = {
     settings: {
       output: {
+        output_mode: { label: "Mode", tooltip: MODE_MAN },
         dop: { label: "DSD support", tooltip: DOP_MAN },
         dsd_48k: { label: "DSD rates", tooltip: ANY_MAN },
         dac_bits: { label: "DAC bits", tooltip: BITS_MAN },
@@ -261,4 +278,45 @@ test("a number typed into the PCM gain compensation box writes the copy", async 
   );
   await fireNow(box, "onChange", { currentTarget: { value: "-3" } });
   assert.equal(fieldOf("gain_comp"), "-3");
+});
+
+// --- the Output mode step -----------------------------------------------------------------------------------------
+
+/** The Output mode step's elements. */
+const modeStep = () => elements(render(html`<${StepPage} id="mode" />`));
+
+/** The Output mode step's option buttons, in order. */
+const modeButtons = () => every(modeStep(), "button").filter((b) => attr(b, "data-v") !== undefined);
+
+test("the Output mode step offers PCM, SDM (DSD) and Auto as the drawer labels them, with the manual's paragraph", () => {
+  page.value = "mode";
+  assert.deepEqual(
+    [modeButtons().map((b) => said(b)), said(first(every(modeStep(), "div", "drow")[0], "div", "man"))],
+    [MODE_CONTROL.map(({ label }) => label), MODE_MAN],
+  );
+});
+
+test("each pick on the Output mode step writes that mode into the copy as the daemon's form names it, sending nothing", async () => {
+  page.value = "mode";
+  const written = [];
+  for (let i = 0; i < MODES.length; i += 1) {
+    const options = /** @type {VNode[]} */ (renderTree(html`<${StepPage} id="mode" />`).seen).filter(
+      (v) => isV(v, "button") && v.props["data-v"] !== undefined,
+    );
+    await fireNow(options[i], "onClick", {});
+    await quiesce(w);
+    written.push(fieldOf("mode"));
+  }
+  assert.deepEqual([written, w.stages, heard.writes], [MODES.map(({ value }) => value), [], []]);
+});
+
+test("the Output mode step opens lit with the mode the station holds", async () => {
+  heard.saved = { mode: MODES[1].value };
+  await pick(LOADED);
+  await quiesce(w);
+  page.value = "mode";
+  assert.deepEqual(
+    every(modeStep(), "button", "on").map((b) => attr(b, "data-v")),
+    [MODES[1].value],
+  );
 });
