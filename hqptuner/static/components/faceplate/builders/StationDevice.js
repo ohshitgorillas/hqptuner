@@ -12,6 +12,7 @@ import {
   checkOf,
   clearChecks,
   include,
+  leaveBringUp,
   refreshDevices,
   toggleBringUp,
   wellView,
@@ -102,7 +103,7 @@ function refresh(id) {
   `;
 }
 
-/** The NAA bring-up, the wizard's text whole, with its own Refresh devices. */
+/** The NAA bring-up, the wizard's text whole, with its own Refresh devices and a Back to the page it was opened from. */
 function bringUpText() {
   const b = STATION_COPY.bringUp;
   return html`
@@ -118,6 +119,9 @@ function bringUpText() {
       <p>${parts(b.firewall)}</p>
       ${b.commands.map((c) => html`<p>${parts(c)}</p>`)}
       <p>${parts(b.fallback)}</p>
+      <div class="dact">
+        <button type="button" class="btn sm" data-testid="bring-up-back" onClick=${leaveBringUp}>${STATION_COPY.back}</button>
+      </div>
     </div>
   `;
 }

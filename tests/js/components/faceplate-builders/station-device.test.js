@@ -20,7 +20,13 @@ import { clearChecks } from "../../../../hqptuner/static/store/faceplate/builder
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
 import { DISCOVERY } from "../../../../hqptuner/static/store/schema/options.js";
 import { metadata } from "../../../../hqptuner/static/store/signals.js";
-import { bringUp, fieldOf, pick, setField } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import {
+  bringUp,
+  fieldOf,
+  page,
+  pick,
+  setField,
+} from "../../../../hqptuner/static/store/faceplate/builders/station.js";
 import { elements, attr, text, hasAttr } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
 import { every, inside, first, isEl, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
@@ -295,6 +301,14 @@ test("Refresh devices inside the bring-up is the same check as the Device step's
   await fireNow(inner, "onClick", {});
   await quiesce(w);
   assert.deepEqual(called, ["POST /api/station/checks/refresh-devices"]);
+});
+
+test("Back in the bring-up opened on the Device step returns to the Device step with the bring-up shut", async () => {
+  page.value = "device";
+  await fireNow(vtrigger(), "onClick", {});
+  const back = seen().find((v) => v.props?.["data-testid"] === "bring-up-back");
+  await fireNow(back, "onClick", {});
+  assert.deepEqual([page.value, bringUpCount()], ["device", 0]);
 });
 
 // --- the IPv6 row ---------------------------------------------------------------------------------------------------

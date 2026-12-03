@@ -147,16 +147,6 @@ export function show(id) {
 }
 
 /**
- * Open the NAA bring-up where the Device step shows it.
- *
- * @returns {void}
- */
-export function openBringUp() {
-  bringUp.value = true;
-  page.value = "device";
-}
-
-/**
  * The setting `suffix` of the backend the copy is on, e.g. `net_dop` on the network backend, `coreaudio_dop` on
  * CoreAudio; ALSA's where the backend owns no fields.
  *

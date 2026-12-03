@@ -18,6 +18,7 @@ import {
   driverLit,
   facts,
   followDsdAt48k,
+  openBringUp,
   pickBackend,
   pickDriver,
 } from "../../../store/faceplate/builders/station-checks.js";
@@ -30,7 +31,6 @@ import {
   fieldOf,
   heldLimits,
   included,
-  openBringUp,
   railReading,
   setField,
   setLimits,

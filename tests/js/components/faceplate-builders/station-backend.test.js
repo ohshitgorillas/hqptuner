@@ -23,6 +23,7 @@ import {
   save,
   setField,
 } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import { bringUpShown } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { attr } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
@@ -151,6 +152,13 @@ test("the Backend step carries the device line, whose here opens the NAA bring-u
   const shown = (said(stepOf("backend")) ?? "").includes(/** @type {string} */ (STATION_COPY.deviceLine[0]));
   await tap(seen(html`<${StepPage} id="backend" />`).find((v) => isV(v, "button", "seemore")));
   assert.deepEqual([shown, bringUp.value, page.value], [true, true, "device"]);
+});
+
+test("Back in the bring-up opened from the Backend step returns to Backend with the bring-up shut", async () => {
+  page.value = "backend";
+  await tap(seen(html`<${StepPage} id="backend" />`).find((v) => isV(v, "button", "seemore")));
+  await tap(seen(html`<${StepPage} id="device" />`).find((v) => v.props?.["data-testid"] === "bring-up-back"));
+  assert.deepEqual([page.value, bringUpShown()], ["backend", false]);
 });
 
 // --- WASAPI or ASIO -------------------------------------------------------------------------------------------------

@@ -13,7 +13,20 @@ import { groupDevices } from "../../../model/gauges/output.js";
 import { refreshReadings } from "../../core/readings.js";
 import { rowOptions } from "../drawer.js";
 import { STATION_COPY } from "./station-data.js";
-import { NETWORK, ask, asked, backendKey, bringUp, deviceField, fieldOf, held, included, setField } from "./station.js";
+import {
+  NETWORK,
+  ask,
+  asked,
+  backendKey,
+  bringUp,
+  deviceField,
+  fieldOf,
+  held,
+  included,
+  page,
+  setField,
+  show,
+} from "./station.js";
 
 /**
  * One check's state: `idle` before a tap, `running` with the lines the wizard prints, `done` with its verdict line, its
@@ -316,11 +329,38 @@ export async function refreshDevices() {
  */
 export const bringUpShown = () => bringUp.value ?? (fieldOf("backend") === NETWORK && listings().length === 0);
 
+/** The page the NAA bring-up was opened from, which its Back returns to. */
+const bringUpFrom = signal("device");
+
 /**
- * Open the bring-up if it is shut, shut it if it is open.
+ * Open the NAA bring-up where the Device step shows it, keeping the page it was opened from.
+ *
+ * @returns {void}
+ */
+export function openBringUp() {
+  bringUpFrom.value = page.value;
+  bringUp.value = true;
+  show("device");
+}
+
+/**
+ * Open the bring-up if it is shut, shut it if it is open; opened here, its Back returns to the Device step.
  *
  * @returns {void}
  */
 export function toggleBringUp() {
+  bringUpFrom.value = "device";
   bringUp.value = !bringUpShown();
+}
+
+/**
+ * Leave the bring-up by its Back: it shuts, and the page it was opened from shows, the Device step where it opened by
+ * itself.
+ *
+ * @returns {void}
+ */
+export function leaveBringUp() {
+  const from = bringUp.value ? bringUpFrom.value : "device";
+  bringUp.value = false;
+  show(from);
 }
