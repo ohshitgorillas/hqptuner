@@ -1,0 +1,21 @@
+{
+  "phase": "0",
+  "task": "enumerations-matrix-profiles",
+  "trigger": "risk_surface",
+  "discriminator": "63468fd7-5b07946c",
+  "round": 1,
+  "base": "63468fd7",
+  "head": "5b07946c",
+  "base_id": "63468fd7a0f66070b9cdca0b98eb4a8f88b347d2",
+  "head_id": "5b07946c9735931d4f8f8b0083efcc81f60aee02",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": []
+}
