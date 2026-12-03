@@ -78,7 +78,7 @@ The client stages pipeline rows only. The server's pending buffer derives their 
 
 ## Saving a station
 
-`PUT /api/preset/{name}` saves a station from the Station builder (`docs/spec/state.md` "Preset operations"). It sets no idle gate.
+`PUT /api/preset/{name}` saves a station from the Station Builder (`docs/spec/state.md` "Preset operations"). It sets no idle gate.
 
 The body is `{"source": <name>, "answers": {<config field>: <value>}, "hardware": {<engine attribute>: <value>}}`.
 
@@ -90,9 +90,9 @@ It answers 200 with `{"name": <name the station is kept under>, "restarted": <wh
 
 The refusals are `name_invalid` (a name the store refuses), `not_found` (a `source` the store does not hold), `invalid_input` (an answer that is not a config field, or an override that is not an `<engine>` attribute or is outside its domain), `daemon_read_failed` (the daemon's settings could not be read, or its restore failed), `daemon_write_failed` and `store_unwritable`. A refusal before the write changes nothing; a daemon failure during the restart leaves the station saved.
 
-## Station builder checks
+## Station Builder checks
 
-Four `POST` routes run the Station builder's checks on the daemon. They are `POST`, never `GET`: each rescans or restarts the daemon. None is refused and none waits for idle: each runs when called, whether or not something is playing, and sets no idle gate. Two checks called together run one after the other. A check never writes a station; its answer is the builder's to write into its own copy.
+Four `POST` routes run the Station Builder's checks on the daemon. They are `POST`, never `GET`: each rescans or restarts the daemon. None is refused and none waits for idle: each runs when called, whether or not something is playing, and sets no idle gate. Two checks called together run one after the other. A check never writes a station; its answer is the builder's to write into its own copy.
 
 - `POST /api/station/checks/refresh-devices` (no body) rescans the daemon's devices and answers `{"answer": [{"value", "label"}], "restored": <report>}`: the network listings the daemon then offers, in its order, an empty list being an answer. The rescan stops the engine, so the live settings it dropped are put back and `restored` is the live apply's readback report, or `null` when the engine's chain is unknown and there was nothing to put back. It costs a rescan.
 - `POST /api/station/checks/ipv6` with `{"naa": <listing>}` restarts the daemon on the network backend with IPv6 on and answers `{"answer": <bool>, "readback": {"restored": <bool>, "unrestored": [<field>]}}`. `answer` is true when the NAA stays listed, so the builder writes IPv6 on. The daemon is restored to the config it had and read back: `readback` names any field that does not read its before-value again. It costs two restarts.

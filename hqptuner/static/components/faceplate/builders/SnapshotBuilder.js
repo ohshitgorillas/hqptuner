@@ -60,12 +60,12 @@ function titleRow(e) {
   const s = stateNow({ dirty: staged.value.has(keyOf(cur.value)), ticked: e.stations.length > 0 });
   return html`
     <div class="sh btitle">
-      <span class="t">Snapshot builder</span>
+      <span class="t">Snapshot Builder</span>
       <span class="ln"></span>
       ${isNew ? null : html`<button type="button" class="btn sm" onClick=${askRemove}>Delete</button>`}
       <button type="button" class="btn sm" disabled=${s?.discardOff ?? true} onClick=${discard}>Discard</button>
       <button type="button" class="btn sm" disabled=${s?.saveOff ?? true} onClick=${() => saveEdit(e)}>Save</button>
-      <button type="button" class="round dx" aria-label="Close Snapshot builder" onClick=${() => showBody("chain")}>
+      <button type="button" class="round dx" aria-label="Close Snapshot Builder" onClick=${() => showBody("chain")}>
         ×
       </button>
     </div>

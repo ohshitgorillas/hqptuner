@@ -105,7 +105,7 @@ export function ProfileLine() {
         aria-pressed=${String(body.value === "profile")}
         onClick=${() => showBody("profile")}
       >
-        Profile builder
+        Profile Builder
       </button>
     </div>
   `;

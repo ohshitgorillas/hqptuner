@@ -38,7 +38,7 @@ import { EqStep } from "./ProfileEq.js";
 /** @typedef {{ v: string, label: string, man: string }} Line  one choice line: its value, name and paragraph */
 
 /** The close's accessible name. */
-const CLOSE_LABEL = "Close Profile builder";
+const CLOSE_LABEL = "Close Profile Builder";
 
 /** The walk's step ids, in order. */
 const IDS = PB_STEPS.map((s) => s.id);

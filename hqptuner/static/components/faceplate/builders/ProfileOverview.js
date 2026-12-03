@@ -45,10 +45,10 @@ import { restartMark } from "../drawer/controls.js";
 /** @typedef {import("../../../model/builders/builder.js").Ref} Ref */
 /** @typedef {import("../../../model/builders/builder.js").Line} Line */
 
-export const TITLE = "Profile builder";
+export const TITLE = "Profile Builder";
 export const NOUN = "Profile";
 export const NEW_LABEL = "New profile";
-const CLOSE = "Close Profile builder";
+const CLOSE = "Close Profile Builder";
 const NAME = "Name";
 const DIRTY = " •";
 const DELETE = "Delete";

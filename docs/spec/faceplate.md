@@ -23,7 +23,7 @@ The control set is **not enumerated in prose**.
 - **Matrix profile** = everything the matrix engine runs.
 
 ## Frame
-- **Header:** brand knob (the connection lamp: ring green Connected, amber Applying… with the pointer sweeping, red Unreachable; tap = connection settings) · HQPTUNER · Station · Snapshot tree-select · Station builder · Snapshot builder · gear.
+- **Header:** brand knob (the connection lamp: ring green Connected, amber Applying… with the pointer sweeping, red Unreachable; tap = connection settings) · HQPTUNER · Station · Snapshot tree-select · Station Builder · Snapshot Builder · gear.
 - **Engine row:** speed gauge + figure, input / output buffers (bars widen with the display: 102 / 130 / 240px at Compact / Normal / Expanded), Clipping and Apodizing lamps with counts (this track over total), then volume `−` | window | `+` at the right end.
 - **Body:** rail | page, with drawers over the page. The gear and the builders swap the whole body; header, engine row and bottom bar stay.
 - **Bottom bar:** Setting Switcher (or None). Target dropdown, then two slots. A slot's body makes it live; its ▾ opens its list. No A/B keys, no lamp. Slots show the full simplified name under Option style Simplified, and the engine name alone under Standard.
@@ -60,7 +60,7 @@ The control set is **not enumerated in prose**.
 - **Gray:** a reason line under the controls, from v1 copy.
   - Disclosure follows staged values, not applied ones, so it updates before Apply.
 - **One home per setting.** The documented exceptions are two-home pairs that stay in sync.
-- **Cross-references** (`Name ›`, accent): only where a line already names another place as its cause or fix and that place is out of sight. The copy never changes; the link carries the place's name. Never on alert lines, never in the Profile builder or the Station builder (their links move within the builders).
+- **Cross-references** (`Name ›`, accent): only where a line already names another place as its cause or fix and that place is out of sight. The copy never changes; the link carries the place's name. Never on alert lines, never in the Profile Builder or the Station Builder (their links move within the builders).
   - Matrix engine bypassed (Crossfeed, Loudness, DAC correction, DSP pipelines; Source's DSD meter state) → `Matrix engine ›`.
   - Volume: Fixed volume reason → `Level ›`; min = max = 0 reason → `Range ›`. Range bar → `Loudness ›`.
   - Speakers under Direct SDM → `DSD playback ›` (DSD Processing, SDM out).
@@ -76,7 +76,7 @@ The control set is **not enumerated in prose**.
 - **Select:** shows the value its owner holds, so a pick the owner does not take snaps back. An option its list marks unavailable shows grayed and cannot be picked. A value matching no option shows no option picked. The mouse wheel never changes it.
 - **Slider:** a track and a number box showing one value. The thumb moves only under a held pointer or a key pressed while it has focus, never under the wheel or a pointer passing over it. Each move and the release are reported, and the lane decides what a move writes (the compensation strength previews while dragging and commits on release, `crossfeed-compensation.md`).
 - **Staged row:** a row whose setting holds a staged edit carries the accent dot on its label, as its tab or title does for the drawer.
-- **Folded choice line:** where a choice folds its unpicked lines (Crossfeed; the Profile builder's choice steps), an unpicked line shows its name and, where it has one, a one-line summary, never its paragraph. A tap on it picks it.
+- **Folded choice line:** where a choice folds its unpicked lines (Crossfeed; the Profile Builder's choice steps), an unpicked line shows its name and, where it has one, a one-line summary, never its paragraph. A tap on it picks it.
 
 ## Page
 - Engaged stages only, in signal order. Fixed spacing (22px between sections); one `.fill` section takes the spare height.
@@ -86,7 +86,7 @@ The control set is **not enumerated in prose**.
 - Long option copy that would push the page off gives way with `… see more`.
 - **Sections:**
   - **Top of page:** Settings → Visual settings → Layout → Top of page:
-    - **Auto** (default): both. The spectrum takes the fill; the Matrix engine section folds to its header line (profile select + Profile builder after the hairline, no body) while the matrix engine is engaged, so a profile is one tap away (A/B flat vs EQ'd).
+    - **Auto** (default): both. The spectrum takes the fill; the Matrix engine section folds to its header line (profile select + Profile Builder after the hairline, no body) while the matrix engine is engaged, so a profile is one tap away (A/B flat vs EQ'd).
     - **Matrix profile:** the Matrix section at full size, no spectrum. Bypassed, there's no profile, so the spectrum.
     - **Spectrum:** the spectrum alone, no Matrix section.
     - Bypassed: no Matrix section in any mode (engaged stages only). The Setting Switcher's Matrix profile target is the other A/B home.
@@ -110,10 +110,10 @@ The control set is **not enumerated in prose**.
     Compact / Normal: slim, the spectrum strip beside the bars or a VU square as tall as the levels column, picked by the Meters switch (Levels | VU, default Levels), with Levels floor or VU reference after it following the pick (sparser axis labels when short), with a 148px floor (≈100px of plot) so the section never collapses under the sections below it; the option copy stays complete at every format (measured: pins on, Normal 116px of plot; pins off ≈210).
 
     No-stream states show v1's line in an empty glass well. DSD needs the matrix engine engaged (`Matrix engine ›`); engaging keeps the spectrum in place (Auto, Spectrum). Open: whether an engaged, do-nothing matrix alters a processed DSD path (undocumented); if it does, that line must say so. Source is always engaged and first in signal order, so the engaged-stages rule holds.
-  - **Matrix profile** (the page section; the rail stage stays Matrix engine): profile select + Profile builder, the description box (user text, ink-2), response plot. In Auto it folds to its header line (above); in Spectrum it's gone.
+  - **Matrix profile** (the page section; the rail stage stays Matrix engine): profile select + Profile Builder, the description box (user text, ink-2), response plot. In Auto it folds to its header line (above); in Spectrum it's gone.
   - **Resampling** and **Shaping:** one section each, as on the rail (one stage, one drawer, one section). Resampling's header carries Filter presets; its body is the 1x / Nx filter, no narrowing tags (narrowing shows only in the filter list). Shaping: modulator or dither.
   - **Chain picker** (1x / Nx filter, modulator, dither): opens its list (sheet or panel). Under Option style Simplified the glass reads family › variant at reading size, then the plain name (accent); under Standard it reads the engine name alone (accent). No marks, counts, step buttons or sibling strip.
-  - **No mode control on the page.** Output mode is the station's. Three homes, one live state: the Output drawer's Format tab (Output mode, PCM | SDM (DSD) | Auto, manual §4.2 in full), the Setting Switcher's Output mode target (slots centered, two spelled out plus Auto: `Pulse Code Modulation (PCM)` | `Sigma Delta Modulation (SDM)` / `aka DIRECT STREAM DIGITAL (DSD)` | `Auto`, no aka line) and the Station builder's Output mode step. Each offers Auto ([source]) beside PCM and SDM, though the manual warns it "usually leads to sub-optimal result" (manual §4.2); a daemon in Auto lights Auto.
+  - **No mode control on the page.** Output mode is the station's. Three homes, one live state: the Output drawer's Format tab (Output mode, PCM | SDM (DSD) | Auto, manual §4.2 in full), the Setting Switcher's Output mode target (slots centered, two spelled out plus Auto: `Pulse Code Modulation (PCM)` | `Sigma Delta Modulation (SDM)` / `aka DIRECT STREAM DIGITAL (DSD)` | `Auto`, no aka line) and the Station Builder's Output mode step. Each offers Auto ([source]) beside PCM and SDM, though the manual warns it "usually leads to sub-optimal result" (manual §4.2); a daemon in Auto lights Auto.
 - Volume has no section; its control is in the engine row. Output has none: the rail shows the format, the Output drawer sets it, and the output rate pin lives on the drawer's rate dial. HF filter has none when off.
 - Resampling and Shaping show the running chain only.
 
@@ -253,12 +253,12 @@ The control set is **not enumerated in prose**.
   - Display: descriptions, option style, apodizing indicator, dyslexic font, accent color.
   - Layout: top of page (Auto | Matrix profile | Spectrum; label and copy DRAFT), bottom bar (Setting Switcher | None; copy DRAFT, the owner's line named the old Volume option), hide stages from the chain (DSD Processing, Speakers, Crossfeed, Loudness, DAC correction; the row stacks its copy under the toggles).
 
-## Snapshot builder
+## Snapshot Builder
 - **Rail:** station folds (one open) with their snapshots, paged, + New snapshot.
 - **Head:** Name, Stations (multi-pick; Save writes to every ticked station), Delete · Discard · Save.
 - **Rows** in chain order: include | snapshot value | ← | live value; Use live settings.
 
-## Profile builder
+## Profile Builder
 - Edits a copy; nothing is heard until Save, which restarts the engine and runs the profile.
 - Opens on New profile from what's loaded, so a profile tuned by ear needs only a name and Save.
 - **Rail:** Overview + steps with their answers; tap to jump.
@@ -272,14 +272,14 @@ The control set is **not enumerated in prose**.
   - Drawer row grammar with the manual's copy, Back / Next; the last step's Review returns to the Overview.
   - Skipped steps say why. Values rows lay out two per line.
 
-## Station builder
-- The setup wizard's station walk (repo `docs/spec/wizard/wizard.md` §1–§1.7, §4), one station at a time, in the Profile builder's grammar. Edits a copy; Save writes the station. Saving the loaded station, or new Hardware answers, restarts the engine.
+## Station Builder
+- The setup wizard's station walk (repo `docs/spec/wizard/wizard.md` §1–§1.7, §4), one station at a time, in the Profile Builder's grammar. Edits a copy; Save writes the station. Saving the loaded station, or new Hardware answers, restarts the engine.
 - Wizard copy verbatim, `preset` renamed `station`. Agent copy ships only as the owner's approved wording.
 - **Rail:** Overview + steps with their answers (`Skipped` where a step doesn't apply); tap to jump, nothing forces the order. Every step reads its value in the rail and on the Overview's holds, built from words already approved: Connection and Volume read the label of the answer given, Rates the PCM tier and the DSD tier, DAC bits · Gain the bits and the gain with its unit, Hardware the CUDA offload and the E-core allocation in Settings' labels; a step with no answer yet reads empty. A skipped step prints no line saying why: the walk skips it, and its page shows only its title and Back / Next.
 - **A new station says once, up front, while the engine plays:** `Building a station restarts the engine several times. We recommend stopping playback first.` On the Overview and the first step of a New station only; nothing while idle and nothing for a saved station. It is a line, not a gate: nothing is disabled, nothing waits. The steps carry no cost lines.
 - **Overview:**
   - The wizard's intro beside the chain picture with the station's part lit (Volume, Output).
-  - What the station holds (› to each step), then Matrix profiles (› the Profile builder).
+  - What the station holds (› to each step), then Matrix profiles (› the Profile Builder).
   - Station (picker, every station + New station) / Name.
   - State line, Start from scratch / Change something / Delete (never the loaded station) / Discard / Save.
 - **Steps:** Name, Backend, Device, IPv6, Connection, USB listings, Rates, DAC bits · Gain, Volume, Hardware.

@@ -12,8 +12,8 @@
 
 /** The Station builder's titles, labels and questions. */
 export const STATION_COPY = {
-  title: "Station builder",
-  close: "Close Station builder",
+  title: "Station Builder",
+  close: "Close Station Builder",
   noun: "Station",
   newLabel: "New station",
   overview: "Overview",

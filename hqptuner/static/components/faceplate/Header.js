@@ -216,10 +216,10 @@ export function Header(/** @type {{ panel: import("../../store/connpanel.js").Co
         <${StationTree} />
       </div>
       <button type="button" class="btn hb" data-testid="station-builder" ...${bodyProps("station")}>
-        Station builder
+        Station Builder
       </button>
       <button type="button" class="btn hb" data-testid="snapshot-builder" ...${bodyProps("snapshots")}>
-        Snapshot builder
+        Snapshot Builder
       </button>
       <button
         type="button"
