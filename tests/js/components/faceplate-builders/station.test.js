@@ -384,7 +384,7 @@ test("the restart line shows nowhere past the first step, and nothing is switche
 });
 
 /** The test ids of the buttons that start a check: the only controls on a step that may send the daemon a write. */
-const CHECK_BUTTONS = ["refresh-devices", "bring-up-refresh", "usb-run", "ipv6-start", "connection-run", "dsd48-run"];
+const CHECK_BUTTONS = ["refresh-devices", "bring-up-refresh", "usb-run", "ipv6-start", "connection-run"];
 
 /** The handlers a person's tap, tick, typing or key reaches. */
 const HANDLERS = ["onClick", "onChange", "onInput", "onKeyDown"];

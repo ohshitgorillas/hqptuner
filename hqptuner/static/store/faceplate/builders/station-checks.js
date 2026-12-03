@@ -7,11 +7,12 @@
 import { signal } from "@preact/signals";
 import { api } from "../../../lib/api.js";
 import { failText } from "../../../lib/errtext.js";
+import { takes48kDsd } from "../../../model/builders/station.js";
 import { groupDevices } from "../../../model/gauges/output.js";
 import { refreshReadings } from "../../core/readings.js";
 import { rowOptions } from "../drawer.js";
 import { STATION_COPY } from "./station-data.js";
-import { DEVICE_FIELD, NETWORK, bringUp, deviceField, fieldOf, included, setField } from "./station.js";
+import { DEVICE_FIELD, NETWORK, bringUp, deviceField, fieldOf, held, included, setField } from "./station.js";
 
 /**
  * One check's state: `idle` before a tap, `running` with the lines the wizard prints, `done` with its verdict line, its
@@ -26,7 +27,7 @@ import { DEVICE_FIELD, NETWORK, bringUp, deviceField, fieldOf, included, setFiel
  * @property {string} why  the reason a refused call gives; empty otherwise
  */
 
-/** @typedef {"refresh" | "ipv6" | "usb" | "connection" | "dsd48"} Kind */
+/** @typedef {"refresh" | "ipv6" | "usb" | "connection"} Kind */
 
 /** @type {CheckState} */
 const IDLE = { phase: "idle", lines: [], verdict: "", answer: null, readback: null, why: "" };
@@ -60,11 +61,6 @@ const CHECKS = {
   connection: {
     call: api.checkConnection,
     running: [STATION_COPY.connection.checking],
-    verdict: () => STATION_COPY.connection.got,
-  },
-  dsd48: {
-    call: api.checkDsd48,
-    running: [STATION_COPY.connection.running],
     verdict: () => STATION_COPY.connection.got,
   },
 };
@@ -132,6 +128,20 @@ export async function runCheck(kind, body) {
     hold(kind, { phase: "failed", lines: running, why: failText(STATION_COPY.checkFailed, caught) });
     return true;
   }
+}
+
+/**
+ * Whether the copy's device takes 48 kHz-family DSD, read from the DSD rates already known: the Connection check's
+ * answer once it has landed, else the held announcement where it names the copy's device; "" while neither is known.
+ * Nothing is asked of the daemon for it.
+ *
+ * @returns {"yes" | "no" | "nothing" | ""}
+ */
+export function dsdAt48k() {
+  const check = checkOf("connection");
+  if (check.phase === "done") return takes48kDsd(/** @type {{ dsd_rates: number[] } | null} */ (check.answer));
+  const { caps, device } = held();
+  return caps?.device === device ? takes48kDsd(caps) : "";
 }
 
 /**

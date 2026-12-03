@@ -152,6 +152,21 @@ export const onUsbOrI2s = (caps, device) =>
 export const announcedLimits = (caps, device, tiers, dop) =>
   onUsbOrI2s(caps, device) ? limitsOf("usb", tiers, caps, dop) : null;
 
+/** DSD64 at the 48k base: every 48k-family DSD rate is a whole multiple of it. */
+const DSD64_48K = 64 * BASE;
+
+/**
+ * Whether a device takes 48 kHz-family DSD, from the DSD rates it announced: `yes` when one is a whole multiple of
+ * 48 kHz times 64, `no` when it announced DSD rates and none is, `nothing` when it announced none.
+ *
+ * @param {{ dsd_rates: number[] } | null} caps  the device's announcement
+ * @returns {"yes" | "no" | "nothing"}
+ */
+export function takes48kDsd(caps) {
+  if (!caps?.dsd_rates.length) return "nothing";
+  return caps.dsd_rates.some((hz) => hz % DSD64_48K === 0) ? "yes" : "no";
+}
+
 /**
  * The settings the Volume step's answers write, as the daemon's file holds them. Yes hands volume to the daemon's own
  * control: fixed volume off, range -60 to -3 dB, startup -40 dB. No fixes the volume with Auto headroom at -6 dB for

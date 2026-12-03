@@ -1,9 +1,9 @@
 // Rendered suite for hqptuner/static/components/faceplate/builders/StationRates.js: the Station builder's Rates step. The
 // rate dial is the drawer's own, given the builder's copy as its source: a pick writes the copy and never the shared
 // pending buffer, and the tiers beyond the limits the Connection answer fixed are hatched. Beneath it the station
-// backend's DSD support and DSD rates rows, bound to the copy. The 48k-family DSD check runs on its button, prints the
-// wizard's lines and then the block of what the hardware supports, its verdict as the block's 48kHz DSD line; a no takes
-// the 48k family out of the copy's DSD rates, a yes puts it in, and a device that announced nothing writes nothing.
+// backend's DSD support and DSD rates rows, bound to the copy. Once the device's DSD rates are known, from the Connection
+// check's answer or the held announcement naming the station's device, the block of what the hardware supports is
+// printed, its 48kHz DSD line read from those rates with no button and no request of its own.
 //
 // Driven at the wire, as station-steps.test.js is. Taps and keys are fired through the vnode seam. Every sentence
 // asserted is read from the copy module, never retyped.
@@ -18,7 +18,7 @@ import { html } from "../../../../hqptuner/static/lib/dom.js";
 import { BLOCK_WORDS } from "../../../../hqptuner/static/components/faceplate/builders/StationRates.js";
 import { StepPage } from "../../../../hqptuner/static/components/faceplate/builders/StationSteps.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
-import { clearChecks } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
+import { clearChecks, runCheck } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import {
   fieldOf,
   page,
@@ -46,7 +46,6 @@ const REAL_FETCH = env.fetch;
 
 const LOADED = "Day";
 const DAC = "hw:CARD=Dac,DEV=0";
-const DSD48_ROUTE = "/api/station/checks/dsd48";
 const CHECKED = { restored: true, unrestored: [] };
 const DOP_MAN = "How DSD reaches the DAC.";
 const BITS_MAN = "Where the DAC's noise floor sits.";
@@ -55,7 +54,7 @@ const ANY_MAN = "Which DSD rate families the DAC takes.";
 
 /** @type {StagingWire} */
 let w;
-/** What the 48k-family route answers; a test sets it. @type {import("../../support/wire/wire.js").FakeResponse | undefined} */
+/** What the check routes answer; a test sets it. @type {import("../../support/wire/wire.js").FakeResponse | undefined} */
 let answered;
 /** The checks' requests in arrival order. @type {{ at: string, body: unknown }[]} */
 let checks = [];
@@ -124,25 +123,11 @@ const tiersWith = (cls) =>
     .filter((e) => e.name === "g" && attr(e, "data-i") !== undefined && classes(e).includes(cls))
     .map((e) => attr(e, "data-i"));
 
-/** The vnode carrying test id `id`. @param {string} id */
-const vtest = (id) => seen().find((v) => v.props?.["data-testid"] === id);
-
 /** The vnode of the segment button of row `field` holding value `v`. @param {string} field @param {string} v */
 const vseg = (field, v) => {
   const row = seen().find((x) => isV(x, "div", "drow") && x.props["data-field"] === field);
   return descend(row).find((x) => x.type === "button" && x.props["data-v"] === v);
 };
-
-/**
- * Tap the 48k-family check's button with the daemon answering `answer`, and let the wire go quiet.
- *
- * @param {unknown} answer
- */
-async function runDsd48(answer) {
-  answered = ok({ answer, readback: CHECKED });
-  await fireNow(vtest("dsd48-run"), "onClick", {});
-  await quiesce(w);
-}
 
 test("a dial pick writes the builder's copy and never the shared pending buffer", async () => {
   const buffer = effective("pcm_rate");
@@ -189,47 +174,85 @@ test("a tap on a DSD support or DSD rates option writes the copy and nothing els
   assert.deepEqual([fieldOf("alsa_dop"), fieldOf("alsa_anydsd"), w.stages], ["1", DSD_RATE_FAMILIES[1].value, []]);
 });
 
-test("the 48k-family check runs on its button for the copy's backend and device and prints the wizard's lines", async () => {
-  await runDsd48("no");
-  assert.deepEqual(
-    [checks, every(step(), "p", "stline").map((p) => said(p))],
-    [
-      [{ at: DSD48_ROUTE, body: { backend: "alsa", device: DAC } }],
-      [STATION_COPY.connection.running, STATION_COPY.connection.got],
-    ],
-  );
-});
+/** A DSD64 rate of each family, in Hz. */
+const DSD64_44 = 64 * 44100;
+const DSD64_48 = 64 * 48000;
 
-test("no block is printed before the verdict", () => {
-  assert.deepEqual(every(step(), "ul", "stblock"), []);
-});
+/** The network station's device the held announcement names. */
+const NAA_DEVICE = "naa.local/Dac";
 
-test("after the verdict the wizard's block of what the hardware supports is printed, the verdict as its 48kHz DSD line", async () => {
-  await runDsd48("yes");
+/**
+ * Hold `caps` as the announcement the app holds, and put the copy on the network backend with its device.
+ *
+ * @param {Record<string, unknown>} caps
+ */
+async function holding(caps) {
+  await seedReadings({
+    active_preset: { value: LOADED, readonly: true },
+    profiles: { value: { options: [{ value: "" }, { value: LOADED }] }, readonly: true },
+    pcm_rate: fieldReading("384000"),
+    sdm_rate: fieldReading("12288000"),
+    device_caps: { value: caps, readonly: true },
+  });
+  setField("backend", "network");
+  setField("net_device", NAA_DEVICE);
+}
+
+/**
+ * Let the Connection check answer `answer` for the copy's device.
+ *
+ * @param {unknown} answer
+ */
+async function connectionAnswered(answer) {
+  answered = ok({ answer, readback: CHECKED });
+  await runCheck("connection", { backend: "alsa", device: DAC });
+  await quiesce(w);
+}
+
+/** The block's 48kHz DSD line as printed, or null while no block is. */
+function line48() {
   const block = every(step(), "ul", "stblock")[0];
-  const lines = every(inside(block), "li").map((l) => said(l) ?? "");
-  assert.deepEqual(
-    [lines.length, lines.map((l, i) => l.startsWith(STATION_COPY.rates.block[i])), lines[2].endsWith(BLOCK_WORDS.yes)],
-    [STATION_COPY.rates.block.length, STATION_COPY.rates.block.map(() => true), true],
-  );
+  return block ? said(every(inside(block), "li")[2]) : null;
+}
+
+/** What the block's 48kHz DSD line reads for `word`. @param {string} word */
+const reads = (word) => `${STATION_COPY.rates.block[2]}: ${word}`;
+
+test("no block is printed while no DSD rates are known", () => {
+  assert.equal(line48(), null);
 });
 
-test("a no takes the 48k family out of the copy's DSD rates and a yes puts it in", async () => {
-  setField("alsa_anydsd", DSD_RATE_FAMILIES[1].value);
-  await runDsd48("no");
-  const afterNo = fieldOf("alsa_anydsd");
-  await runDsd48("yes");
-  assert.deepEqual([afterNo, fieldOf("alsa_anydsd")], [DSD_RATE_FAMILIES[0].value, DSD_RATE_FAMILIES[1].value]);
-});
+/** @type {[string, unknown, string][]} */
+const CONNECTION_ANSWERS = [
+  ["a 48k-family DSD rate", { device: DAC, pcm_rates: [48000], dsd_rates: [DSD64_44, DSD64_48] }, BLOCK_WORDS.yes],
+  ["DSD rates, none of the 48k family", { device: DAC, pcm_rates: [48000], dsd_rates: [DSD64_44] }, BLOCK_WORDS.no],
+  ["nothing", null, BLOCK_WORDS.nothing],
+];
 
-test("a device that announced nothing writes nothing and says so on the block's 48kHz DSD line", async () => {
-  setField("alsa_anydsd", DSD_RATE_FAMILIES[1].value);
-  await runDsd48("nothing");
-  const lines = every(inside(every(step(), "ul", "stblock")[0]), "li").map((l) => said(l) ?? "");
-  assert.deepEqual(
-    [fieldOf("alsa_anydsd"), lines[2].endsWith(BLOCK_WORDS.nothing)],
-    [DSD_RATE_FAMILIES[1].value, true],
-  );
+for (const [what, answer, word] of CONNECTION_ANSWERS) {
+  test(`the Connection check answering ${what} prints the block, its 48kHz DSD line reading ${word}`, async () => {
+    await connectionAnswered(answer);
+    assert.equal(line48(), reads(word));
+  });
+}
+
+/** @type {[string, number[], string][]} */
+const HELD_ANNOUNCEMENTS = [
+  ["a 48k-family DSD rate", [DSD64_48], BLOCK_WORDS.yes],
+  ["DSD rates, none of the 48k family", [DSD64_44], BLOCK_WORDS.no],
+  ["no DSD rate", [], BLOCK_WORDS.nothing],
+];
+
+for (const [what, dsd, word] of HELD_ANNOUNCEMENTS) {
+  test(`the held announcement naming the station's device with ${what} prints the block reading ${word}, nothing sent`, async () => {
+    await holding({ device: NAA_DEVICE, pcm_rates: [48000, 352800], dsd_rates: dsd });
+    assert.deepEqual([line48(), checks, w.stages], [reads(word), [], []]);
+  });
+}
+
+test("the held announcement of another device prints no block", async () => {
+  await holding({ device: "naa.local/Other", pcm_rates: [48000, 352800], dsd_rates: [DSD64_48] });
+  assert.equal(line48(), null);
 });
 
 /** The wizard's known DAC bits values, as the manual lists them. */

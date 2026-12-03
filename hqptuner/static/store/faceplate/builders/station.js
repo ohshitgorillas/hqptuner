@@ -317,12 +317,14 @@ export async function pick(name) {
   limits.value = fixed;
 }
 
+/** The announcement the app holds, and the device it must name to be the copy's: the network device, none elsewhere. */
+export const held = () => ({
+  caps: /** @type {import("../../narrow/devicecaps.js").DeviceCaps | null} */ (metadataValue("device_caps")),
+  device: fieldOf("backend") === NETWORK ? fieldOf("net_device") : "",
+});
+
 /** The limits the held announcement fixes for the copy's device; null where it fixes none. */
-export const heldLimits = () => {
-  const caps = /** @type {import("../../narrow/devicecaps.js").DeviceCaps | null} */ (metadataValue("device_caps"));
-  const device = fieldOf("backend") === NETWORK ? fieldOf("net_device") : "";
-  return announcedLimits(caps, device, TIERS, truthy(fieldOf("net_dop")));
-};
+export const heldLimits = () => announcedLimits(held().caps, held().device, TIERS, truthy(fieldOf("net_dop")));
 
 /**
  * Open on the loaded station, else on New station when none is saved.

@@ -44,7 +44,6 @@ beforeEach(() => {
     "/api/station/checks/ipv6": ok({ answer: true, readback: CHECKED }),
     "/api/station/checks/usb-listings": ok({ answer: { device: "a" }, restored: null }),
     "/api/station/checks/connection": ok({ answer: null, readback: CHECKED }),
-    "/api/station/checks/dsd48": ok({ answer: "yes", readback: CHECKED }),
   };
   stagingWire({
     routes: (path, opts) => {
@@ -73,13 +72,11 @@ test("a tap calls the check's route once, with what the check is asked", async (
   await runCheck("ipv6", { naa: "naa: Dac" });
   await runCheck("usb", { backend: "network", first: "a", second: "b" });
   await runCheck("connection", { backend: "alsa", device: "hw:1" });
-  await runCheck("dsd48", { backend: "alsa", device: "hw:1" });
   assert.deepEqual(posts, [
     { at: "POST /api/station/checks/refresh-devices", body: null },
     { at: "POST /api/station/checks/ipv6", body: { naa: "naa: Dac" } },
     { at: "POST /api/station/checks/usb-listings", body: { backend: "network", first: "a", second: "b" } },
     { at: "POST /api/station/checks/connection", body: { backend: "alsa", device: "hw:1" } },
-    { at: "POST /api/station/checks/dsd48", body: { backend: "alsa", device: "hw:1" } },
   ]);
 });
 
@@ -134,11 +131,11 @@ test("a refused call ends in a failure that says why, and a later tap runs again
 
 test("a check is never held for another running: each tap calls its route", async () => {
   const held = heldReply();
-  answered["/api/station/checks/dsd48"] = held.reply;
-  const first = runCheck("dsd48", { backend: "alsa", device: "hw:1" });
-  const second = runCheck("dsd48", { backend: "alsa", device: "hw:1" });
+  answered["/api/station/checks/connection"] = held.reply;
+  const first = runCheck("connection", { backend: "alsa", device: "hw:1" });
+  const second = runCheck("connection", { backend: "alsa", device: "hw:1" });
   await reached(2);
-  held.answer(ok({ answer: "no", readback: CHECKED }));
+  held.answer(ok({ answer: null, readback: CHECKED }));
   await Promise.all([first, second]);
   assert.equal(posts.length, 2);
 });

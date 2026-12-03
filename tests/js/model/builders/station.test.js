@@ -22,6 +22,7 @@ import {
   onUsbOrI2s,
   openedAsks,
   volumeModeOf,
+  takes48kDsd,
 } from "../../../../hqptuner/static/model/builders/station.js";
 import { DSD_RATES, ISO_LEVELS, PCM_RATES } from "../../../../hqptuner/static/store/schema/options.js";
 
@@ -262,4 +263,16 @@ test("a station holding Auto lights the clipped question from its level, and Off
     ["manual", off],
   ].map(([mode, level]) => openedAsks({ mode, level, discovery: "", running: {} }, DISCOVERY_PAIR).clipped);
   assert.deepEqual(lit, ["no", "yes", undefined, undefined]);
+});
+
+test("48kHz DSD is yes for a DSD rate a whole multiple of 48 kHz times 64, no without one, not announced with none", () => {
+  assert.deepEqual(
+    [
+      takes48kDsd({ dsd_rates: [64 * 44100, 128 * 48000] }),
+      takes48kDsd({ dsd_rates: [64 * 44100, 128 * 44100] }),
+      takes48kDsd({ dsd_rates: [] }),
+      takes48kDsd(null),
+    ],
+    ["yes", "no", "nothing", "nothing"],
+  );
 });

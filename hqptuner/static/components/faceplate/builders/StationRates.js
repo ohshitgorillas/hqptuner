@@ -1,7 +1,7 @@
 // The Station builder's Rates step: the drawer's rate dial given the builder's copy as its source, with the limits the
 // Connection answer fixed as its hatch, then the station backend's DSD support and DSD rates rows with the manual's
-// paragraphs, bound to the copy. The 48k-family DSD check runs on its button and prints the wizard's block of what the
-// hardware supports, its verdict as the block's 48kHz DSD line. Nothing here reaches the shared pending buffer.
+// paragraphs, bound to the copy. Once the device's DSD rates are known the wizard's block of what the hardware supports
+// shows, its 48kHz DSD line read from those rates. Nothing here reaches the shared pending buffer or the daemon.
 
 import { html, TypedInput } from "../../../lib/dom.js";
 import { truthy } from "../../../lib/coerce.js";
@@ -11,22 +11,20 @@ import { schema } from "../../../store/schema.js";
 import { describe } from "../../../store/prose.js";
 import { DSD_RATES, PCM_RATES } from "../../../store/schema/options.js";
 import { RATE_LABEL } from "../../../store/ui/wirelabels.js";
-import { checkOf } from "../../../store/faceplate/builders/station-checks.js";
+import { dsdAt48k } from "../../../store/faceplate/builders/station-checks.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
-import { backendKey, deviceField, fieldOf, limits, setField } from "../../../store/faceplate/builders/station.js";
+import { backendKey, fieldOf, limits, setField } from "../../../store/faceplate/builders/station.js";
 import { rowOptions } from "../../../store/faceplate/drawer.js";
 import { grayLine, labelHead, segButtons } from "../drawer/controls.js";
 import { RateDial } from "../drawers/output/RateDial.js";
-import { CheckLines, ran } from "./StationChecks.js";
 
-/** The words the block prints for its 48kHz DSD and SDM lines, and the check's button. */
+/** The words the block prints for its 48kHz DSD and SDM lines. */
 export const BLOCK_WORDS = {
   yes: "yes",
   no: "no",
   nothing: "not announced",
   none: "None",
   dop: "via DoP",
-  check: "Check 48kHz DSD",
 };
 
 /**
@@ -65,27 +63,11 @@ const dialSource = () => ({ read: fieldOf, write: setField, limits: limits.value
 const tierLabel = (menu, key) => menu.find((o) => o.value === fieldOf(key))?.label ?? "";
 
 /**
- * The 48k-family DSD check run on the copy's device, its answer written as the copy's DSD rates: a no takes the 48k
- * family out, a yes puts it in, and a device that announced nothing writes nothing.
+ * The wizard's block of what the hardware supports, from the copy's answers and the 48 kHz DSD answer.
  *
- * @returns {Promise<void>}
+ * @param {{ answer: "yes" | "no" | "nothing" }} props
  */
-function runDsd48() {
-  const key = backendKey("anydsd");
-  const [without, ...rest] = rowOptions(key);
-  const body = { backend: fieldOf("backend"), device: fieldOf(deviceField()) };
-  return ran("dsd48", body, (verdict) => {
-    if (verdict === "no") setField(key, String(without.value));
-    if (verdict === "yes") setField(key, String(rest[rest.length - 1].value));
-  });
-}
-
-/** The block's 48kHz DSD value: the verdict as the check answered. */
-const dsd48Word = () =>
-  BLOCK_WORDS[/** @type {"yes" | "no" | "nothing"} */ (checkOf("dsd48").answer)] ?? BLOCK_WORDS.nothing;
-
-/** The wizard's block of what the hardware supports, from the copy's answers and the check's verdict. */
-function Block() {
+function Block({ answer }) {
   const sdm = tierLabel(DSD_RATES, "sdm_rate");
   const values = [
     tierLabel(PCM_RATES, "pcm_rate"),
@@ -94,7 +76,7 @@ function Block() {
       : truthy(fieldOf(backendKey("dop")))
         ? `${sdm} (${BLOCK_WORDS.dop})`
         : sdm,
-    dsd48Word(),
+    BLOCK_WORDS[answer],
     fieldOf(backendKey("bits")),
     fieldOf("gain_comp"),
   ];
@@ -106,20 +88,15 @@ function Block() {
   `;
 }
 
-/** The Rates step's rows: the dial, the two DSD rows, the 48k-family check and, after its verdict, the block. */
+/** The Rates step's rows: the dial, the two DSD rows and, once the device's DSD rates are known, the block. */
 export function RatesStep() {
+  const answer = dsdAt48k();
   return html`
     <div class="drow drow-full stdial" data-field="rates">
       <div class="ctl"><${RateDial} label=${RATE_LABEL} source=${dialSource()} /></div>
     </div>
     ${copySegment("dsd-dop", backendKey("dop"))} ${copySegment("dsd-anydsd", backendKey("anydsd"))}
-    <div class="drow drow-full" data-field="dsd48">
-      <div class="dact">
-        <button type="button" class="btn xs" data-testid="dsd48-run" onClick=${runDsd48}>${BLOCK_WORDS.check}</button>
-      </div>
-      <${CheckLines} kind="dsd48" />
-      ${checkOf("dsd48").phase === "done" ? html`<${Block} />` : null}
-    </div>
+    ${answer ? html`<div class="drow drow-full" data-field="block"><${Block} answer=${answer} /></div>` : null}
   `;
 }
 

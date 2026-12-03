@@ -295,8 +295,6 @@ export const api = {
     send("/api/station/checks/usb-listings", "POST", body),
   checkConnection: (/** @type {{ backend: string, device: string }} */ body) =>
     send("/api/station/checks/connection", "POST", body),
-  checkDsd48: (/** @type {{ backend: string, device: string }} */ body) =>
-    send("/api/station/checks/dsd48", "POST", body),
   autoeq: () => getJSON("/api/autoeq"),
   uploadFilter: (/** @type {File} */ file) => upload("/api/matrix/filter", "file", file),
   matrixProfile: (/** @type {string} */ name) => send("/api/matrix/profile", "POST", { name }),
