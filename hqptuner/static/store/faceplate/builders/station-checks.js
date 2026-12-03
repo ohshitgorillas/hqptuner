@@ -12,7 +12,17 @@ import { groupDevices } from "../../../model/gauges/output.js";
 import { refreshReadings } from "../../core/readings.js";
 import { rowOptions } from "../drawer.js";
 import { STATION_COPY } from "./station-data.js";
-import { DEVICE_FIELD, NETWORK, bringUp, deviceField, fieldOf, held, included, setField } from "./station.js";
+import {
+  DEVICE_FIELD,
+  NETWORK,
+  backendKey,
+  bringUp,
+  deviceField,
+  fieldOf,
+  held,
+  included,
+  setField,
+} from "./station.js";
 
 /**
  * One check's state: `idle` before a tap, `running` with the lines the wizard prints, `done` with its verdict line, its
@@ -142,6 +152,20 @@ export function dsdAt48k() {
   if (check.phase === "done") return takes48kDsd(/** @type {{ dsd_rates: number[] } | null} */ (check.answer));
   const { caps, device } = held();
   return caps?.device === device ? takes48kDsd(caps) : "";
+}
+
+/**
+ * Write the 48 kHz DSD answer as the copy's any-DSD setting: no takes the 48k family out, yes puts it in, and a device
+ * that announced nothing, or one whose DSD rates are not known, writes nothing.
+ *
+ * @returns {void}
+ */
+export function followDsdAt48k() {
+  const answer = dsdAt48k();
+  const key = backendKey("anydsd");
+  const [without, ...rest] = rowOptions(key);
+  if (answer === "no") setField(key, String(without.value));
+  if (answer === "yes") setField(key, String(rest[rest.length - 1].value));
 }
 
 /**

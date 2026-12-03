@@ -10,7 +10,12 @@ import { schema } from "../../../store/schema.js";
 import { ISO_LEVELS } from "../../../store/schema/options.js";
 import { describe } from "../../../store/prose.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
-import { clearChecks, disambiguatedNow, facts } from "../../../store/faceplate/builders/station-checks.js";
+import {
+  clearChecks,
+  disambiguatedNow,
+  facts,
+  followDsdAt48k,
+} from "../../../store/faceplate/builders/station-checks.js";
 import {
   TIERS,
   ask,
@@ -105,18 +110,22 @@ const usbRow = () => html`
 
 /**
  * The Connection check run on the copy's device, the limits written from what it announced, none when it announced
- * nothing.
+ * nothing, and the copy's any-DSD from its 48 kHz DSD answer.
  *
  * @returns {Promise<void>}
  */
 function runConnection() {
   const body = { backend: fieldOf("backend"), device: fieldOf(deviceField()) };
-  return ran("connection", body, (caps) => setLimits(limitsOf("usb", TIERS, caps, truthy(fieldOf(backendKey("dop"))))));
+  return ran("connection", body, (caps) => {
+    setLimits(limitsOf("usb", TIERS, caps, truthy(fieldOf(backendKey("dop")))));
+    followDsdAt48k();
+  });
 }
 
 /**
  * A Connection answer picked: it only selects. Coax and Toslink fix the limits themselves; USB or I2S takes them from the
- * held announcement when it names the copy's device, and fixes none otherwise. The check runs on its button.
+ * held announcement when it names the copy's device, with the copy's any-DSD from its 48 kHz DSD answer, and fixes
+ * none otherwise. The check runs on its button.
  *
  * @param {string} v
  * @returns {void}
@@ -125,6 +134,7 @@ function pickConnection(v) {
   clearChecks();
   ask("connection", v);
   setLimits(v === "usb" ? (heldLimits() ?? {}) : limitsOf(v, TIERS));
+  if (v === "usb") followDsdAt48k();
 }
 
 /** The Connection step's row: the wizard's three answers, and under USB or I2S the check's button and lines. */
