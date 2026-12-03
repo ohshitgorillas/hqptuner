@@ -45,6 +45,7 @@ import {
   ask,
   asked,
   limits,
+  backendKey,
 } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
 import { fieldReading, seedReadings } from "../../support/readings.js";
 import { stagingWire, ok, bad, quiesce } from "../../support/wire/wire.js";
@@ -88,6 +89,8 @@ const BACKENDS = [
   { value: "alsa", label: "ALSA" },
 ];
 const ALSA_DEVICES = [{ value: "hw:2", label: "USB Audio: Dac One" }];
+/** The devices the form lists for a macOS daemon's CoreAudio and a Windows daemon's WASAPI. */
+const LOCAL_DEVICES = { coreaudio: [{ value: "3", label: "Dac Two" }], wasapi: [{ value: "w1", label: "Dac Three" }] };
 
 /** The running engine's Hardware attributes, as GET /api/engine serves them. */
 const RUNNING_HARDWARE = {
@@ -114,6 +117,8 @@ const fieldsNow = () => ({
   profiles: { value: { options: [{ value: "" }, ...served.map((value) => ({ value }))] }, readonly: true },
   backend: fieldReading("alsa", { choices: BACKENDS }),
   alsa_device: fieldReading("hw:2", { choices: ALSA_DEVICES }),
+  coreaudio_device: fieldReading("", { choices: LOCAL_DEVICES.coreaudio }),
+  wasapi_device: fieldReading("", { choices: LOCAL_DEVICES.wasapi }),
 });
 
 /**
@@ -539,6 +544,20 @@ test("DAC bits · Gain reads the bits and the gain with its unit", () => {
   setField("alsa_bits", "24");
   setField("gain_comp", "-3");
   assert.equal(railReading("bits"), "24 · -3 dB");
+});
+
+test("a CoreAudio or WASAPI station reads its own device and DAC bits, and its DoP is that backend's", () => {
+  setField("alsa_bits", "16");
+  const read = /** @type {const} */ (["coreaudio", "wasapi"]).map((backend, i) => {
+    setField("backend", backend);
+    setField(`${backend}_device`, LOCAL_DEVICES[backend][0].value);
+    setField(`${backend}_bits`, ["24", "32"][i]);
+    return [railReading("device"), railReading("bits"), backendKey("dop")];
+  });
+  assert.deepEqual(read, [
+    ["Dac Two", "24", "coreaudio_dop"],
+    ["Dac Three", "32", "wasapi_dop"],
+  ]);
 });
 
 test("Hardware reads the CUDA offload and the E-core allocation in Settings' labels", async () => {

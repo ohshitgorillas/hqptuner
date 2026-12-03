@@ -26,6 +26,7 @@ import { hydrateMatrixModes } from "../../matrix/mode.js";
 import { fixedVolumeMode } from "../../schema/gray.js";
 import { CUDA, DISCOVERY, DSD_RATES, ECORES, ISO_LEVELS, MODES, PCM_RATES } from "../../schema/options.js";
 import { schema } from "../../schema.js";
+import { fieldOf as backendField } from "../../ui/backends.js";
 import { rowOptions } from "../drawer.js";
 import { cancelAsk, confirm, refused } from "./shell.js";
 import { home, stations } from "./snapshot.js";
@@ -42,9 +43,6 @@ export const stationError = opErrorText(station);
 
 /** The backend values the walk tells apart, as the daemon's form names them. */
 export const NETWORK = "network";
-
-/** The device field of each backend the walk writes a device for. */
-export const DEVICE_FIELD = { [NETWORK]: "net_device", alsa: "alsa_device" };
 
 /** IPv4, the Discovery option a New station starts on, and +IPv6, the one a kept IPv6 check writes. */
 export const [IPV4, IPV6] = DISCOVERY.map((o) => o.value);
@@ -159,15 +157,16 @@ export function openBringUp() {
 }
 
 /**
- * The setting `suffix` of the backend the copy is on: `net_dop` on the network backend, `alsa_dop` otherwise.
+ * The setting `suffix` of the backend the copy is on, e.g. `net_dop` on the network backend, `coreaudio_dop` on
+ * CoreAudio; ALSA's where the backend owns no fields.
  *
  * @param {string} suffix
  * @returns {string}
  */
-export const backendKey = (suffix) => `${fieldOf("backend") === NETWORK ? "net" : "alsa"}_${suffix}`;
+export const backendKey = (suffix) => backendField(fieldOf("backend"), suffix) || backendField("alsa", suffix);
 
-/** The device field of the backend the copy is on; empty where the backend lists no devices. */
-export const deviceField = () => /** @type {Record<string, string>} */ (DEVICE_FIELD)[fieldOf("backend")] ?? "";
+/** The device field of the backend the copy is on; empty where the backend owns no device. */
+export const deviceField = () => backendField(fieldOf("backend"), "device");
 
 /**
  * The name the device written in the copy goes by in its listing, else its value; empty with none written.
@@ -179,7 +178,7 @@ function deviceAnswer() {
   const value = key && fieldOf(key);
   if (!value) return "";
   const hit = rowOptions(key).find((o) => String(o.value) === value);
-  return hit ? deviceParts(key === DEVICE_FIELD[NETWORK] ? "network" : "alsa", String(hit.label)).main : value;
+  return hit ? deviceParts(fieldOf("backend") === NETWORK ? "network" : "alsa", String(hit.label)).main : value;
 }
 
 /** The level the copy fixes the volume at, as it reads: a Manual level with its unit, else Auto headroom's level. */

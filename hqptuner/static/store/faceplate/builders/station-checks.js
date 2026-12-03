@@ -12,17 +12,7 @@ import { groupDevices } from "../../../model/gauges/output.js";
 import { refreshReadings } from "../../core/readings.js";
 import { rowOptions } from "../drawer.js";
 import { STATION_COPY } from "./station-data.js";
-import {
-  DEVICE_FIELD,
-  NETWORK,
-  backendKey,
-  bringUp,
-  deviceField,
-  fieldOf,
-  held,
-  included,
-  setField,
-} from "./station.js";
+import { NETWORK, backendKey, bringUp, deviceField, fieldOf, held, included, setField } from "./station.js";
 
 /**
  * One check's state: `idle` before a tap, `running` with the lines the wizard prints, `done` with its verdict line, its
@@ -177,7 +167,7 @@ export function followDsdAt48k() {
 function listings() {
   const key = deviceField();
   const fresh = checkOf("refresh").answer;
-  if (key === DEVICE_FIELD[NETWORK] && Array.isArray(fresh)) return fresh;
+  if (fieldOf("backend") === NETWORK && Array.isArray(fresh)) return fresh;
   return key ? rowOptions(key).map((o) => ({ value: String(o.value), label: String(o.label) })) : [];
 }
 
@@ -199,7 +189,7 @@ function includedNow() {
 export function wellView() {
   const list = listings();
   const on = includedNow();
-  const kind = deviceField() === DEVICE_FIELD[NETWORK] ? "network" : "alsa";
+  const kind = fieldOf("backend") === NETWORK ? "network" : "alsa";
   return groupDevices(
     kind,
     list.map((l) => l.label),

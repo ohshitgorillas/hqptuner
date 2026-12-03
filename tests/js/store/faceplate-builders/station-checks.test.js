@@ -19,8 +19,9 @@ import {
   clearChecks,
   include,
   runCheck,
+  wellView,
 } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
-import { heldReply } from "../../support/readings.js";
+import { fieldReading, heldReply, seedReadings } from "../../support/readings.js";
 import { stagingWire, ok, bad } from "../../support/wire/wire.js";
 
 /** @typedef {import("../../support/wire/wire.js").FakeRequest} FakeRequest */
@@ -161,4 +162,22 @@ test("ticking a third listing unticks the earliest, so the latest two stay inclu
   setField("backend", "alsa");
   for (const listing of ["hw:1", "hw:2", "hw:3"]) include(listing, true);
   assert.deepEqual(included.value, ["hw:2", "hw:3"]);
+});
+
+test("a CoreAudio or WASAPI station lists that backend's devices, and its include box writes that backend's device", async () => {
+  await seedReadings({
+    alsa_device: fieldReading("", { choices: [{ value: "hw:1", label: "USB Audio: Dac One" }] }),
+    coreaudio_device: fieldReading("", { choices: [{ value: "3", label: "Dac Two" }] }),
+    wasapi_device: fieldReading("", { choices: [{ value: "w1", label: "Dac Three" }] }),
+  });
+  const seen = ["coreaudio", "wasapi"].map((backend) => {
+    setField("backend", backend);
+    const listed = wellView().flatMap((g) => g.rows.map((r) => r.value));
+    include(listed[0], true);
+    return [listed, answers.value[`${backend}_device`]];
+  });
+  assert.deepEqual(seen, [
+    [["3"], "3"],
+    [["w1"], "w1"],
+  ]);
 });
