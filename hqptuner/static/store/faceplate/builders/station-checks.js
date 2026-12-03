@@ -2,7 +2,8 @@
 // check runs its state names the running lines the wizard prints; when the answer lands it holds the verdict line, the
 // answer and the server's readback; a refused call ends in a failure that says why. A check writes nothing into the
 // builder's copy: each step decides what a verdict writes. No URL hash is read. The Device step's listings, which
-// Refresh devices answers, are here too, with whether the disambiguation check has run on the two included.
+// Refresh devices answers, are here too, with whether the disambiguation check has run on the two included, and what
+// the Backend step's answers write.
 
 import { signal } from "@preact/signals";
 import { api } from "../../../lib/api.js";
@@ -12,7 +13,7 @@ import { groupDevices } from "../../../model/gauges/output.js";
 import { refreshReadings } from "../../core/readings.js";
 import { rowOptions } from "../drawer.js";
 import { STATION_COPY } from "./station-data.js";
-import { NETWORK, backendKey, bringUp, deviceField, fieldOf, held, included, setField } from "./station.js";
+import { NETWORK, ask, asked, backendKey, bringUp, deviceField, fieldOf, held, included, setField } from "./station.js";
 
 /**
  * One check's state: `idle` before a tap, `running` with the lines the wizard prints, `done` with its verdict line, its
@@ -202,6 +203,59 @@ export function wellView() {
       on: on.includes(list[r.i].value),
     })),
   }));
+}
+
+/** The backends a device reached directly runs on, as the daemon's form names them. */
+const LOCAL = ["alsa", "coreaudio", "wasapi", "asio"];
+
+/** The two backends a Windows daemon offers, the one I don't know chooses first. */
+const WINDOWS = ["wasapi", "asio"];
+
+/** The local backends the daemon's form lists, in its order. */
+const locals = () =>
+  rowOptions("backend")
+    .map((o) => String(o.value))
+    .filter((b) => LOCAL.includes(b));
+
+/** Whether the direct answer asks which driver: the daemon's form lists both WASAPI and ASIO. */
+export const asksDriver = () => WINDOWS.every((b) => locals().includes(b));
+
+/**
+ * The Backend answer lit: the one picked, else the network answer for the network backend and the direct one for a
+ * local backend.
+ *
+ * @returns {string}
+ */
+export function backendLit() {
+  const backend = fieldOf("backend");
+  return asked.value.backend ?? (backend === NETWORK ? NETWORK : LOCAL.includes(backend) ? "direct" : "");
+}
+
+/** The driver answer lit: the one picked, else the WASAPI or ASIO backend the copy holds. */
+export const driverLit = () => asked.value.driver ?? (WINDOWS.includes(fieldOf("backend")) ? fieldOf("backend") : "");
+
+/**
+ * A Backend answer picked: the network answer writes the network backend, the direct one the local backend the daemon's
+ * form lists, or asks which where it lists both WASAPI and ASIO. Nothing is sent to the daemon.
+ *
+ * @param {string} v
+ * @returns {void}
+ */
+export function pickBackend(v) {
+  ask("backend", v);
+  if (v === NETWORK) setField("backend", NETWORK);
+  else if (!asksDriver()) setField("backend", locals()[0] ?? "");
+}
+
+/**
+ * A driver answer picked: ASIO writes ASIO; WASAPI and I don't know write WASAPI. Nothing is sent to the daemon.
+ *
+ * @param {string} v
+ * @returns {void}
+ */
+export function pickDriver(v) {
+  ask("driver", v);
+  setField("backend", v === "asio" ? "asio" : "wasapi");
 }
 
 /** The most listings the Device step includes: the two the disambiguation check compares. */

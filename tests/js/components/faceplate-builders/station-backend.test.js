@@ -16,7 +16,13 @@ import assert from "node:assert/strict";
 import { html } from "../../../../hqptuner/static/lib/dom.js";
 import { StepPage } from "../../../../hqptuner/static/components/faceplate/builders/StationSteps.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
-import { fieldOf, save, setField } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import {
+  bringUp,
+  fieldOf,
+  page,
+  save,
+  setField,
+} from "../../../../hqptuner/static/store/faceplate/builders/station.js";
 import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { attr } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
@@ -139,6 +145,12 @@ test("on a macOS daemon the direct answer writes CoreAudio, Device lists CoreAud
   await quiesce(w);
   const sent = /** @type {{ answers: Record<string, string> }} */ (saves[0]).answers;
   assert.deepEqual([sent.backend, sent.coreaudio_device], ["coreaudio", CORE_DEVICES[0].value]);
+});
+
+test("the Backend step carries the device line, whose here opens the NAA bring-up", async () => {
+  const shown = (said(stepOf("backend")) ?? "").includes(/** @type {string} */ (STATION_COPY.deviceLine[0]));
+  await tap(seen(html`<${StepPage} id="backend" />`).find((v) => isV(v, "button", "seemore")));
+  assert.deepEqual([shown, bringUp.value, page.value], [true, true, "device"]);
 });
 
 // --- WASAPI or ASIO -------------------------------------------------------------------------------------------------

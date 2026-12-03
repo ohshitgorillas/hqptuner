@@ -11,13 +11,17 @@ import { ISO_LEVELS, MODES } from "../../../store/schema/options.js";
 import { describe } from "../../../store/prose.js";
 import { STATION_COPY } from "../../../store/faceplate/builders/station-data.js";
 import {
+  asksDriver,
+  backendLit,
   clearChecks,
   disambiguatedNow,
+  driverLit,
   facts,
   followDsdAt48k,
+  pickBackend,
+  pickDriver,
 } from "../../../store/faceplate/builders/station-checks.js";
 import {
-  NETWORK,
   TIERS,
   ask,
   asked,
@@ -44,7 +48,7 @@ import { HardwareStep } from "./StationHardware.js";
 import { RestartNotice } from "./StationOverview.js";
 import { BitsStep, RatesStep } from "./StationRates.js";
 
-/** The Name step's row: the name window over the copy's Name, beside the wizard's tips and its device line. */
+/** The Name step's row: the name window over the copy's Name, beside the wizard's tips. */
 const nameRow = () => html`
   <div class="drow" data-field="name">
     <div class="ctl">
@@ -63,79 +67,43 @@ const nameRow = () => html`
     </div>
     <div class="man">
       <p>${parts(STATION_COPY.nameTips)}</p>
-      <p>${parts(STATION_COPY.deviceLine, openBringUp)}</p>
     </div>
   </div>
 `;
 
-/** The backends a device reached directly runs on, as the daemon's form names them. */
-const LOCAL = ["alsa", "coreaudio", "wasapi", "asio"];
-
-/**
- * The Backend answer `backend` lights: the network answer for the network backend, the direct one for a local backend.
- *
- * @param {string} backend
- * @returns {string}
- */
-const backendAnswer = (backend) => (backend === NETWORK ? NETWORK : LOCAL.includes(backend) ? "direct" : "");
-
-/** The two backends a Windows daemon offers, the one I don't know chooses first. */
-const WINDOWS = ["wasapi", "asio"];
-
-/** The local backends the daemon's form lists, in its order. */
-const locals = () =>
-  rowOptions("backend")
-    .map((o) => String(o.value))
-    .filter((b) => LOCAL.includes(b));
-
-/** Whether the direct answer asks which driver: the daemon's form lists both WASAPI and ASIO. */
-const asksDriver = () => WINDOWS.every((b) => locals().includes(b));
-
-/**
- * A Backend answer picked: the network answer writes the network backend, the direct one the local backend the daemon's
- * form lists, or asks which where it lists both WASAPI and ASIO. Nothing is sent to the daemon.
- *
- * @param {string} v
- * @returns {void}
- */
-function pickBackend(v) {
-  ask("backend", v);
-  if (v === NETWORK) setField("backend", NETWORK);
-  else if (!asksDriver()) setField("backend", locals()[0] ?? "");
-}
-
-/**
- * A driver answer picked: ASIO writes ASIO; WASAPI and I don't know write WASAPI. Nothing is sent to the daemon.
- *
- * @param {string} v
- * @returns {void}
- */
-function pickDriver(v) {
-  ask("driver", v);
-  setField("backend", v === "asio" ? "asio" : "wasapi");
-}
-
 /** The driver question: WASAPI, ASIO and I don't know, the copy's driver lit, the owner's line under them. */
 function driverRow() {
   const { question, answers, note } = STATION_COPY.driver;
-  const held = fieldOf("backend");
-  const cur = asked.value.driver ?? (WINDOWS.includes(held) ? held : "");
   const lines = Object.entries(answers).map(([v, label]) => ({ v, label }));
-  return choiceRow({ id: "driver", label: question, lines, cur, man: note, pick: pickDriver });
+  return choiceRow({ id: "driver", label: question, lines, cur: driverLit(), man: note, pick: pickDriver });
 }
 
 /**
- * The Backend step's row: the wizard's two answers, each over the backends it covers, the copy's backend lit, and
- * under the direct answer the driver question where the daemon offers both WASAPI and ASIO.
+ * The wizard's line on a device that is not up yet, whose `here` opens the NAA bring-up. Its last word, `here` and the
+ * period are held on one line, so the period never wraps alone.
+ */
+function deviceLine() {
+  const [lead, ...end] = STATION_COPY.deviceLine;
+  const text = /** @type {string} */ (lead);
+  const cut = text.trimEnd().lastIndexOf(" ") + 1;
+  return html`
+    <p>${text.slice(0, cut)}<span class="stkeep">${text.slice(cut)}${parts(end, openBringUp)}</span></p>
+  `;
+}
+
+/**
+ * The Backend step's row: the wizard's two answers, each over the backends it covers, the copy's backend lit, under
+ * the direct answer the driver question where the daemon offers both WASAPI and ASIO, and the wizard's device line.
  */
 function backendRow() {
   const { label } = describe(schema.backend, "backend");
-  const lit = asked.value.backend ?? backendAnswer(fieldOf("backend"));
+  const lit = backendLit();
   const lines = Object.entries(STATION_COPY.backends).map(([v, a]) => ({ v, ...a }));
   return html`
     <div class="drow drow-full pbchoice stchoice" data-field="backend">
       ${choiceRow({ id: "backend", label, lines, cur: lit, man: "", pick: (v) => (v === lit ? undefined : pickBackend(v)) })}
       ${lit === "direct" && asksDriver() ? driverRow() : null}
+      <div class="man">${deviceLine()}</div>
     </div>
   `;
 }

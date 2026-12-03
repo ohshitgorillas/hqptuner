@@ -19,13 +19,7 @@ import { StationPage, StationRail } from "../../../../hqptuner/static/components
 import { StepPage } from "../../../../hqptuner/static/components/faceplate/builders/StationSteps.js";
 import { OVERVIEW } from "../../../../hqptuner/static/model/builders/builder.js";
 import { STATION_COPY } from "../../../../hqptuner/static/store/faceplate/builders/station-data.js";
-import {
-  bringUp,
-  fieldOf,
-  page,
-  setField,
-  typed,
-} from "../../../../hqptuner/static/store/faceplate/builders/station.js";
+import { fieldOf, page, setField, typed } from "../../../../hqptuner/static/store/faceplate/builders/station.js";
 import { include } from "../../../../hqptuner/static/store/faceplate/builders/station-checks.js";
 import { metadata } from "../../../../hqptuner/static/store/signals.js";
 import { body, openPopover } from "../../../../hqptuner/static/store/faceplate/view.js";
@@ -186,18 +180,14 @@ test("the Name step holds the name window over the copy's Name, and typing reach
   assert.deepEqual([shown, typed.value], ["Den", "Study"]);
 });
 
-test("the Name step shows the wizard's tips and its device line, whose here opens the NAA bring-up", async () => {
+test("the Name step shows the wizard's tips and no device line", () => {
   const man = said(first(stepOf("name"), "div", "man")) ?? "";
-  const here = seen(html`<${StepPage} id="name" />`).find((v) => isV(v, "button", "seemore"));
-  await tap(here);
   assert.deepEqual(
     [
       man.includes(/** @type {string} */ (STATION_COPY.nameTips[1])),
       man.includes(/** @type {string} */ (STATION_COPY.deviceLine[0])),
-      bringUp.value,
-      page.value,
     ],
-    [true, true, true, "device"],
+    [true, false],
   );
 });
 
