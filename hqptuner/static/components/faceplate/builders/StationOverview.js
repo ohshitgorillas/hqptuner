@@ -1,5 +1,6 @@
-// The Station builder's overview page: the title row with ×, the owner's greeting and what the station holds beside the chain
-// picture with the station's part lit, Matrix profiles, the restart line of a new station while the engine plays, the Station picker, the name window, the confirm line and the foot
+// The Station builder's overview page: the title row with ×, and the restart line of a new station while the engine
+// plays; the owner's greeting and what the station holds beside the chain picture with the station's part lit; Matrix
+// profiles with the HQPTuner Tips line beside it; the Station picker, the name window, the confirm line and the foot
 // with the state line, Start from scratch, Change something, Delete (offered only for a saved station other than the
 // loaded one), Discard and Save.
 
@@ -27,6 +28,7 @@ import { railNow, railStages } from "../../../store/faceplate/chain.js";
 import { enginePlaying } from "../../../store/signals.js";
 import { showBody } from "../../../store/faceplate/view.js";
 import { restartMark } from "../drawer/controls.js";
+import { parts } from "./StationDevice.js";
 
 const SHUT = "×";
 const GO = "›";
@@ -37,11 +39,12 @@ const STATION_STAGES = ["volume", "output"];
 /** The name the station picked goes by: its own, none for New station. */
 export const shownName = () => (picked.value === NEW ? "" : picked.value);
 
-/** The title row: the builder's name and its ×. */
+/** The title row: the builder's name, the restart line where it applies, and its ×. */
 function titleRow() {
   return html`
     <div class="sh btitle">
       <span class="t">${STATION_COPY.title}</span>
+      <${RestartNotice} />
       <span class="ln"></span>
       <button type="button" class="round dx" aria-label=${STATION_COPY.close} onClick=${() => showBody("chain")}>
         ${SHUT}
@@ -84,14 +87,20 @@ function holdRow(cls, title, value, onClick) {
   `;
 }
 
-/** The holds: one row per step with its reading, then Matrix profiles opening the Profile builder, in two columns so the page fits. */
+/**
+ * The holds: one row per step with its reading, in two columns so the page fits, then Matrix profiles opening the
+ * Profile builder with the HQPTuner Tips line beside it.
+ */
 function holds() {
   return html`
     <div class="pbholds">
       <div class="pbhh">${STATION_COPY.holds}</div>
       <div class="strows">
         ${STEP_IDS.map((id) => holdRow("pbhold", STATION_COPY.steps[id].title, railReading(id), () => show(id)))}
+      </div>
+      <div class="stmx">
         ${holdRow("pbhold pbpl", STATION_COPY.matrix, "", () => showBody("profile"))}
+        <p class="sttip">${parts(STATION_COPY.nameTips)}</p>
       </div>
     </div>
   `;
@@ -193,15 +202,18 @@ function foot() {
   `;
 }
 
-/** The overview: the title row, the greeting and the holds beside the chain picture, then which station and its name, the confirm line and the foot. */
+/**
+ * The overview: the title row, the greeting and the holds beside the chain picture, Matrix profiles with the Tips line
+ * across the page under them, then which station and its name, the confirm line and the foot.
+ */
 export function StationOverview() {
   return html`
     <div class="pbov stov">
       ${titleRow()}
-      <${RestartNotice} />
       <div class="pbovtop">
         <div class="pbovl">
-          ${STATION_COPY.greeting.map((p) => html`<p class="pbintro">${p}</p>`)} ${holds()}
+          <div class="stgreet">${STATION_COPY.greeting.map((p) => html`<p class="pbintro">${p}</p>`)}</div>
+          ${holds()}
         </div>
         ${chainPicture()}
       </div>

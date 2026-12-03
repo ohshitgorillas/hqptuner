@@ -180,14 +180,14 @@ test("the Name step holds the name window over the copy's Name, and typing reach
   assert.deepEqual([shown, typed.value], ["Den", "Study"]);
 });
 
-test("the Name step shows the wizard's tips and no device line", () => {
-  const man = said(first(stepOf("name"), "div", "man")) ?? "";
+test("the Name step shows neither the HQPTuner Tips line nor the device line", () => {
+  const shown = said(stepOf("name")) ?? "";
   assert.deepEqual(
     [
-      man.includes(/** @type {string} */ (STATION_COPY.nameTips[1])),
-      man.includes(/** @type {string} */ (STATION_COPY.deviceLine[0])),
+      shown.includes(/** @type {string} */ (STATION_COPY.nameTips[1])),
+      shown.includes(/** @type {string} */ (STATION_COPY.deviceLine[0])),
     ],
-    [true, false],
+    [false, false],
   );
 });
 

@@ -48,7 +48,7 @@ import { HardwareStep } from "./StationHardware.js";
 import { RestartNotice } from "./StationOverview.js";
 import { BitsStep, RatesStep } from "./StationRates.js";
 
-/** The Name step's row: the name window over the copy's Name, beside the wizard's tips. */
+/** The Name step's row: the name window over the copy's Name. */
 const nameRow = () => html`
   <div class="drow" data-field="name">
     <div class="ctl">
@@ -64,9 +64,6 @@ const nameRow = () => html`
           onInput=${(/** @type {Event} */ ev) => setName(/** @type {HTMLInputElement} */ (ev.currentTarget).value)}
         />
       </label>
-    </div>
-    <div class="man">
-      <p>${parts(STATION_COPY.nameTips)}</p>
     </div>
   </div>
 `;

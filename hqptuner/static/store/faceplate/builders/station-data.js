@@ -108,7 +108,7 @@ export const STATION_COPY = {
       guide: "Does your hardware have either of the following?",
     },
   }),
-  /** The Name step: the wizard's tips, and its line on a device that is not up yet, whose `here` opens the bring-up. */
+  /** The wizard's tips, beside Matrix profiles on the Overview, and its line on a device that is not up yet, whose `here` opens the bring-up. */
   nameTips: /** @type {Para} */ ([
     { b: "HQPTuner Tips" },
     ': if you are adding a headphone setup with multiple headphones, each with a distinct EQ profile, you can add those later as separate "matrix profiles" under the same station. There\'s no need to create a different station per headphone/EQ profile.',

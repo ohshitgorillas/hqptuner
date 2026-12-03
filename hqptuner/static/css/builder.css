@@ -241,13 +241,27 @@ input.vfd.pq.peqq{width:100%;height:var(--ctl-h-sm);font-size:var(--fs-4);text-a
 .stblock{grid-column:1/-1;margin:var(--sp-4) 0;padding-left:var(--sp-9);font-family:var(--f-mono);font-size:var(--fs-3);color:var(--ink)}
 .stknown{margin:0 var(--sp-3) var(--sp-2) 0}
 
-/* Station builder overview: the holds run in two columns and the long intro reads a size down, so the page fits the plate at every format. */
+/* Station builder overview: the holds run in two columns and the long greeting reads a size down, so the page fits the plate at every format. */
 .stov .pbintro{font-size:var(--fs-4);line-height:1.35}
-.stov .pbovl{gap:var(--sp-4)}
 .stov .pbsavebox{margin-top:var(--sp-5);padding-top:var(--sp-4)}
 .stov .strows{column-count:2;column-gap:var(--sp-10)}
 .stov .pbhold{grid-template-columns:var(--chn-w) minmax(0,1fr) var(--sp-7);padding:var(--sp-2) 0;break-inside:avoid}
 .stov .pbhold.pbpl{margin-top:0;border-top:0}
+/* The greeting and the holds' header and rows sit beside the chain picture; Matrix profiles runs under both, across the
+   page, the HQPTuner Tips line beside it. */
+.stov .pbovl,.stov .pbholds{display:contents}
+.stov .pbovtop{align-items:start}
+.stov .stgreet,.stov .pbhh,.stov .strows{grid-column:1}
+.stov .stgreet{display:flex;flex-direction:column;gap:var(--sp-3);margin-bottom:var(--sp-3)}
+.stov .pbhh{border-top:var(--hair) solid var(--row-rule)}
+.stov .pbchain{grid-column:2;grid-row:1/span 3}
+.stov .stmx{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--sp-10);align-items:baseline}
+.stov .stmx .pbhold{grid-template-columns:var(--chn-w) var(--sp-7)}
+.stov .stmx .pa{display:none}
+/* The restart line rides the title row, and the confirm line takes no room until a question is asked. */
+.stov .btitle .pbcap{margin:0}
+.stov .pbask:empty{display:none}
+.stov .sttip{margin:0;font-size:var(--fs-3);line-height:1.3;color:var(--ink)}
 /* DAC bits step: the known values wrap onto lines inside the page. */
 .stknowns{flex-wrap:wrap}
 /* Station builder rail: every step may read a value, so the entries sit tighter to keep the rail inside the plate at Compact. */

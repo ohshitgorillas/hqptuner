@@ -42,7 +42,7 @@ import { engineStatus } from "../../../../hqptuner/static/store/signals.js";
 import { body } from "../../../../hqptuner/static/store/faceplate/view.js";
 import { elements, attr, text, hasAttr, classes } from "../../support/markup.js";
 import { renderTree } from "../../support/vnodeseam.js";
-import { every, inside, first, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
+import { every, inside, first, kids, isV, descend, fire as fireNow } from "../../support/rendered/treewalk.js";
 import { fieldReading, seedReadings } from "../../support/readings.js";
 import { stagingWire, ok, quiesce } from "../../support/wire/wire.js";
 
@@ -345,6 +345,17 @@ test("a hold's › opens its step", async () => {
 test("Matrix profiles' › swaps the body to the Profile builder", async () => {
   await tap(vholds().at(-1));
   assert.equal(body.value, "profile");
+});
+
+test("the HQPTuner Tips line sits beside Matrix profiles, its bold run kept", () => {
+  const pair = every(inside(one("div", "pbholds")), "div").find((d) =>
+    kids(d).some((k) => k.name === "button" && said(first(k, "b")) === STATION_COPY.matrix),
+  );
+  const tip = kids(pair).find((k) => k.name === "p");
+  assert.deepEqual(
+    [kids(pair).map((k) => k.name), said(tip), said(tip && first(tip, "b"))],
+    [["button", "p"], plain(STATION_COPY.nameTips), /** @type {{ b: string }} */ (STATION_COPY.nameTips[0]).b],
+  );
 });
 
 test("Start from scratch opens New station at the Name step", async () => {
