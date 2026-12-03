@@ -138,10 +138,10 @@ export const STATION_COPY = {
     answers: { wasapi: "WASAPI", asio: "ASIO", unknown: "I don't know" },
     note: "Selecting 'I don't know' chooses WASAPI, which works with everything. Only certain devices support ASIO.",
   },
-  /** The Device step: the wizard's two paragraphs after its question, the well's label, and the include box's. */
+  /** The Device step: the owner's two paragraphs beside the well, the well's label, and the include box's. */
   deviceMore: [
-    "If there are multiple endpoints of the same device/style and you can't tell which is which (e.g., two Holo Reds on the same network), power the other(s) down and click Refresh devices so that only the correct device is left.",
-    "If there is only one physical device but multiple listings, select both and we'll disambiguate them in a minute.",
+    "If you see multiple ambiguous listings and can't tell which is correct, e.g., if you have two Holo Reds but can't tell which you need right now, power the other(s) down and click Refresh devices so that only the one you want is left.",
+    "If there is only one physical device but you see multiple listings, select both and we'll disambiguate them in a minute. This is common for setups with a separate DDC or streamer which connects to the DAC over USB.",
   ],
   checkFailed: "The check failed: ",
   listings: "Devices",
