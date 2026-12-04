@@ -14,6 +14,7 @@ from hqptuner.api import deps
 from hqptuner.api.deps import Mgr, Static
 from hqptuner.api.errors import DaemonReadFailedError, ErrorBody, NotLoadedError, refuse
 from hqptuner.core import engineread
+from hqptuner.core.connection import pinned_host
 from hqptuner.engine.junkadvisor import JunkVerdict
 from hqptuner.engine.logtail import NoLogError
 from hqptuner.lanes.live import chain
@@ -62,6 +63,9 @@ class HealthReport:
     # The address HQPTuner reaches a daemon on its own machine by: the container-host alias in the HQPTuner image,
     # loopback outside it. Open like the rest of this payload, so the login screen can name it.
     same_machine_address: str
+    # The host address the environment pins, null when it pins none. Open like the rest of this payload, so the login
+    # screen can show it read-only.
+    pinned_host: str | None
 
 
 @dataclass(frozen=True)
@@ -107,6 +111,7 @@ def health(manager: Mgr, static: Static) -> HealthReport:
         app_version=__version__,
         credentials_ok=readings.credentials_ok,
         same_machine_address=manager.cfg.same_machine_address,
+        pinned_host=pinned_host(),
     )
 
 

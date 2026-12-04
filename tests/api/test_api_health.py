@@ -148,3 +148,29 @@ def test_health_names_the_alias_in_the_image_and_loopback_outside_it_as_the_same
     with unserved_login(cfg, VirtualClock()) as client:
         answered = client.get("/api/health").json().get("same_machine_address")
     assert answered == expected
+
+
+@pytest.mark.parametrize(
+    ("variable", "expected"),
+    [("127.0.0.1", "127.0.0.1"), (None, None)],
+    ids=["pinned", "unset"],
+)
+def test_health_names_the_host_the_environment_pins(
+    tmp_path: Path, closed_port: int, monkeypatch: pytest.MonkeyPatch, variable: str | None, expected: str | None
+) -> None:
+    monkeypatch.delenv("HQPTUNER_HQP_HOST", raising=False)
+    if variable is not None:
+        monkeypatch.setenv("HQPTUNER_HQP_HOST", variable)
+    cfg = Config(
+        hqp_host="127.0.0.1",
+        hqp_control_port=closed_port,
+        metering_enabled=False,
+        connection_file=tmp_path / "connection.json",
+        backup_dir=tmp_path,
+        preset_dir=tmp_path / "presets",
+        live_preset_file=tmp_path / "live-presets.json",
+        autopilot_file=tmp_path / "autopilot.json",
+    )
+    with unserved_login(cfg, VirtualClock()) as client:
+        answered = client.get("/api/health").json().get("pinned_host", "absent")
+    assert answered == expected

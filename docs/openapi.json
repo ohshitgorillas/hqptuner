@@ -1511,6 +1511,17 @@
             ],
             "title": "License"
           },
+          "pinned_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Host"
+          },
           "reachable": {
             "title": "Reachable",
             "type": "boolean"
@@ -1555,7 +1566,8 @@
           "license",
           "app_version",
           "credentials_ok",
-          "same_machine_address"
+          "same_machine_address",
+          "pinned_host"
         ],
         "title": "HealthReport",
         "type": "object"
