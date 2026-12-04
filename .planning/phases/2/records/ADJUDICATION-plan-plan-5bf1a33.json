@@ -1,0 +1,51 @@
+{
+  "phase": "2",
+  "trigger": "plan",
+  "discriminator": "plan-5bf1a33",
+  "round": 1,
+  "base": "5bf1a338",
+  "head": "5bf1a338",
+  "base_id": "5bf1a338ff69aa99c1d5c5a0d3f357a4764727d6",
+  "head_id": "5bf1a338ff69aa99c1d5c5a0d3f357a4764727d6",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/2/PLAN-1.md",
+      "line": 143,
+      "severity": "low",
+      "claim": "Plan 1 departs from D-06: it keeps the host cases of tests/api/login/test_pinned_mismatch.py ('host-differs', 'host-and-password-differ') instead of replacing them tests-first, so D-06 as written is not delivered.",
+      "failure_scenario": "D-06 says the host case of tests/api/login/test_pinned_mismatch.py:15-31 pins the old rule and is replaced by red-first tests. Plan 1 Notes (line 143) and Task 1 leave those cases and the body of pinned_mismatch unchanged, because the Connection-panel save still refuses a differing host through record_from -> refuse_pinned -> pinned_mismatch (hqptuner/api/routes/connection.py:219-221). The plan's reasoning holds against the code: under the flagged assumption the cases still test live behavior. But the plan acts on a locked decision the owner has not amended. It surfaces the departure only at hand-back, after implementation, not as a ruling before execution.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "f02345f2",
+      "citation_missing": true,
+      "base_id": "5bf1a338ff69aa99c1d5c5a0d3f357a4764727d6",
+      "head_id": "5bf1a338ff69aa99c1d5c5a0d3f357a4764727d6"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/2/PLAN-1.md",
+      "line": 130,
+      "severity": "low",
+      "claim": "Task 3 makes the login under a host pin use cfg.hqp_host 'whatever body.host names' but only tells the implementer to rewrite the login docstring's pin sentence, so the docstring's host_invalid sentence becomes false and that behavior is left unspecified.",
+      "failure_scenario": "hqptuner/api/login.py:129 states 'A host that is not a daemon address is refused with host_invalid before anything else', and line 140 applies checked_host to body.host. Under Task 3's instruction, with HQPTUNER_HQP_HOST set, POST /api/login with host='http://x:80/' and a valid pair skips checked_host(body.host) and is answered 200. The docstring, which feeds docs/openapi.json, still says such a login is refused host_invalid. The plan neither keeps validating body.host under a pin nor tells the implementer to correct that sentence.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "f02345f2",
+      "citation_missing": true,
+      "base_id": "5bf1a338ff69aa99c1d5c5a0d3f357a4764727d6",
+      "head_id": "5bf1a338ff69aa99c1d5c5a0d3f357a4764727d6"
+    }
+  ]
+}
