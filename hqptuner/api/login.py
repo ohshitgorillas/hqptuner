@@ -26,7 +26,7 @@ from hqptuner.api.routes.connection import (
 )
 from hqptuner.conf.httpauth import PairVerdict, check_pair
 from hqptuner.config import Config
-from hqptuner.core.connection import ConnectionRecord, ConnectionStore, held_record, stored_form
+from hqptuner.core.connection import ConnectionRecord, ConnectionStore, held_record, pinned_host, stored_form
 from hqptuner.core.login import LoginKind, LoginSecret, mint
 from hqptuner.core.manager import ConnectionManager
 
@@ -38,7 +38,7 @@ class LoginBody(BaseModel):
 
     ``remember`` true is the "save password" choice: the cookie outlasts the browser session. An omitted username or
     password is blank, never the one HQPTuner holds. ``host`` names the daemon to check against; omitted, the host in
-    force.
+    force. Under a host the environment pins, the login checks against the pinned host whatever ``host`` names.
     """
 
     username: str = ""
@@ -71,6 +71,18 @@ def secret_of(request: Request) -> LoginSecret:
     """Return the app's login secret."""
     secret: LoginSecret = request.app.state.login_secret
     return secret
+
+
+def _login_host(body: LoginBody, cfg: Config) -> str:
+    """Return the host a login checks its pair against and connects to.
+
+    Under a host the environment pins, the host in force, which a pin holds, whatever ``body`` names. Otherwise the
+    host ``body`` names, or the host in force when it names none, refused with ``host_invalid`` when it is not a daemon
+    address.
+    """
+    if pinned_host() is not None:
+        return cfg.hqp_host
+    return checked_host((body.host or "").strip() or cfg.hqp_host)
 
 
 def _differs(cfg: Config, host: str, username: str, password: str) -> bool:
@@ -126,9 +138,10 @@ async def _write_record(decision: LoginWrite, cfg: Config, store: ConnectionStor
 async def login(body: LoginBody, request: Request, response: Response, manager: Mgr) -> ConnectionReport:
     """Check the typed pair against hqplayerd and answer with a login cookie, or refuse with no cookie.
 
-    A host that is not a daemon address is refused with ``host_invalid`` before anything else. A host, username or
-    password that the environment pins to another value is refused before anything is sent or written: the cookie is
-    bound to the pair in force, which a pin keeps out of the login's reach.
+    Under a host the environment pins, the login uses the pinned host whatever host it names. With no host pinned, a
+    host that is not a daemon address is refused with ``host_invalid`` before anything else. A username or password
+    that the environment pins to another value is refused before anything is sent or written: the cookie is bound to
+    the pair in force, which a pin keeps out of the login's reach.
 
     An accepted login writes the record by its own ``remember`` choice. A pair or host that is not the one in force is
     applied as a Connection-panel save applies it. A "save password" login stores the password for the install, and
@@ -137,7 +150,7 @@ async def login(body: LoginBody, request: Request, response: Response, manager: 
     """
     cfg = config_of(request)
     store = store_of(request)
-    host = checked_host((body.host or "").strip() or cfg.hqp_host)
+    host = _login_host(body, cfg)
     refuse_pinned(host, body.username, body.password)
     transport = manager.network.http_transport(host, cfg.hqp_http_port)
     verdict = await check_pair(

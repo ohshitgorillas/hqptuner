@@ -68,7 +68,7 @@ class HostInvalidError(ErrorBody):
 
 
 class LoginValuesPinnedError(ErrorBody):
-    """The login names a host, username or password the environment pins to something else."""
+    """A login's username or password, or a save's host, username or password, is not the one the environment pins."""
 
     code = "login_values_pinned"
 
@@ -216,8 +216,8 @@ def record_from(body: ConnectionBody, cfg: Config, store: ConnectionStore) -> Co
     host = checked_host(body.host if body.host is not None else cfg.hqp_host)
     username = body.username if body.username is not None else cfg.hqp_username
     password = body.password if body.password is not None else cfg.hqp_password
-    # The login's rule: a value the environment pins to something else is not this surface's to change, and an
-    # omitted field is the one in force, which a pin already holds.
+    # A value the environment pins to something else is not this surface's to change, and an omitted field is the one
+    # in force, which a pin already holds.
     refuse_pinned(host, username, password)
     if host != cfg.hqp_host and not (body.username and body.password):
         raise refuse(CredentialsRequiredError())

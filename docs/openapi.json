@@ -1797,7 +1797,7 @@
         "type": "object"
       },
       "LoginBody": {
-        "description": "One login for ``POST /api/login``.\n\n``remember`` true is the \"save password\" choice: the cookie outlasts the browser session. An omitted username or\npassword is blank, never the one HQPTuner holds. ``host`` names the daemon to check against; omitted, the host in\nforce.",
+        "description": "One login for ``POST /api/login``.\n\n``remember`` true is the \"save password\" choice: the cookie outlasts the browser session. An omitted username or\npassword is blank, never the one HQPTuner holds. ``host`` names the daemon to check against; omitted, the host in\nforce. Under a host the environment pins, the login checks against the pinned host whatever ``host`` names.",
         "properties": {
           "host": {
             "anyOf": [
@@ -4371,7 +4371,7 @@
     },
     "/api/login": {
       "post": {
-        "description": "Check the typed pair against hqplayerd and answer with a login cookie, or refuse with no cookie.\n\nA host that is not a daemon address is refused with ``host_invalid`` before anything else. A host, username or\npassword that the environment pins to another value is refused before anything is sent or written: the cookie is\nbound to the pair in force, which a pin keeps out of the login's reach.\n\nAn accepted login writes the record by its own ``remember`` choice. A pair or host that is not the one in force is\napplied as a Connection-panel save applies it. A \"save password\" login stores the password for the install, and\na \"log in every time\" login with the pair in force never changes the record. The record is written before the\nsecret is kept and the cookie minted, so a record the store cannot write sets no cookie.",
+        "description": "Check the typed pair against hqplayerd and answer with a login cookie, or refuse with no cookie.\n\nUnder a host the environment pins, the login uses the pinned host whatever host it names. With no host pinned, a\nhost that is not a daemon address is refused with ``host_invalid`` before anything else. A username or password\nthat the environment pins to another value is refused before anything is sent or written: the cookie is bound to\nthe pair in force, which a pin keeps out of the login's reach.\n\nAn accepted login writes the record by its own ``remember`` choice. A pair or host that is not the one in force is\napplied as a Connection-panel save applies it. A \"save password\" login stores the password for the install, and\na \"log in every time\" login with the pair in force never changes the record. The record is written before the\nsecret is kept and the cookie minted, so a record the store cannot write sets no cookie.",
         "operationId": "login_api_login_post",
         "requestBody": {
           "content": {

@@ -289,7 +289,7 @@ def pin(monkeypatch: pytest.MonkeyPatch, **values: str) -> None:
             monkeypatch.setenv(name, values[field])
 
 
-@pytest.mark.parametrize("field", ["host", "username", "password"])
+@pytest.mark.parametrize("field", ["username", "password"])
 def test_a_login_naming_a_value_the_environment_pins_differently_is_forbidden_before_anything_is_sent_or_written(
     monkeypatch: pytest.MonkeyPatch, serve: Serve, build: Build, store_path: Path, field: str
 ) -> None:
@@ -321,6 +321,29 @@ def test_a_login_naming_no_host_under_a_pinned_host_uses_the_pinned_host(
 ) -> None:
     pin(monkeypatch, **PINNED_TO)
     assert log_in(build(serve()["_port"])).status_code == 200
+
+
+def test_a_login_naming_another_host_under_a_pinned_host_is_checked_at_the_pinned_host_and_answered_with_a_cookie(
+    monkeypatch: pytest.MonkeyPatch, serve: Serve, build: Build
+) -> None:
+    pin(monkeypatch, host=PINNED_TO["host"])
+    daemon = serve()
+    named = serve(host=ALIAS, port=daemon["_port"])
+    client = build(daemon["_port"])
+    named["_refuse_auth"] = True
+    response = log_in(client, host=ALIAS)
+    assert (response.status_code, "set-cookie" in response.headers) == (200, True)
+
+
+def test_a_login_naming_another_host_under_a_pinned_host_stays_connected_to_the_pinned_host(
+    monkeypatch: pytest.MonkeyPatch, serve: Serve, build: Build
+) -> None:
+    pin(monkeypatch, host=PINNED_TO["host"])
+    daemon = serve()
+    serve(host=ALIAS, port=daemon["_port"])
+    client = build(daemon["_port"])
+    response = log_in(client, host=ALIAS)
+    assert (response.status_code, client.get("/api/connection").json().get("host")) == (200, PINNED_TO["host"])
 
 
 def test_a_login_may_change_every_field_the_environment_does_not_pin(
