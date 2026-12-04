@@ -38,6 +38,7 @@ import {
   loginSentence,
   initSetup,
   closeSetup,
+  openSetup,
   runDiscovery,
   submitConnection,
 } from "../../../hqptuner/static/store/setup.js";
@@ -469,4 +470,56 @@ test("test_closing_the_panel_while_logged_in_shuts_it", () => {
   setupOpen.value = true;
   closeSetup();
   assert.equal(setupOpen.value, false);
+});
+
+// --- under a host the environment pins --------------------------------------
+
+/** The address the environment pins, carried by the health frame as `pinned_host`. */
+const PINNED = "10.0.0.7";
+
+/** @type {Record<string, unknown>[]} */
+const saves = [];
+
+/**
+ * A logged-in page whose health frame carries the pinned host, over a wire that answers discovery
+ * with one daemon at another address and records each login and each save.
+ */
+function pinnedPage() {
+  loginPage();
+  saves.length = 0;
+  env.fetch = async (/** @type {string} */ path, /** @type {{ method?: string, body?: string }} */ opts = {}) => {
+    requested.push(`${opts.method || "GET"} ${path}`);
+    if (path === "/api/discover") return ok(FOUND);
+    if (path === "/api/login") {
+      logins.push(JSON.parse(String(opts.body)));
+      return loginAnswer;
+    }
+    if (path === "/api/connection" && opts.method === "POST") {
+      saves.push(JSON.parse(String(opts.body)));
+      return ok({ lane: "ok" });
+    }
+    return ok({});
+  };
+  health.value = { ...REACHABLE, pinned_host: PINNED };
+}
+
+test("test_opening_the_panel_under_a_pinned_host_sends_no_discovery_request", async () => {
+  pinnedPage();
+  openSetup();
+  await settle();
+  assert.equal(requested.includes("GET /api/discover"), false);
+});
+
+test("test_a_discovery_answer_of_one_daemon_leaves_a_pinned_host_in_the_field", async () => {
+  pinnedPage();
+  await runDiscovery();
+  assert.equal(form.value.host, PINNED);
+});
+
+test("test_the_panel_holds_the_pinned_host_while_logged_out", async () => {
+  pinnedPage();
+  health.value = null;
+  await refusedWith("login_required");
+  health.value = { ...REACHABLE, pinned_host: PINNED };
+  assert.equal(form.value.host, PINNED);
 });

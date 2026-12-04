@@ -26,7 +26,7 @@
 // pill and the alert strip already report a daemon that goes away mid-session,
 // and a panel thrown over a working page on every dropout would be its own
 // fault report.
-import { signal, effect } from "@preact/signals";
+import { signal, computed, effect } from "@preact/signals";
 import { health } from "./signals.js";
 import { api, onLoginRequired } from "../lib/api.js";
 
@@ -87,6 +87,23 @@ export const verdict = signal(null);
  * refusal names what is wrong, and the wording is the server's.
  */
 export const loginSentence = signal("");
+
+/**
+ * The host address the environment pins, or null when it pins none, read off the health poll's
+ * `pinned_host`. Under a pin the panel's host is this address and nothing the page does changes it:
+ * no discovery runs, and a login or a save names no host, since the server holds the pinned one.
+ */
+const pinnedHost = computed(() => {
+  const h = /** @type {{ pinned_host?: unknown } | null} */ (health.value);
+  return typeof h?.pinned_host === "string" && h.pinned_host ? h.pinned_host : null;
+});
+
+// The panel's host follows the pin, whichever state the page is in and whenever the reading that
+// carries it lands: logged out, the panel opens without reading the saved record.
+effect(() => {
+  const pin = pinnedHost.value;
+  if (pin && form.peek().host !== pin) form.value = { ...form.peek(), host: pin };
+});
 
 // A refused request that says the browser has no login puts the page at the login screen.
 // The panel's own routes (the saved record, discovery) are gated too, so it opens without
@@ -236,9 +253,11 @@ export function initSetup(now) {
  *
  * One machine runs one daemon, so a single answer settles the question and its
  * address fills the field. The fill is suppressed the moment the user has
- * touched the field, and an answer of any other length is left alone.
+ * touched the field, and an answer of any other length is left alone. Under a
+ * pinned host no sweep is made.
  */
 export async function runDiscovery() {
+  if (pinnedHost.value) return;
   discovering.value = true;
   try {
     const found = await api.discoverDaemons();
@@ -266,7 +285,7 @@ async function loadConnection() {
   try {
     const c = await api.connection();
     form.value = {
-      host: c.host || "",
+      host: pinnedHost.value || c.host || "",
       username: c.username || "",
       password: "",
       remember: c.remember === true,
@@ -386,11 +405,12 @@ export async function submitConnection(andClose = false) {
  * Write `address` into the host field, as the same-machine links do.
  *
  * Marks the field touched, so a discovery answer landing afterwards cannot overwrite
- * an address the user has just chosen.
+ * an address the user has just chosen. Under a pinned host the field is left as it is.
  *
  * @param {string} address
  */
 export function fillHost(address) {
+  if (pinnedHost.value) return;
   hostTouched.value = true;
   form.value = { ...form.value, host: address };
 }
