@@ -279,7 +279,7 @@ async function pinTierRate(view, index, fam) {
 /**
  * A tap on tier `index` of a band: under a picked family on the running band, a pin on that tier's member of the
  * family; otherwise the band's needle sent there, clamped into the band, its rate staged (or written to the source)
- * unless the needle already sits there.
+ * unless the needle already sits there or the tier it lands on is hatched.
  *
  * @param {"pcm" | "sdm"} band
  * @param {number} index
@@ -296,7 +296,7 @@ export async function pickTier(band, index, source) {
   }
   const cur = view.limits[band] ?? -1;
   const { i, moved } = moveNeedle(span, cur, index);
-  if (moved) await (source ? source.write : edit)(RATE_KEYS[band], view.tiers[i].value);
+  if (moved && !view.tiers[i].unavailable) await (source ? source.write : edit)(RATE_KEYS[band], view.tiers[i].value);
 }
 
 /**

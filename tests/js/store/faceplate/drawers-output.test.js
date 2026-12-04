@@ -19,6 +19,8 @@ import {
   channelLayout,
   deviceView,
   dialView,
+  dragTier,
+  keyTier,
   pickChannelLayout,
   pickDevice,
   pickTier,
@@ -168,6 +170,27 @@ test("test_a_pick_on_the_needles_own_tier_stages_nothing", async () => {
 test("test_only_the_band_with_a_staged_rate_reads_dirty", async () => {
   await pickTier("sdm", 9);
   assert.deepEqual(dialView().dirty, { pcm: false, sdm: true });
+});
+
+/** The 2048x tier, the one tier CAPS leaves hatched. */
+const SDM_2048X = 11;
+
+test("test_a_tap_on_a_hatched_tier_stages_nothing", async () => {
+  await load({ caps: CAPS });
+  await pickTier("sdm", SDM_2048X);
+  assert.equal(effective("sdm_rate"), "12288000");
+});
+
+test("test_a_drag_onto_a_hatched_tier_stages_nothing", async () => {
+  await load({ caps: CAPS });
+  await dragTier("sdm", SDM_2048X);
+  assert.equal(effective("sdm_rate"), "12288000");
+});
+
+test("test_a_key_sending_the_needle_to_a_hatched_tier_stages_nothing", async () => {
+  await load({ caps: CAPS });
+  await keyTier("sdm", (_from, span) => span.hi);
+  assert.equal(effective("sdm_rate"), "12288000");
 });
 
 test("test_a_layout_pick_stages_its_channel_count", async () => {

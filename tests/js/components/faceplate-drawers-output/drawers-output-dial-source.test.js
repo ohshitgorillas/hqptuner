@@ -132,6 +132,25 @@ test("test_a_limit_of_nothing_hatches_the_whole_band", () => {
   assert.deepEqual(tiersWith("unav"), ["6", "7", "8", "9", "10", "11"]);
 });
 
+test("test_a_tap_on_a_tier_beyond_the_sources_limit_writes_nothing", async () => {
+  limits = { pcm: 192000 };
+  await pickTier("pcm", PCM_8X, source());
+  assert.deepEqual(written, []);
+});
+
+test("test_a_key_stepping_onto_a_tier_beyond_the_sources_limit_writes_nothing", async () => {
+  limits = { pcm: 192000 };
+  held.pcm_rate = "192000";
+  await fire(html`<${RateDial} source=${source()} />`, slider("pcm"), "onKeyDown", keyEvent("ArrowRight"));
+  assert.deepEqual(written, []);
+});
+
+test("test_a_tap_on_a_band_whose_limit_is_nothing_writes_nothing", async () => {
+  limits = { sdm: 0 };
+  await pickTier("sdm", SDM_256X, source());
+  assert.deepEqual(written, []);
+});
+
 test("test_a_source_with_no_limits_hatches_nothing", () => {
   assert.deepEqual(tiersWith("unav"), []);
 });
