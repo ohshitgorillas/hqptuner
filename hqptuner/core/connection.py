@@ -140,6 +140,11 @@ def _pinned(name: str) -> bool:
     return bool(os.environ.get(name, "").strip())
 
 
+def pinned_host() -> str | None:
+    """Return the host address the environment pins, or None when it pins none, an empty value counting as none."""
+    return os.environ[_ENV_HOST] if _pinned(_ENV_HOST) else None
+
+
 class PinnedMismatch(enum.Enum):
     """Which group of pinned values a login or save names differently: none, the address, the credentials, or all."""
 
