@@ -2,10 +2,10 @@
   "layout": 1,
   "cycleOpen": true,
   "cursor": {
-    "phase": 1,
-    "status": "phase complete",
-    "next": "/cad-context 2",
-    "updated": "2026-12-03"
+    "phase": 2,
+    "status": "context gathered",
+    "next": "/cad-plan 2",
+    "updated": "2026-12-04"
   },
   "phases": [
     {

@@ -1,6 +1,6 @@
 # State
 
-Phase: 1 of 3 (Saved password survives a restart)
-Status: phase complete
-Next: /cad-context 2
-Updated: 2026-12-03
+Phase: 2 of 3 (Pinned host login)
+Status: context gathered
+Next: /cad-plan 2
+Updated: 2026-12-04
