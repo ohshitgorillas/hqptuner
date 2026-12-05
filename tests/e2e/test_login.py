@@ -4,9 +4,11 @@ The offline suite proves the gate, the login route and the cookie's attributes o
 is whether a browser stores that cookie and sends it back on its own `fetch`, on the meter feed's `EventSource` and
 on a download link, over the plain-HTTP loopback origin the stack serves. These cases drive that.
 
-Two journeys with no login, then three with it:
+Three journeys with no login, then three with it:
 
 - a browser with no login gets the Connection panel and no tab bar, and logging in through the panel loads the app;
+- the stack pins the daemon's host, so its login screen shows that address in a host field that can't be edited:
+  the one check that the real `/api/health` payload reaches the rendered panel;
 - a logged-in browser loads the UI with no gated response refused, its meter feed request is answered 200, and the
   System tab's two download links deliver a zip archive.
 
@@ -34,6 +36,13 @@ TAB_BAR_ENTRY = "[data-testid='tab-system']"
 SAVE = "[data-testid='setup-save']"
 FEED_PATH = "/api/meter/feed"
 OPEN_PATHS = ("/api/health", "/api/login")
+#: The host address the stack's environment pins (`support.stack._app_env`).
+PINNED_HOST = "127.0.0.1"
+#: True once the page holds two complete health responses: the poll that follows the first is at least one
+#: interval behind it, so by then the first reading has long reached the panel.
+SECOND_HEALTH = (
+    "() => performance.getEntriesByType('resource').filter((e) => e.name.endsWith('/api/health')).length >= 2"
+)
 
 
 @pytest.fixture
@@ -81,6 +90,12 @@ def test_logging_in_through_the_panel_lets_the_browser_fetch_gated_routes(anonym
     with anonymous_page.expect_navigation(timeout=LOAD_MS):
         anonymous_page.click(SAVE)
     assert anonymous_page.evaluate("fetch('/api/state').then((r) => r.status)") == 200
+
+
+def test_a_pinned_host_shows_on_the_login_screen_in_a_field_that_cannot_be_edited(anonymous_page: Page) -> None:
+    anonymous_page.wait_for_function(SECOND_HEALTH, timeout=LOAD_MS)
+    readonly_hosts = anonymous_page.locator(f"{_row('host')}[readonly]")
+    assert readonly_hosts.evaluate_all("(els) => els.map((e) => e.value)") == [PINNED_HOST]
 
 
 def test_a_logged_in_page_loads_with_no_gated_response_refused(page: Page, stack: Stack) -> None:
