@@ -523,3 +523,23 @@ test("test_the_panel_holds_the_pinned_host_while_logged_out", async () => {
   health.value = { ...REACHABLE, pinned_host: PINNED };
   assert.equal(form.value.host, PINNED);
 });
+
+test("test_a_login_under_a_pinned_host_sends_no_host_whatever_the_form_held", async () => {
+  pinnedPage();
+  loggedOut.value = true;
+  form.value = { ...form.value, host: "10.0.0.9" };
+  await submitConnection(true);
+  assert.deepEqual(
+    logins.map((l) => Object.hasOwn(l, "host")),
+    [false],
+  );
+});
+
+test("test_a_save_under_a_pinned_host_sends_no_host", async () => {
+  pinnedPage();
+  await submitConnection(true);
+  assert.deepEqual(
+    saves.map((s) => Object.hasOwn(s, "host")),
+    [false],
+  );
+});

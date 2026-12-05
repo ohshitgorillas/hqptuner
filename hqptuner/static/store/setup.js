@@ -322,6 +322,19 @@ function showSentence(e, next) {
 }
 
 /**
+ * The host a request names: none under a pinned host, since the route takes an omitted host as the
+ * one in force; otherwise the address the user typed, or null when the field is empty.
+ *
+ * @param {{ host: string }} f
+ * @returns {{ host?: string } | null}
+ */
+function namedHost(f) {
+  const host = f.host.trim();
+  if (pinnedHost.value) return {};
+  return host ? { host } : null;
+}
+
+/**
  * Log this browser in with the pair the panel holds.
  *
  * The password is always sent, blank included: the backend checks a blank as blank and never
@@ -331,10 +344,7 @@ function showSentence(e, next) {
  * @param {{ host: string, username: string, password: string, remember: boolean }} f
  */
 async function logIn(f) {
-  /** @type {Record<string, unknown>} */
-  const body = { username: f.username, password: f.password, remember: f.remember };
-  const host = f.host.trim();
-  if (host) body.host = host;
+  const body = { ...namedHost(f), username: f.username, password: f.password, remember: f.remember };
   try {
     await api.login(body);
   } catch (e) {
@@ -369,16 +379,16 @@ export async function submitConnection(andClose = false) {
     await logIn(f);
     return;
   }
-  const host = f.host.trim();
+  const named = namedHost(f);
   closeOnSuccess = andClose;
-  if (!host) {
+  if (!named) {
     verdict.value = "no-host";
     return;
   }
   verdict.value = "connecting";
   awaitingVerdict = true;
   /** @type {Record<string, unknown>} */
-  const body = { host, username: f.username, remember: f.remember };
+  const body = { ...named, username: f.username, remember: f.remember };
   // A blank field is the user leaving the password alone, whichever one is in force —
   // stored, or the daemon's published default — so the key is omitted and the route
   // keeps what it has. Clearing a password is not something this panel does.
