@@ -3,14 +3,9 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 2,
-    "status": "planned",
-    "next": "/cad-execute 2",
-    "updated": "2026-12-04",
-    "plan": {
-      "k": 1,
-      "j": 2,
-      "name": "The server honours a pinned host"
-    }
+    "status": "executed",
+    "next": "/cad-verify 2",
+    "updated": "2026-12-05"
   },
   "phases": [
     {
@@ -29,15 +24,15 @@
       "n": 2,
       "name": "Pinned host login",
       "description": "A login on an install whose environment pins the host is not refused because the login screen holds another spelling of that address",
-      "status": "planned",
+      "status": "executed",
       "plans": [
         {
           "file": "PLAN-1.md",
-          "finished": false
+          "finished": true
         },
         {
           "file": "PLAN-2.md",
-          "finished": false
+          "finished": true
         }
       ]
     },

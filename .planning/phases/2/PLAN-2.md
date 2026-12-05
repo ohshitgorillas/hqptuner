@@ -11,6 +11,7 @@ files:
   - tests/js/components/chrome/setup.test.js
   - tests/e2e/test_login.py
   - CHANGELOG.md
+  - .filepawl.toml
 ---
 
 # Phase 2: Pinned host login - Plan 2: The page shows a pinned host read-only
