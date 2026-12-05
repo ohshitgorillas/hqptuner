@@ -93,7 +93,7 @@ export const loginSentence = signal("");
  * `pinned_host`. Under a pin the panel's host is this address and nothing the page does changes it:
  * no discovery runs, and a login or a save names no host, since the server holds the pinned one.
  */
-const pinnedHost = computed(() => {
+export const pinnedHost = computed(() => {
   const h = /** @type {{ pinned_host?: unknown } | null} */ (health.value);
   return typeof h?.pinned_host === "string" && h.pinned_host ? h.pinned_host : null;
 });

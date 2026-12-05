@@ -16,7 +16,7 @@ import {
   pageHost,
 } from "../../../../hqptuner/static/store/setup.js";
 import { health } from "../../../../hqptuner/static/store/signals.js";
-import { attr, elements } from "../../support/markup.js";
+import { attr, classes, elements } from "../../support/markup.js";
 
 const OPEN = setupOpen.value;
 const FORM = form.value;
@@ -178,3 +178,50 @@ for (const address of ["192.0.2.10", "alias.test"]) {
     );
   });
 }
+
+// --- under a host pin: the host row shows the pinned address, and nothing on the page changes it ---
+
+const PINNED = "192.0.2.44";
+
+/** A health reading whose environment pins the host. */
+function pinnedHealth() {
+  health.value = { reachable: false, same_machine_address: "192.0.2.10", pinned_host: PINNED };
+}
+
+/**
+ * The host input of a rendered panel, or undefined when it has none.
+ *
+ * @param {string} out
+ */
+const hostInput = (out) => elements(out).find((el) => attr(el, "data-testid") === "setup-host");
+
+/**
+ * Whether an element carries the readonly attribute, which SSR renders bare.
+ *
+ * @param {import("../../support/markup.js").MarkupElement} el
+ */
+const readOnly = (el) => /(^|\s)readonly(?=[\s=]|$)/.test(el.attrs);
+
+for (const [state, panel] of /** @type {const} */ ([
+  ["login_screen", loggedOutPanel],
+  ["connection_panel", openPanel],
+])) {
+  test(`test_under_a_pinned_host_the_${state}_host_input_is_read_only_and_holds_the_pin`, () => {
+    pinnedHealth();
+    const host = hostInput(panel());
+    assert.deepEqual([host && readOnly(host), host && attr(host, "value")], [true, PINNED]);
+  });
+
+  test(`test_under_a_pinned_host_the_${state}_has_no_fill_link`, () => {
+    pinnedHealth();
+    assert.equal(
+      elements(panel()).some((el) => classes(el).includes("setup-fill")),
+      false,
+    );
+  });
+}
+
+test("test_under_a_pinned_host_the_connection_panel_has_no_detect", () => {
+  pinnedHealth();
+  assert.equal(has(openPanel(), "setup-detect"), false);
+});

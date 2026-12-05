@@ -22,6 +22,7 @@ import {
   closeSetup,
   detectHosts,
   fillHost,
+  pinnedHost,
   submitConnection,
 } from "../store/setup.js";
 import { health } from "../store/signals.js";
@@ -46,6 +47,9 @@ function textRow(key, label, type, placeholder) {
   // Detect and Connect call routes the login gate guards, so a browser that has not logged in
   // has neither: the panel it sees is the login screen.
   const trailing = key === "host" && !loggedOut.value;
+  // A host the environment pins is shown, not edited: the field stays readable and copyable, and
+  // Detect, which would only find another spelling of it, is not offered.
+  const pinned = key === "host" && Boolean(pinnedHost.value);
   return html`
     <label class="setup-row">
       <span class="t-label">${label}</span>
@@ -54,6 +58,7 @@ function textRow(key, label, type, placeholder) {
           data-testid=${`setup-${key}`}
           type=${type}
           placeholder=${placeholder || ""}
+          readonly=${pinned}
           value=${/** @type {Record<string, string>} */ (form.value)[key]}
           onInput=${(/** @type {{ target: HTMLInputElement }} */ e) => {
             if (key === "host") hostTouched.value = true;
@@ -62,9 +67,12 @@ function textRow(key, label, type, placeholder) {
         />
         ${
           trailing &&
-          html`<button type="button" data-testid="setup-detect" disabled=${discovering.value} onClick=${detectHosts}>
-            Detect
-          </button>
+          html`${
+            !pinned &&
+            html`<button type="button" data-testid="setup-detect" disabled=${discovering.value} onClick=${detectHosts}>
+              Detect
+            </button>`
+          }
           <button type="button" data-testid="setup-connect" onClick=${() => submitConnection()}>Connect</button>`
         }
       </span>
@@ -101,6 +109,11 @@ function hostLink(/** @type {string} */ address) {
 // failed press: it is read while the field is being filled, which is before the
 // user has anything to be told off about.
 function hostHelp() {
+  if (pinnedHost.value) {
+    return html`<div class="setup-report">
+      <p class="t-caption">${"The address was hard-coded when HQPTuner started, so it can't be changed here."}</p>
+    </div>`;
+  }
   const address = health.value && health.value.same_machine_address;
   return html`<div class="setup-report">
     <p class="t-caption">
