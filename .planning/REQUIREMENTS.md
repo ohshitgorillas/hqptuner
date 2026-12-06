@@ -6,7 +6,7 @@
 
 ## Active
 
-The open cycle holds phases 1 to 3, the Small Green Computer login fixes; their requirements are written when each phase is planned.
+The open cycle holds phases 1 to 3, the Small Green Computer login fixes, and phases 4 to 7, HQPlayer Embedded 6.3.0 support; their requirements are written when each phase is planned.
 
 Milestone v1.20.2 shipped WIN-01 and WIN-02; their rows are under `## Shipped`.
 

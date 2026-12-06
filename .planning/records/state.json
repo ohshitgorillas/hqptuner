@@ -42,6 +42,34 @@
       "description": "One setting names a writable folder under which every store and the login key default, so an appliance points HQPTuner at one place",
       "status": "unplanned",
       "plans": []
+    },
+    {
+      "n": 4,
+      "name": "HF filters from HQPlayer 6.3",
+      "description": "The HF filter advice and choices work with the HQPlayer 6.3.0 filter list, where 20k became 20k lp and 18k lp, 18k mp and 20k mp are new, each shown in words",
+      "status": "unplanned",
+      "plans": []
+    },
+    {
+      "n": 5,
+      "name": "EQ sections keep their phase choice",
+      "description": "A parametric EQ section carrying the HQPlayer 6.3 p=l or p=m argument keeps it through HQPTuner, and the stage editor raises no issue for it",
+      "status": "unplanned",
+      "plans": []
+    },
+    {
+      "n": 6,
+      "name": "IIR to FIR ringing limit survives",
+      "description": "The HQPlayer 6.3 matrix setting for the maximum pre-ringing time of IIR to FIR conversion survives every HQPTuner write that touches the matrix",
+      "status": "unplanned",
+      "plans": []
+    },
+    {
+      "n": 7,
+      "name": "Skip cleanup filter for DSD sources",
+      "description": "HQPTuner reads and sets the HQPlayer 6.3 engine setting that keeps the HF cleanup filter off DSD sources when output is SDM",
+      "status": "unplanned",
+      "plans": []
     }
   ],
   "requirements": []

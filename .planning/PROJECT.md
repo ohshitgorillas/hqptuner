@@ -31,7 +31,7 @@ A user on any supported platform installs HQPTuner, reaches it from their browse
 
 ### Active
 
-The open cycle fixes the login problems Small Green Computer reported on its appliances running 1.20.2: a saved password lost at restart, a login refused for another spelling of a pinned host, and no single setting for where HQPTuner writes its files.
+The open cycle fixes the login problems Small Green Computer reported on its appliances running 1.20.2: a saved password lost at restart, a login refused for another spelling of a pinned host, and no single setting for where HQPTuner writes its files. It also brings HQPTuner up to HQPlayer Embedded 6.3.0: the renamed and new HF filters, the per-section EQ phase argument, the IIR to FIR ringing limit and the skip-cleanup setting for DSD sources.
 
 Last cycle shipped: milestone v1.20.2, the Windows app problems a user reported against v1.20.1, under the accepted testing policy.
 
