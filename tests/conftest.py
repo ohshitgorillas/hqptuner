@@ -100,6 +100,7 @@ def _state_never_touches_the_repo(
     with pytest.MonkeyPatch.context() as mp:
         for env, name in _REPO_PATH_ENVS.items():
             mp.setenv(env, str(tmp / name))
+        mp.setenv("HQPTUNER_STATE_DIR", str(tmp))
         yield
 
 

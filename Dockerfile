@@ -36,7 +36,8 @@ WORKDIR /app
 # so the install is self-contained and needs no DATA_DIR override. Listen on all
 # interfaces: the host-side scoping decision belongs to the port mapping /
 # network mode, not the bind address.
-ENV HQPTUNER_BACKUP_DIR=/state/backups \
+ENV HQPTUNER_STATE_DIR=/state \
+    HQPTUNER_BACKUP_DIR=/state/backups \
     HQPTUNER_PRESET_DIR=/state/presets \
     HQPTUNER_LIVE_PRESET_FILE=/state/live-presets.json \
     HQPTUNER_FAVORITES_FILE=/state/favorites.json \

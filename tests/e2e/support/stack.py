@@ -191,6 +191,7 @@ def _app_env(listen_port: int, control_port: int, http_port: int, metering_port:
         "HQPTUNER_HQP_METERING_PORT": str(metering_port),
         "HQPTUNER_HQP_USERNAME": APP_PAIR[0],
         "HQPTUNER_HQP_PASSWORD": APP_PAIR[1],
+        "HQPTUNER_STATE_DIR": str(tmp),
         "HQPTUNER_PRESET_DIR": str(tmp / "presets"),
         "HQPTUNER_BACKUP_DIR": str(tmp / "backups"),
         "HQPTUNER_LIVE_PRESET_FILE": str(tmp / "live-presets.json"),
