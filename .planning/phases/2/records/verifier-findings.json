@@ -1,0 +1,105 @@
+{
+  "status": "gaps",
+  "score": "7/8",
+  "truths": [
+    {
+      "n": 1,
+      "truth": "With HQPTUNER_HQP_HOST set, GET /api/health answers the pinned address; with nothing pinned, it carries none.",
+      "status": "VERIFIED",
+      "uat_item": 1,
+      "evidence": "hqptuner/core/connection.py:143-145 pinned_host() returns the raw env value only when non-blank; hqptuner/api/routes/status.py:68 HealthReport.pinned_host, :114 filled from pinned_host(). Run by name: tests/api/test_api_health.py::test_health_names_the_host_the_environment_pins[pinned] and [unset] PASSED; tests/api/login/test_pinned_mismatch.py::test_the_pinned_host_is_the_non_empty_value_of_the_host_variable[pinned|unset|blank] PASSED."
+    },
+    {
+      "n": 2,
+      "truth": "With the host pinned, a login from the page sends no host and, with a valid pair, is accepted, even when the form held another address before (success criterion 1).",
+      "status": "VERIFIED",
+      "uat_item": 3,
+      "evidence": "Seam traced: the form host '10.0.0.9' enters at hqptuner/static/store/setup.js logIn (namedHost returns {} under pinnedHost, setup.js:331-335, body built at :347); the server takes an omitted or any host as cfg.hqp_host under a pin (hqptuner/api/login.py:83-85 _login_host, called at :153). JS test test_a_login_under_a_pinned_host_sends_no_host_whatever_the_form_held ok 4828 in /tmp/gate-make-xKHZk1VR.log; Python test_a_login_naming_no_host_under_a_pinned_host_uses_the_pinned_host PASSED (200)."
+    },
+    {
+      "n": 3,
+      "truth": "With the host pinned, POST /api/login naming a different host with a valid pair is accepted and HQPTuner connects to the pinned host; under a username or password pin, a different username or password is still refused 403 login_values_pinned.",
+      "status": "VERIFIED",
+      "uat_item": 4,
+      "evidence": "hqptuner/api/login.py:83-85 returns cfg.hqp_host under a pin before refuse_pinned (:154), so the host never mismatches; cfg.hqp_host and the pin read the same raw env value (config.py:117, connection.py:145). Run by name, PASSED: test_a_login_naming_another_host_under_a_pinned_host_is_checked_at_the_pinned_host_and_answered_with_a_cookie (the named alias daemon refuses auth, so a check sent there would 401), test_a_login_naming_another_host_under_a_pinned_host_stays_connected_to_the_pinned_host, test_a_login_naming_a_value_the_environment_pins_differently_is_forbidden_before_anything_is_sent_or_written[username] and [password]."
+    },
+    {
+      "n": 4,
+      "truth": "With the host pinned, a Connection panel Save from the page is not refused with login_values_pinned.",
+      "status": "VERIFIED",
+      "uat_item": 5,
+      "evidence": "Seam traced: setup.js submitConnection uses namedHost (:382) so the save body carries no host under a pin; hqptuner/api/routes/connection.py:216 record_from falls back to cfg.hqp_host, which equals the pin, so refuse_pinned (:221) passes. JS test_a_save_under_a_pinned_host_sends_no_host ok 4829; Python tests/api/surface/test_connection_host_rule.py::test_a_save_over_a_pinned_host_leaves_it_out_of_the_file PASSED, which posts a hostless save under a host pin and reads the written record (a refused save writes no file, per the sibling forbidden test)."
+    },
+    {
+      "n": 5,
+      "truth": "With nothing pinned, the existing discovery, typed-host and new-host tests pass unchanged (success criterion 3).",
+      "status": "VERIFIED",
+      "uat_item": 6,
+      "evidence": "git diff a55dbf42..c7baf06f -- tests/js only appends new pinned blocks; the one edited Python test (test_login_route.py:292) is a pinned case whose host parameter moved to the new behavior. pinned_host() is None when unset or blank, so every pin branch (login.py:83, setup.js runDiscovery/fillHost/namedHost/loadConnection) is skipped. scripts/gate.sh make check exit=0, log /tmp/gate-make-xKHZk1VR.log: '3506 passed', JS '# pass 4931', '# fail 0'."
+    },
+    {
+      "n": 6,
+      "truth": "CHANGELOG.md [Unreleased] ### Fixed holds the owner's line verbatim, and docs/architecture.md no longer says a login naming a different pinned host is refused.",
+      "status": "VERIFIED",
+      "uat_item": 7,
+      "evidence": "CHANGELOG.md:11 '- **An address hard-coded when HQPTuner starts can't be changed.**' under '## [Unreleased]' / '### Fixed' (lines 5-7). docs/architecture.md:47 now reads 'Under a host pin (...) the login uses the pinned host whatever host it names' and refuses only a differing username or password; the error table at :271 limits login_values_pinned for a login to username or password."
+    },
+    {
+      "n": 7,
+      "truth": "With the host pinned, the login screen and the logged-in Connection panel each show the pinned address in a read-only host field, neither shows '(enter it for me)' or Detect, and a discovery answer does not change the field (success criterion 2).",
+      "status": "VERIFIED",
+      "uat_item": null,
+      "evidence": "Part of UAT item 2. hqptuner/static/components/Setup.js:52 pinned flag, :61 readonly, :70-74 Detect not rendered, :111 hostHelp drops the fill link; store/setup.js:96-106 pinnedHost computed and effect holding form.host at the pin, :260 runDiscovery returns early, :288 loadConnection seeds the pin, :423 fillHost no-op. Gate log: ok 462 and ok 464 (read-only, holds the pin on login_screen and connection_panel), ok 463 and ok 465 (no fill link), ok 466 (no Detect), ok 4825 (no discovery request), ok 4826 (discovery answer leaves the pin), ok 4827 (logged-out panel holds the pin). The e2e case tests/e2e/test_login.py::test_a_pinned_host_shows_on_the_login_screen_in_a_field_that_cannot_be_edited is collected (7 tests) but was not run: it starts a stack and a browser, which this pass does not do."
+    },
+    {
+      "n": 8,
+      "truth": "With the host pinned, both screens show 'The address was hard-coded when HQPTuner started, so it can't be changed here.' under the host field.",
+      "status": "FAILED",
+      "uat_item": 2,
+      "evidence": "The code is present and wired: hqptuner/static/components/Setup.js:111-115 renders the caption when pinnedHost.value is set, and hostHelp() is called under the host row at :229. No automated check exercises it: 'grep -rn hard-coded tests/' returns nothing, and none of the new component tests (tests/js/components/chrome/setup.test.js:182-227) or the e2e case asserts the caption or the absence of the unpinned host help."
+    }
+  ],
+  "passes": [
+    {
+      "k": 1,
+      "name": "Health carries the pinned host",
+      "evidence": "status.py:68,114; test_health_names_the_host_the_environment_pins[pinned|unset] PASSED; test_the_pinned_host_is_the_non_empty_value_of_the_host_variable[pinned|unset|blank] PASSED."
+    },
+    {
+      "k": 3,
+      "name": "Login from the page sends no host under a pin",
+      "evidence": "setup.js namedHost/logIn send no host under a pin (JS ok 4828); login.py:83-85 uses cfg.hqp_host; test_a_login_naming_no_host_under_a_pinned_host_uses_the_pinned_host PASSED (200)."
+    },
+    {
+      "k": 4,
+      "name": "Login naming another host uses the pinned host",
+      "evidence": "login.py:83-85,153-154; test_a_login_naming_another_host_under_a_pinned_host_is_checked_at_the_pinned_host_and_answered_with_a_cookie, ..._stays_connected_to_the_pinned_host and the forbidden[username|password] cases PASSED."
+    },
+    {
+      "k": 5,
+      "name": "Connection panel Save not refused under a host pin",
+      "evidence": "setup.js:382 save sends no host (JS ok 4829); connection.py:216,221 falls back to the pin; test_a_save_over_a_pinned_host_leaves_it_out_of_the_file PASSED."
+    },
+    {
+      "k": 6,
+      "name": "Unpinned installs unchanged",
+      "evidence": "Existing tests unchanged apart from appended pinned blocks; scripts/gate.sh make check exit=0, 3506 Python passed, JS 4931 pass 0 fail (/tmp/gate-make-xKHZk1VR.log)."
+    },
+    {
+      "k": 7,
+      "name": "Changelog line and architecture rule",
+      "evidence": "CHANGELOG.md:11 verbatim under [Unreleased] ### Fixed; docs/architecture.md:47 and :271 no longer refuse a login naming another pinned host."
+    }
+  ],
+  "gaps": [
+    {
+      "k": 2,
+      "name": "Pinned host field is read-only on login and Connection panel",
+      "reason": "behavior uncovered - the read-only field, the missing fill link and Detect, and the discovery guard all have passing tests, but no automated check exercises the AC2 caption 'The address was hard-coded when HQPTuner started, so it can't be changed here.' under a pin, and the testing policy requires one for every acceptance requirement.",
+      "evidence": "hqptuner/static/components/Setup.js:111-115 renders the caption under pinnedHost and :229 wires hostHelp() under the host row, but grep -rn 'hard-coded' tests/ finds nothing. tests/js/components/chrome/setup.test.js:182-227 asserts readonly, value, no setup-fill and no setup-detect, but no caption text. tests/e2e/test_login.py:95-98 asserts only the readonly host value.",
+      "severity": "minor",
+      "missing": "Add one component-lane assertion: under a pinned health reading, the login_screen and connection_panel renders (loggedOutPanel/openPanel in tests/js/components/chrome/setup.test.js) carry the exact caption text."
+    }
+  ],
+  "human_checks": []
+}

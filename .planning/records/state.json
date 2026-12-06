@@ -3,9 +3,9 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 2,
-    "status": "executed",
-    "next": "/cad-verify 2",
-    "updated": "2026-12-05"
+    "status": "phase complete",
+    "next": "/cad-context 3",
+    "updated": "2026-12-06"
   },
   "phases": [
     {
@@ -24,7 +24,7 @@
       "n": 2,
       "name": "Pinned host login",
       "description": "A login on an install whose environment pins the host is not refused because the login screen holds another spelling of that address",
-      "status": "executed",
+      "status": "complete",
       "plans": [
         {
           "file": "PLAN-1.md",
