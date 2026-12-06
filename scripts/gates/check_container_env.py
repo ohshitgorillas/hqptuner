@@ -10,7 +10,7 @@ that gets there.
 
 Presence alone is not the check. A Dockerfile pinning a field back into ``/app``
 satisfies "an env var exists" and reintroduces the unwritable path, so the value
-is checked too: it has to sit under ``/state``, the bind-mounted directory.
+is checked too: it has to be ``/state``, the bind-mounted directory, or sit under it.
 
 A field that is deliberately not pinned is spelled in ``EXEMPT``, suffix to the
 reason. An exemption naming a suffix the config no longer has, or one naming a
@@ -28,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
-#: The bind-mounted directory a pinned path has to sit under.
+#: The bind-mounted directory a pinned path has to be or sit under.
 STATE = "/state"
 
 #: The two readers a ``Path`` field's ``default_factory`` calls, either of which
@@ -115,7 +115,7 @@ def failures(fields: dict[str, str], pins: dict[str, str], exempt: dict[str, str
         if value is None:
             if suffix not in exempt:
                 lines.append(f"{name}: not pinned in the image; add ENV HQPTUNER_{suffix}={STATE}/<name>")
-        elif not value.startswith(f"{STATE}/"):
+        elif value != STATE and not value.startswith(f"{STATE}/"):
             lines.append(f"{name}: HQPTUNER_{suffix} is pinned to {value}, which is outside {STATE}")
     suffixes = set(fields.values())
     for suffix in sorted(exempt):

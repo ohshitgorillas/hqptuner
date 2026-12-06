@@ -316,6 +316,12 @@ def test_a_path_field_pinned_to_a_sibling_of_state_is_one_failure(value: str) ->
     assert len(FAILURES({"backup_dir": "BACKUP_DIR"}, {"BACKUP_DIR": value}, {})) == 1
 
 
+@pytest.mark.parametrize(("value", "count"), [("/state", 0), ("/statefoo", 1)], ids=["the mount", "a sibling"])
+def test_a_path_field_pinned_to_the_state_mount_itself_has_no_failure(value: str, count: int) -> None:
+    """The mount is writable as a whole, so a folder setting may name it exactly."""
+    assert len(FAILURES({"state_dir": "STATE_DIR"}, {"STATE_DIR": value}, {})) == count
+
+
 def test_a_path_field_pinned_only_in_a_commented_line_still_fails() -> None:
     """Parsed end to end: the comment pins nothing, so the field is unpinned."""
     dockerfile = "FROM python:3.13-slim\n# ENV HQPTUNER_BACKUP_DIR=/state/backups\n"
