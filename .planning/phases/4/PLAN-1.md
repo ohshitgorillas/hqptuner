@@ -18,7 +18,7 @@ On HQPlayer 6.3.0 the HF filter choices work with the engine's new filter list, 
 ## Must be true when done
 
 - `hqptuner/data/engine-enums.json` `junk_filters` holds the eleven 6.3 filters at positions 0 to 10, each with its own engine value.
-- A committed, idle-gated probe has run against the 6.3 engine on Opal. It names what `SetJunkFilter` takes and what `State` `filter_junk` reports: the list position or the engine value. It restored the HF filter it changed, and a `State` readback confirmed the restore.
+- A committed, idle-gated probe, run by the owner when nothing is playing, has run against the 6.3 engine on Opal. It names what `SetJunkFilter` takes and what `State` `filter_junk` reports: the list position or the engine value. It restored the HF filter it changed, and a `State` readback confirmed the restore.
 - `docs/protocol.md` and `docs/settings-classification.md` state that 6.3 result, with the probe as its source.
 
 ## Context
@@ -47,15 +47,15 @@ On HQPlayer 6.3.0 the HF filter choices work with the engine's new filter list, 
   - It reads 6: value written, position reported.
   - It reads 3: write and report share one domain. Which one is shown by any changed attribute that names the engaged filter, such as the `filter_20k` flag `docs/settings-classification.md` records for 6.2. With no such attribute, the probe prints "inconclusive".
 
-  Then it restores the original filter. Restore by name, never by resending the number it read: the number read is in the report domain, and in a mixed-domain verdict the write takes the other domain, so resending it engages a different filter on the production daemon. Resolve the original reading to its `GetJunkFilters` entry in the report domain the verdict found, then send that entry's write-domain number with `SetJunkFilter`. Read `State` back and print whether the restore verified by comparing it to the original reading. When the verdict is inconclusive, the domains are unknown, so resend the original number, which is right whenever write and report share one domain. If the readback still differs from the original, print the original reading and the filter now engaged, and stop: the owner restores the daemon by hand. The module docstring states the question, the run date and engine build, and the answer, the way `probe_discover_version.py` records its answer. Load the `live-daemon` skill before running it. Run it once against the production daemon on Opal. Stop rule: if the verdict is anything but "position written, position reported", or is inconclusive, stop after Task 3. Raise a blocking question to the owner quoting the probe output. No later plan of this phase runs on a different reading. Fixing a value-domain engine is not in this phase's scope.
-- **Verify:** human-verify where the engine is idle on Opal. Run `.venv/bin/python scripts/probes/probe_junk_filter_domain.py`. Its output shows:
+  Then it restores the original filter. Restore by name, never by resending the number it read: the number read is in the report domain, and in a mixed-domain verdict the write takes the other domain, so resending it engages a different filter on the production daemon. Resolve the original reading to its `GetJunkFilters` entry in the report domain the verdict found, then send that entry's write-domain number with `SetJunkFilter`. Read `State` back and print whether the restore verified by comparing it to the original reading. When the verdict is inconclusive, the domains are unknown, so resend the original number, which is right whenever write and report share one domain. If the readback still differs from the original, print the original reading and the filter now engaged, and stop: the owner restores the daemon by hand. The module docstring states the question, the run date and engine build, and the answer, the way `probe_discover_version.py` records its answer. The executor writes the probe and never runs it: it changes the HF filter on the production daemon, and only the owner decides when that happens. The executor hands the owner the command and stops this plan there. The owner runs it when they are not listening, and the phase waits for its output. Stop rule: if the verdict is anything but "position written, position reported", or is inconclusive, stop after Task 3. Raise a blocking question to the owner quoting the probe output. No later plan of this phase runs on a different reading. Fixing a value-domain engine is not in this phase's scope.
+- **Verify:** human-verify. The owner runs `.venv/bin/python scripts/probes/probe_junk_filter_domain.py` on Opal when nothing is playing. Its output shows:
   - the engine's `GetJunkFilters` list, matching Task 1's eleven tuples exactly;
   - the position sent (3);
   - the `State` attributes that changed;
   - one verdict line;
   - a restore line saying the readback `filter_junk` equals the original, and naming the restored filter by name.
 
-  If `State` is not idle, the probe prints its abort line and changes nothing. That is not a pass: wait for idle, or raise it as blocked. `scripts/gate.sh make check` is green. Testing scope: a probe is a one-off measurement of the live engine. Its printed run is the evidence. No test.
+  If `State` is not idle, the probe prints its abort line and changes nothing. That is not a pass: the owner runs it again when nothing is playing. `scripts/gate.sh make check` is green. Testing scope: a probe is a one-off measurement of the live engine. Its printed run is the evidence. No test.
 
 ### Task 3: The wire docs state the 6.3 answer
 

@@ -25,6 +25,7 @@ On HQPlayer 6.3.0 the HF filter choices work with the engine's new filter list, 
 
 - With Option style Simplified and the engine listing the 6.3 HF filters, the HF filter select on the Output tab and on the LIVE page shows `18k lp`, `18k mp`, `20k lp` and `20k mp` as "18k linear phase", "18k minimum phase", "20k linear phase" and "20k minimum phase". This holds in the open list and, in full, in the closed select.
 - With Option style Standard, the same select shows the engine's own names unchanged.
+- In both styles the HF list is in the engine's order: `none`, `18k lp`, `18k mp`, `20k lp`, `20k mp`, `30k` and so on. Simplified does not move `none` or any other name.
 - `none`, `20k`, `30k`, `40k`, `50k`, `2x`, `4x` and `8x` show raw in both styles. On 6.2, which lists `20k`, the select looks as it does today in both styles.
 - In Simplified, the HF field takes the plain-names width rule (`.field.plain`), not the 7rem `compact-sm` width, so "20k minimum phase" is not clipped.
 - `scripts/gates/check_metadata.py` refuses a data folder whose HF overlay file is missing or lacks its key.
@@ -60,7 +61,7 @@ On HQPlayer 6.3.0 the HF filter choices work with the engine's new filter list, 
 
 ### Task 2: The Output tab's HF select shows the overlay in Simplified
 
-- **Files:** hqptuner/static/store/schema/output.js, hqptuner/static/components/widgets/Field.js, types/shared.d.ts, tests/js/store/narrow/plainnames-hffilter.test.js
+- **Files:** hqptuner/static/store/schema/output.js, hqptuner/static/components/widgets/Field.js, hqptuner/static/store/plainnames.js, types/shared.d.ts, tests/js/store/narrow/plainnames-hffilter.test.js
 - **Reads:** hqptuner/static/store/schema/output.js#junk_filter, hqptuner/static/components/widgets/Field.js#widthClasses, hqptuner/static/components/widgets/Field.js#valueLabel, hqptuner/static/store/plainnames.js#decorateOptions, tests/js/store/narrow/plainnames-flat.test.js, docs/design-system.md, hqptuner/static/css/controls/combobox.css
 - **Decisions:** D-02, D-04, D-05, D-09
 - **Pins:** tests/js/store/narrow/plainnames-flat.test.js, tests/js/components/tabs/conversioncards.test.js, tests/js/components/live/livecompact.test.js
@@ -70,7 +71,9 @@ On HQPlayer 6.3.0 the HF filter choices work with the engine's new filter list, 
      - With Simplified on and a 6.3 list, the HF field's width classes carry the `plain` class. That class is a state-bearing CSS class and is contract, so the test may assert it.
      - With Simplified on and a 6.2 list (`none`, `20k`, `30k` ... with no name the overlay knows), the HF field does not carry `plain` and keeps `compact-sm`, so the 6.2 select looks as it does today. Today `widthClasses` (`Field.js:121`) adds `plain` whenever an entry has `plainNames` and Simplified is on, whatever names the engine lists. Without a change there, step 2 widens the 6.2 select. Where the change sits is the executor's call. Any other field with `plainNames` must keep the class it has today; `tests/js/components/tabs/conversioncards.test.js` pins that.
 
-     The first two fail at HEAD, where the entry has no `plainNames`. The third passes at HEAD and goes red if step 2 lands without the width change, so run it red against step 2 alone before the width change.
+     - With Simplified on and a 6.3 list, the HF options come out in the engine's order, `none` first, with the four overlay names decorated in place. Every other overlay kind keeps the order it has today; `tests/js/store/narrow/plainnames-flat.test.js` pins that and stays green unedited. Where the HF exception sits is the executor's call.
+
+     The first two and the order test fail at HEAD, where the entry has no `plainNames`. The third passes at HEAD and goes red if step 2 lands without the width change, so run it red against step 2 alone before the width change.
   2. Then give `schema.junk_filter` `plainNames: "junk_filter"`. Keep `compact: "sm"`: Standard still shows short tokens such as "18k lp", which fit 7rem.
   3. Rewrite the comment above `compact` so it covers both styles.
   4. Add the kind to the `plainNames` discriminator comment in `types/shared.d.ts`, so the comment names every kind the schema uses.
@@ -95,5 +98,5 @@ On HQPlayer 6.3.0 the HF filter choices work with the engine's new filter list, 
 
 ## Notes
 
-- Ordering consequence of D-04, raised in the return marker for the owner. `decorateOptions` sorts a flat overlay's known names first, in overlay order, and every unknown name after them (pinned in `tests/js/store/narrow/plainnames-flat.test.js`). So in Simplified on 6.3, the list reads `18k lp`, `18k mp`, `20k lp`, `20k mp`, then `none`, `30k`, `40k`, `50k`, `2x`, `4x`, `8x`: `none` moves from first to fifth. Standard and 6.2 are unaffected. D-04 locks both the overlay pattern and the rule that `none` gets no entry, so this plan follows it and does not change the shared sort.
+- Order: the HF list keeps the engine's order in both styles, `none` first. The owner did not choose the reorder the shared flat-overlay sort would cause (`decorateOptions` puts known names first, unknown names after, pinned in `tests/js/store/narrow/plainnames-flat.test.js`), so Task 2 keeps engine order for the HF filter while every other overlay kind keeps its sort.
 - Visual hand-back of the Simplified width happens on the v2 container (CLAUDE.local.md), not from this tree.
