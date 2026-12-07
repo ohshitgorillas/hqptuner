@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from apps import log_in, ready_app
+from apps import log_in, ready_app, serve_app
 from fake_network import NETWORK
 from fastapi.testclient import TestClient
 from narrow import FixtureError
@@ -66,7 +66,7 @@ def app_factory(
                 }
             )
             if not cfg.hqp_password:
-                return log_in(stack.enter_context(TestClient(create_app(cfg, VirtualClock(), NETWORK))))
+                return log_in(stack.enter_context(serve_app(create_app(cfg, VirtualClock(), NETWORK))))
             return log_in(stack.enter_context(ready_app(cfg)))
 
         yield build

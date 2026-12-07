@@ -15,7 +15,7 @@ from typing import Any
 import fake_http
 import httpx
 import pytest
-from apps import cookie_of, ready_app, settle_app
+from apps import cookie_of, ready_app, serve_app, settle_app
 from fake_network import NETWORK
 from fastapi.testclient import TestClient
 from virtual_clock import VirtualClock
@@ -75,7 +75,7 @@ def build(tmp_path: Path, store_path: Path, threaded_daemon_port: int) -> Iterat
             )
             if ready:
                 return stack.enter_context(ready_app(cfg))
-            return stack.enter_context(TestClient(create_app(cfg, VirtualClock(), NETWORK)))
+            return stack.enter_context(serve_app(create_app(cfg, VirtualClock(), NETWORK)))
 
         yield make
 

@@ -11,7 +11,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass
 
 import httpx
-from apps import log_in, wait_for_api
+from apps import log_in, serve_app, wait_for_api
 from fake_network import NETWORK
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -102,7 +102,7 @@ def held_app(wire: Wire) -> Iterator[Held]:
         matrix_mode_file=wire.tmp_path / "matrixmodes.json",
     )
     app = create_app(cfg, VirtualClock(), hold.network(NETWORK))
-    with TestClient(app) as client:
+    with serve_app(app) as client:
         wait_for_api(client, lambda c: bool(c.get("/api/health").json()["ready"]))
         log_in(client)
         yield Held(client, app, hold)
