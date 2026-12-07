@@ -52,6 +52,11 @@ DEFAULTS = {
     # list order (protocol.md §6: `<JunkFiltersItem index name value/>`); empty
     # means the built-in list below.
     "_junk_filters": "",
+    # The engine build whose junk-filter table this daemon answers with: "6.3"
+    # serves `_JUNK_FILTERS_6_3`, whose names carry spaces and whose positions
+    # differ from their values, which `_junk_filters` cannot express. Empty means
+    # the list `_junk_filters` names, or the built-in one.
+    "_junk_build": "",
     # Space-separated commands answered `result="OK"` without applying: the
     # `value="999"` caveat above (protocol.md §4), keyed by command instead.
     "_deaf": "",
@@ -369,6 +374,21 @@ _SDM_SHAPERS = (
     ("35", "AHM7EC8B", "25"),
 )
 _JUNK_FILTERS = (("0", "none", "0"), ("1", "20k", "1"), ("2", "30k", "2"))
+# hqplayerd 6.3.0's `GetJunkFilters` answer (protocol.md §6): only `none` has
+# its position equal to its value.
+_JUNK_FILTERS_6_3 = (
+    ("0", "none", "0"),
+    ("1", "18k lp", "8"),
+    ("2", "18k mp", "9"),
+    ("3", "20k lp", "1"),
+    ("4", "20k mp", "10"),
+    ("5", "30k", "2"),
+    ("6", "40k", "3"),
+    ("7", "50k", "4"),
+    ("8", "2x", "5"),
+    ("9", "4x", "6"),
+    ("10", "8x", "7"),
+)
 
 # `RatesItem` carries no `value`: it is `<RatesItem index rate/>` with the actual
 # rate in Hz and index 0 = auto (protocol.md §6). Mode-dependent for real, and
@@ -444,8 +464,11 @@ def _junk_filters(state: dict[str, str]) -> tuple[tuple[str, str, str], ...]:
     can serve an enumeration that differs from the built-in one — which is what a
     different engine build really does answer (architecture §3.1: the running
     engine is the authority on the names and the ordering). Empty means the
-    built-in list.
+    built-in list. A `_junk_build` of "6.3" wins over both: it serves that
+    build's recorded table.
     """
+    if state.get("_junk_build", "") == "6.3":
+        return _JUNK_FILTERS_6_3
     named = state.get("_junk_filters", "")
     if named:
         return tuple((str(i), n, str(i)) for i, n in enumerate(named.split()))
