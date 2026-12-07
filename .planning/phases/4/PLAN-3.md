@@ -66,14 +66,13 @@ On HQPlayer 6.3.0 the HF filter choices work with the engine's new filter list, 
 - **Decisions:** D-02, D-04, D-05, D-09
 - **Pins:** tests/js/store/narrow/plainnames-flat.test.js, tests/js/components/tabs/conversioncards.test.js, tests/js/components/live/livecompact.test.js
 - **Action:** Read `docs/design-system.md` before touching layout.
-  1. Write the tests first, at the lowest lane that observes each behavior. Use test-owned overlay words under the `junk_filter` key in `metadata.value.plain_names`, and engine names from a 6.3 `junk_filters` list. Two behaviors:
+  1. Write the tests first, at the lowest lane that observes each behavior. Use test-owned overlay words under the `junk_filter` key in `metadata.value.plain_names`, and engine names from a 6.3 `junk_filters` list. The behaviors:
      - With Simplified on, the HF control's closed label for a known name is the overlay's `short`, and its options carry the overlay's `leaf` as `display`.
      - With Simplified on and a 6.3 list, the HF field's width classes carry the `plain` class. That class is a state-bearing CSS class and is contract, so the test may assert it.
-     - With Simplified on and a 6.2 list (`none`, `20k`, `30k` ... with no name the overlay knows), the HF field does not carry `plain` and keeps `compact-sm`, so the 6.2 select looks as it does today. Today `widthClasses` (`Field.js:121`) adds `plain` whenever an entry has `plainNames` and Simplified is on, whatever names the engine lists. Without a change there, step 2 widens the 6.2 select. Where the change sits is the executor's call. Any other field with `plainNames` must keep the class it has today; `tests/js/components/tabs/conversioncards.test.js` pins that.
+     - On 6.2, Simplified leaves the HF select as it is today, width included. Today `widthClasses` (`Field.js:121`) adds `plain` whenever an entry has `plainNames` and Simplified is on, whatever names the engine lists, so step 2 alone would widen it.
+     - In Simplified the HF list stays in the engine's order, `none` first. The shared flat-overlay sort in `decorateOptions` would put the four named filters first; the other overlay kinds keep their sort.
 
-     - With Simplified on and a 6.3 list, the HF options come out in the engine's order, `none` first, with the four overlay names decorated in place. Every other overlay kind keeps the order it has today; `tests/js/store/narrow/plainnames-flat.test.js` pins that and stays green unedited. Where the HF exception sits is the executor's call.
-
-     The first two and the order test fail at HEAD, where the entry has no `plainNames`. The third passes at HEAD and goes red if step 2 lands without the width change, so run it red against step 2 alone before the width change.
+     The unit, lane, assertions and values of each test are the test writer's (`docs/testing.md` rules 8, 15 and 17).
   2. Then give `schema.junk_filter` `plainNames: "junk_filter"`. Keep `compact: "sm"`: Standard still shows short tokens such as "18k lp", which fit 7rem.
   3. Rewrite the comment above `compact` so it covers both styles.
   4. Add the kind to the `plainNames` discriminator comment in `types/shared.d.ts`, so the comment names every kind the schema uses.
