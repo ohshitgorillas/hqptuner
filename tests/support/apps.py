@@ -5,8 +5,8 @@ both lanes standing, and a port nothing listens on. `live_app` is a plain genera
 import asyncio
 import contextlib
 import socket
-from collections.abc import Callable, Iterator
-from dataclasses import replace
+from collections.abc import AsyncIterator, Callable, Iterator
+from dataclasses import dataclass, replace
 from http.cookies import Morsel, SimpleCookie
 from pathlib import Path
 
@@ -16,6 +16,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from narrow import FixtureError
+from starlette.types import Lifespan
 from virtual_clock import VirtualClock
 
 from hqptuner.api.factory import create_app
@@ -116,6 +117,109 @@ def wait_for_api(client: TestClient, ready: Callable[[TestClient], bool], polls:
     raise FixtureError(reason="app never became ready against the fake daemons")
 
 
+@dataclass
+class _Shell:
+    """A running app whose routes and event-loop thread outlive the app they were built for.
+
+    ``host`` is entered once and owns the portal every app lent this shell runs on. ``bundle`` is the one config field
+    its route table depends on once the audit router is ruled out.
+    """
+
+    app: FastAPI
+    host: TestClient
+    bundle: Path | None
+    lent: bool = True
+
+
+#: The shells of the module under test, closed by ``close_shells`` at module end.
+_SHELLS: list[_Shell] = []
+
+
+@contextlib.asynccontextmanager
+async def _no_lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    yield
+
+
+async def _reap(before: set[asyncio.Task[object]]) -> None:
+    """Cancel and await every task started since ``before``, as closing the loop would."""
+    left = asyncio.all_tasks() - before - {asyncio.current_task()}
+    for task in left:
+        task.cancel()
+    await asyncio.gather(*left, return_exceptions=True)
+
+
+async def _start(running: contextlib.AbstractAsyncContextManager[None]) -> set[asyncio.Task[object]]:
+    """Enter ``running`` and return the tasks the loop held before it, reaping what it started if it fails."""
+    before = asyncio.all_tasks()
+    try:
+        await running.__aenter__()
+    except BaseException:
+        await _reap(before)
+        raise
+    return before
+
+
+def _lend_shell(app: FastAPI) -> tuple[_Shell, Lifespan[FastAPI]]:
+    """A free shell for ``app``'s route table, and ``app``'s own lifespan to run on it.
+
+    With no free shell to hand, ``app`` becomes one: its lifespan is taken off it before its host client starts.
+    """
+    lifespan: Lifespan[FastAPI] = app.router.lifespan_context
+    bundle = app.state.config.bundle
+    for shell in _SHELLS:
+        if not shell.lent and shell.bundle == bundle:
+            shell.lent = True
+            shell.app.state = app.state
+            return shell, lifespan
+    app.router.lifespan_context = _no_lifespan
+    shell = _Shell(app, TestClient(app).__enter__(), bundle)
+    _SHELLS.append(shell)
+    return shell, lifespan
+
+
+@contextlib.contextmanager
+def serve_app(app: FastAPI, *, raise_server_exceptions: bool = True) -> Iterator[TestClient]:
+    """Run ``app``'s state and lifespan on a shell lent for the duration, behind a client of its own, for an app built
+    by hand whose route table is the stock one: no audit router and no route added.
+
+    The client shares the shell's portal and nothing else: its cookies, headers and exception policy are its own.
+    Leaving shuts the lifespan down and cancels whatever the app left running on the loop, then returns the shell.
+    """
+    shell, lifespan = _lend_shell(app)
+    portal = shell.host.portal
+    if portal is None:
+        raise NotAVirtualAppError
+    running = lifespan(shell.app)
+    try:
+        before = portal.call(_start, running)
+    except BaseException:
+        shell.lent = False
+        raise
+    try:
+        client = TestClient(shell.app, raise_server_exceptions=raise_server_exceptions)
+        client.portal = portal
+        try:
+            yield client
+        finally:
+            client.portal = None
+            portal.call(running.__aexit__, None, None, None)
+    finally:
+        portal.call(_reap, before)
+        shell.lent = False
+
+
+@contextlib.contextmanager
+def _served_alone(app: FastAPI, *, raise_server_exceptions: bool) -> Iterator[TestClient]:
+    with TestClient(app, raise_server_exceptions=raise_server_exceptions) as client:
+        yield client
+
+
+def close_shells() -> None:
+    """Stop every shell the module under test started."""
+    while _SHELLS:
+        _SHELLS.pop().host.__exit__(None, None, None)
+
+
 @contextlib.contextmanager
 def ready_app(
     cfg: Config,
@@ -129,11 +233,16 @@ def ready_app(
     Both daemons must be answering at the ports ``cfg`` names. The builder raises ``FixtureError`` when the app never
     gets there, so no case acts on an app that is not working. ``setup`` gets the built app before it starts, for a
     case that adds a route of its own. Nothing is logged in.
+
+    The app's state is its own, built fresh. Its routes and event-loop thread are a shell's, shared with the module's
+    other apps, unless ``setup`` or the audit router gives it a route table of its own.
     """
     app = create_app(cfg, clock or VirtualClock(), fake_network.NETWORK)
     if setup is not None:
         setup(app)
-    with TestClient(app, raise_server_exceptions=raise_server_exceptions) as client:
+    shared = setup is None and not app.state.audit.enabled
+    serve = serve_app if shared else _served_alone
+    with serve(app, raise_server_exceptions=raise_server_exceptions) as client:
         wait_for_api(client, _ready)
         yield client
 

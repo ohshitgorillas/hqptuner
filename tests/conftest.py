@@ -364,6 +364,13 @@ async def clamping_manager(
 # --- ports and guards for the REST app under test ---------------------------
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _app_shells() -> Iterator[None]:
+    """Stop the app shells a module's apps ran on once the module is done (``apps.ready_app``)."""
+    yield
+    apps.close_shells()
+
+
 @pytest.fixture
 def closed_port() -> int:
     return apps.closed_port()
