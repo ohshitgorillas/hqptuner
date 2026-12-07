@@ -110,9 +110,7 @@ def _unreadable(exc: LivePresetSchemaError) -> ApiError:
 def _restore_autopilot(manager: ConnectionManager, record: LiveRecord) -> None:
     """Put auto-pilot back to what this record carries, or leave it alone when the record omits it (null).
 
-    A record from before auto-pilot existed carries no such key and reads as off. A record that carries auto-pilot on
-    and a junk filter of its own applies both, and auto-pilot then releases that filter on its next tick unless the
-    playing track asks for it — which is what auto-pilot being on means.
+    A record from before auto-pilot existed carries no such key and reads as off.
     """
     if record.autopilot is None:
         return
@@ -217,8 +215,12 @@ async def apply_live_preset(name: str, request: Request, manager: Mgr) -> WithAu
         raise _unreadable(exc) from exc
     fields = dict(record.fields)
     # A preset record may carry a "rate" field. It has no live route, so it is
-    # dropped and the rest applies.
+    # dropped and the rest applies. A "junk_filter" field (an HF filter) is
+    # dropped the same way, leaving the engaged one as it is: its stored list
+    # position could name a different filter on this engine, and it is never
+    # re-resolved by name.
     fields.pop("rate", None)
+    fields.pop("junk_filter", None)
     try:
         report = await lane.apply_preset(manager, fields) if fields else LiveApplyReport()
     except routing.LiveRouteError as exc:
