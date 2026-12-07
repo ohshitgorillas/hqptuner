@@ -19,6 +19,8 @@ from hqptuner.metadata import StaticMetadata, merge_enumerations
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from hqptuner.metadata import PlainNamesOverlay
+
 
 def _dir_with_settings(tmp_path: Path, settings: dict[str, object]) -> Path:
     """Copy the shared minimal fixture, then replace its (empty) ``settings.json`` with ``settings``."""
@@ -44,6 +46,18 @@ def test_raw_serves_the_filter_plain_names_overlay_under_plain_names() -> None:
         "families": {},
         "variants": {},
     }
+
+
+def test_raw_serves_the_junk_filter_plain_names_overlay_under_plain_names(tmp_path: Path) -> None:
+    target = tmp_path / "metadata"
+    shutil.copytree(FIXTURE_DIR, target)
+    (target / "junk-filter-plain-names.json").write_text(
+        json.dumps({"junk_filter": {"fixture-hf": {"leaf": "invented leaf", "short": "invented short"}}}),
+        encoding="utf-8",
+    )
+    absent: PlainNamesOverlay = {"entries": {}, "families": {}, "variants": {}}
+    overlay = StaticMetadata(target).raw.plain_names.get("junk_filter", absent)
+    assert overlay["entries"].get("fixture-hf", {}).get("leaf") == "invented leaf"
 
 
 def test_raw_serves_the_easy_mode_database_verbatim(tmp_path: Path) -> None:

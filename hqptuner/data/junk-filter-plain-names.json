@@ -1,0 +1,21 @@
+{
+  "_scope": "The GET /config form's junk_filter select (HF filter), in the engine's list order. Raw name -> row text and closed-dropdown title. Flat: no family, no variant, no grouping. `leaf` is the row text and `short` the closed title; both carry the same words in full. Only names that need words have an entry; every other name shows as the engine reports it.",
+  "junk_filter": {
+    "18k lp": {
+      "leaf": "18k linear phase",
+      "short": "18k linear phase"
+    },
+    "18k mp": {
+      "leaf": "18k minimum phase",
+      "short": "18k minimum phase"
+    },
+    "20k lp": {
+      "leaf": "20k linear phase",
+      "short": "20k linear phase"
+    },
+    "20k mp": {
+      "leaf": "20k minimum phase",
+      "short": "20k minimum phase"
+    }
+  }
+}
