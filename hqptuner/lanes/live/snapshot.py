@@ -6,6 +6,12 @@ applying a preset is the same batch the LIVE view would have sent. The display
 name rides along because the enumerations are engine-built and can shift under a
 preset; the value is what applies, the name is only what the card shows.
 
+``engine_snapshot`` reads every live setting, the HF filter included, which is
+what the device rescan's replay puts back. ``live_snapshot`` is that reading
+without the HF filter: a saved record holds none, the same as a config preset,
+because the HF filter list's positions differ between engine builds and a stored
+one could name a different filter where it is applied.
+
 ``routing`` turns form fields into setter args; this module reads the result
 back out.
 """
@@ -41,8 +47,12 @@ class ChainUnknownError(HQPTunerError):
 
 # Which enumeration-item attribute carries the value the LIVE lane takes back.
 # Filters and shapers translate ID<->index, so their stored value is the enum ID;
-# `junk_filter` is index-domain on both sides.
+# `junk_filter` is index-domain on both sides: the rescan replays the list
+# position `SetJunkFilter` takes, which on HQPlayer 6.3 is not the item's value.
 _SNAPSHOT_VALUE = {"junk_filter": "index"}
+
+# Read off the engine, never held by a saved record.
+_UNRECORDED = frozenset({"junk_filter"})
 
 # Mode included. A single batch cannot carry it — `_mode_blocks_batch` refuses a
 # mode change beside anything else, because `SetMode` swaps the enumerations the
@@ -120,8 +130,8 @@ class LiveSnapshot:
     fields: dict[str, dict[str, str]]
 
 
-def live_snapshot(mgr: ConnectionManager) -> LiveSnapshot:
-    """Read the engine's live settings and the chain they were read on, in one pass.
+def engine_snapshot(mgr: ConnectionManager) -> LiveSnapshot:
+    """Read every live setting the engine reports, HF filter included, and the chain they were read on, in one pass.
 
     ``ChainUnknownError`` when ``active_chain`` cannot say which chain is loaded:
     the chain fields would be missing and the record would claim a chain it never
@@ -132,3 +142,12 @@ def live_snapshot(mgr: ConnectionManager) -> LiveSnapshot:
         raise ChainUnknownError
     chained = {f: item for f in _SNAPSHOT_FIELDS if (item := _snapshot_field(mgr, f, chain)) is not None}
     return LiveSnapshot(chain, {**chained, **_direct_snapshot(mgr)})
+
+
+def live_snapshot(mgr: ConnectionManager) -> LiveSnapshot:
+    """Read the engine's live settings as a saved record holds them: ``engine_snapshot`` without the HF filter.
+
+    ``ChainUnknownError`` as ``engine_snapshot``.
+    """
+    taken = engine_snapshot(mgr)
+    return LiveSnapshot(taken.chain, {f: item for f, item in taken.fields.items() if f not in _UNRECORDED})

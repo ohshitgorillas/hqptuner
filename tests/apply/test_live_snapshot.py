@@ -46,3 +46,14 @@ async def test_the_snapshot_names_the_chain_the_engine_has_loaded(
 ) -> None:
     manager, _, _ = await live_manager(**overrides)
     assert live_snapshot(manager).chain == chain
+
+
+# --- what a snapshot leaves out -----------------------------------------------
+
+
+async def test_a_snapshot_holds_no_hf_filter(live_manager: LiveManager) -> None:
+    # `20k lp` engaged on the 6.3 list, whose positions and values differ: a saved
+    # HF filter could name a different filter on another engine build, so a
+    # snapshot carries none, the same as a config preset.
+    manager, _, _ = await live_manager(mode="1", _junk_build="6.3", filter_junk="3")
+    assert "junk_filter" not in live_snapshot(manager).fields
