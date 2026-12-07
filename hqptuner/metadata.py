@@ -62,6 +62,7 @@ OVERLAYS: tuple[tuple[str, str], ...] = (
     ("sdm_integrator", "sdm-integrator"),
     ("noise_filter", "noise-filter"),
     ("pcm_conversion", "pcm-conversion"),
+    ("junk_filter", "junk-filter"),
 )
 
 
