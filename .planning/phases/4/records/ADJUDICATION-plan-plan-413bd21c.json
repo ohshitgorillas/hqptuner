@@ -1,0 +1,66 @@
+{
+  "phase": "4",
+  "trigger": "plan",
+  "discriminator": "plan-413bd21c",
+  "round": 1,
+  "base": "413bd21c",
+  "head": "413bd21c",
+  "base_id": "413bd21cffee1c656ac063e1160c5809ee95f218",
+  "head_id": "413bd21cffee1c656ac063e1160c5809ee95f218",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/4/PLAN-2.md",
+      "line": 129,
+      "severity": "blocker",
+      "claim": "Task 3 removes the HF filter from `live_snapshot`, but `hqptuner/lanes/rescan.py:72` `snapshot()` builds the device-rescan replay from that same function. The plan does not name rescan, and its Pins do not include `tests/presets/test_rescan_replay.py`, which pins `SetJunkFilter` in `HELD_SETTERS` (line 92) and `junk_filter` in `HELD_RESTORED` (line 105).",
+      "failure_scenario": "After Task 3, a device rescan with auto-save on no longer puts the engaged HF filter back. The rescan replay is declared out of scope and is meant to keep replaying the engine's own state, so this breaks it. `test_rescan_replay.py` cases at lines 214 and 253 ('held') go red, and `make check` fails. The executor can only edit tests that pin existing behavior, which D-09 forbids, or ship the regression. The plan cannot complete as written. It needs a separate reader for rescan, or rescan must keep a snapshot that includes `junk_filter`.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "32bad6df",
+      "citation_missing": true,
+      "base_id": "413bd21cffee1c656ac063e1160c5809ee95f218",
+      "head_id": "413bd21cffee1c656ac063e1160c5809ee95f218"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/4/PLAN-1.md",
+      "line": 50,
+      "severity": "high",
+      "claim": "The probe restores by sending the originally read `filter_junk` number back through `SetJunkFilter`. In the mixed-domain cases the probe exists to detect, the read number is in the report domain and the write takes the other domain, so the restore engages a different filter on the production daemon.",
+      "failure_scenario": "Opal sits idle with `20k lp` engaged. If 6.3 writes positions and reports values, State reads `filter_junk`=1. The probe engages position 3, then 'restores' by sending 1, which engages `18k lp` (position 1, reports value 8). The readback check reports the mismatch, but live production is left on a filter the owner did not choose. That breaks the host rule to restore what changed. The reverse case (value written, position reported) fails the same way. The restore has to send the original filter's write-domain number, resolved by its name from `GetJunkFilters`.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "32bad6df",
+      "citation_missing": true,
+      "base_id": "413bd21cffee1c656ac063e1160c5809ee95f218",
+      "head_id": "413bd21cffee1c656ac063e1160c5809ee95f218"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/4/PLAN-3.md",
+      "line": 28,
+      "severity": "low",
+      "claim": "The done-truth 'On 6.2 ... the select looks as it does today in both styles' is false. Task 2 gives `junk_filter` `plainNames`, and `widthClasses` (Field.js:121) then adds `plain` whenever Simplified is on, whatever names the engine lists.",
+      "failure_scenario": "On 6.2 with Simplified on, no name has an overlay entry, but the field still gets `.field.plain`. `.field.plain .dd-box` (combobox.css:66) overrides `compact-sm`, so the closed select grows from 7rem to the full column width up to `--w-select`. The 6.2 select no longer looks as it does today, and no task or verify catches it.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "32bad6df",
+      "citation_missing": true,
+      "base_id": "413bd21cffee1c656ac063e1160c5809ee95f218",
+      "head_id": "413bd21cffee1c656ac063e1160c5809ee95f218"
+    }
+  ]
+}

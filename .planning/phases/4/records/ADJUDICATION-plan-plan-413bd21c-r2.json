@@ -1,0 +1,36 @@
+{
+  "phase": "4",
+  "trigger": "plan",
+  "discriminator": "plan-413bd21c",
+  "round": 2,
+  "base": "413bd21c",
+  "head": "413bd21c",
+  "base_id": "413bd21cffee1c656ac063e1160c5809ee95f218",
+  "head_id": "413bd21cffee1c656ac063e1160c5809ee95f218",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/4/PLAN-2.md",
+      "line": 59,
+      "severity": "high",
+      "claim": "The fix for finding 1 adds a new defect. Task 3 still says to remove `_SNAPSHOT_VALUE` unconditionally, but the new rescan carve-out needs a reader that still carries `junk_filter`. That map (hqptuner/lanes/live/snapshot.py, `_SNAPSHOT_VALUE = {\"junk_filter\": \"index\"}`, used in `_snapshot_field`) is the only thing that keeps `junk_filter` in the index domain. Without it, `_named` falls back to `item[\"value\"]`, and the required gate cannot catch the change.",
+      "failure_scenario": "The executor follows Task 3 as written: it removes `_SNAPSHOT_VALUE` and keeps a rescan reader that still includes `junk_filter`. The production 6.3 daemon has `20k lp` engaged (position 3, value 1). A device rescan with auto-save on captures `junk_filter`=1 (the engine value). It then replays `SetJunkFilter 1`, which Plan 1 says the engine takes as a position. That engages `18k lp`. `_moved` reads through the same reader, so it may also misjudge what moved. tests/presets/test_rescan_replay.py stays green unedited. It runs on the fake's built-in `_JUNK_FILTERS` (tests/support/fake_control.py:371), where index equals value, so the plan's own verify passes while the wrong filter goes onto the daemon. Line 33 of the plan's Context also still lists rescan.py as out of scope, but Task 3 now names it under Files.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "32bad6df",
+      "citation_missing": true,
+      "base_id": "413bd21cffee1c656ac063e1160c5809ee95f218",
+      "head_id": "413bd21cffee1c656ac063e1160c5809ee95f218"
+    }
+  ]
+}
