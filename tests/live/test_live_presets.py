@@ -151,9 +151,9 @@ def test_applying_an_auto_preset_puts_the_engine_back_in_auto(chain_api: Callabl
 # A stale value refuses the WHOLE preset, so the record seeded for these carries
 # a perfectly good sibling beside the bad one: with only the stale field in it,
 # a lane that applied what it could and reported the rest would pass every one of
-# them. `junk_filter` "1" is a live setting the engine does offer, and the state
+# them. `adaptive_volume` "1" is a live setting the engine does offer, and the state
 # it would have landed in is readable straight back.
-_STALE = {"chain": "pcm", "fields": {"filter": "9999", "junk_filter": "1"}, "names": {}}
+_STALE = {"chain": "pcm", "fields": {"filter": "9999", "adaptive_volume": "1"}, "names": {}}
 
 
 def test_a_stored_id_the_engine_no_longer_offers_names_its_field(live_api: TestClient, tmp_path: Path) -> None:
@@ -174,7 +174,7 @@ def test_a_refused_preset_applies_none_of_its_good_settings(live_api: TestClient
     # on it describes.
     _seed_presets(tmp_path, {"schema": 1, "presets": {"Stale": _STALE}})
     live_api.post("/api/livepresets/Stale/apply")
-    assert live_api.get("/api/state").json()["data"]["filter_junk"] == "0"
+    assert live_api.get("/api/state").json()["data"]["adaptive"] == "0"
 
 
 def test_a_store_from_a_newer_hqptuner_is_refused(live_api: TestClient, tmp_path: Path) -> None:
@@ -214,10 +214,10 @@ def test_a_stored_rate_is_ignored_and_the_rest_of_the_preset_applies(live_api: T
     # Presets saved before the LIVE rate control was removed still carry a
     # "rate" field. It is nobody's to apply anymore, and it must not take the
     # rest of the preset down with it: the other settings land as saved.
-    record = {"chain": "pcm", "fields": {"rate": "384000", "junk_filter": "1"}, "names": {}}
+    record = {"chain": "pcm", "fields": {"rate": "384000", "adaptive_volume": "1"}, "names": {}}
     _seed_presets(tmp_path, {"schema": 1, "presets": {"Legacy": record}})
     live_api.post("/api/livepresets/Legacy/apply")
-    assert live_api.get("/api/state").json()["data"]["filter_junk"] == "1"
+    assert live_api.get("/api/state").json()["data"]["adaptive"] == "1"
 
 
 def test_saving_a_preset_naming_a_setting_the_lane_lacks_is_refused_naming_it(
