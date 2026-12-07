@@ -1,4 +1,6 @@
 default_install_hook_types: [pre-commit, commit-msg]
+# A hook with no `stages:` of its own runs at pre-commit only; commit-msg-archaeology names its own stage.
+default_stages: [pre-commit]
 
 repos:
   - repo: local
