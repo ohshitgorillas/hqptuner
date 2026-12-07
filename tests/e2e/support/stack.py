@@ -172,14 +172,14 @@ def _app_env(listen_port: int, control_port: int, http_port: int, metering_port:
     must be non-empty, because the app only opens the 8088 lane when it has a
     username and password to open it with.
 
-    EVERY filesystem path the app writes is redirected into `tmp`, not just the
-    presets: the narrowing facets, favorites, descriptions and per-preset matrix
-    modes all default under the repo's own `state/`, so an app left pointing at
-    them boots on whatever the developer last clicked. That is not a hygiene
-    point — the narrow bar filters the filter enumerations, so one saved facet
-    empties a chain selector and the browser tests read it as the engine
-    offering nothing. `scripts/gates/testing/check_e2e_isolation.py` fails the build
-    when a new path knob lands here unredirected.
+    The state folder is `tmp`, and every store the app writes lives in that
+    folder, so this one setting redirects them all. Left at its default, the
+    folder is the repo's own `state/`, and the app boots on whatever the
+    developer last clicked. That is not a hygiene point — the narrow bar filters
+    the filter enumerations, so one saved facet empties a chain selector and the
+    browser tests read it as the engine offering nothing.
+    `scripts/gates/testing/check_e2e_isolation.py` fails the build when a path
+    the app writes is left unredirected here.
     """
     return {
         **os.environ,
@@ -192,15 +192,6 @@ def _app_env(listen_port: int, control_port: int, http_port: int, metering_port:
         "HQPTUNER_HQP_USERNAME": APP_PAIR[0],
         "HQPTUNER_HQP_PASSWORD": APP_PAIR[1],
         "HQPTUNER_STATE_DIR": str(tmp),
-        "HQPTUNER_PRESET_DIR": str(tmp / "presets"),
-        "HQPTUNER_BACKUP_DIR": str(tmp / "backups"),
-        "HQPTUNER_LIVE_PRESET_FILE": str(tmp / "live-presets.json"),
-        "HQPTUNER_FAVORITES_FILE": str(tmp / "favorites.json"),
-        "HQPTUNER_NARROWING_FILE": str(tmp / "narrowing.json"),
-        "HQPTUNER_DESCRIPTION_FILE": str(tmp / "descriptions.json"),
-        "HQPTUNER_MATRIX_MODE_FILE": str(tmp / "matrixmodes.json"),
-        "HQPTUNER_AUTOPILOT_FILE": str(tmp / "autopilot.json"),
-        "HQPTUNER_CONNECTION_FILE": str(tmp / "connection.json"),
         "HQPTUNER_POLL_INTERVAL": "0.1",
         "HQPTUNER_ALARM_THRESHOLD": "0.05",
     }

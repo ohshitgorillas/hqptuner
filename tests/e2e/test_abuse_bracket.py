@@ -18,7 +18,7 @@ Policy notes (docs/testing.md):
 - No test waits on the wall clock. The script does its own bounded polling and
   the assertions read files it has already finished writing.
 - The stores are addressed by their file names, which are wire identity
-  (`Dockerfile`'s `HQPTUNER_*` path knobs), never by anything a user reads.
+  (each store's name in the state folder), never by anything a user reads.
 - The stack here is function-scoped, not the session one: the point of the first
   case is what the stores hold at the moment `open` runs, so it needs a server
   whose state nothing else has touched.
@@ -47,7 +47,7 @@ RUN_TIMEOUT = 300.0
 #: Ceiling on one API call to the app, which is on loopback and already answering.
 CALL_TIMEOUT = 30.0
 
-#: The seven stores HQPTuner owns, as `Dockerfile`'s path knobs name them. The
+#: The seven stores HQPTuner owns, by each one's name in the state folder. The
 #: directory is the config-preset store; the rest are single files.
 STORES = (
     "presets",

@@ -46,7 +46,7 @@ API=${HQPTUNER_ABUSE_API:-http://127.0.0.1:8090}
 STATE=${HQPTUNER_ABUSE_STATE:-state}
 DIR=$STATE/abuse
 CURRENT=$DIR/current
-# HQPTuner's own stores, the seven user-owned paths Dockerfile's ENV block names.
+# HQPTuner's own stores, the seven user-owned names in the state folder.
 # state/backups holds the rolling pre-apply zip HQPTuner writes for itself, and
 # the two .jsonl files are append-only records close itself reads — neither is a
 # store a run can damage, and rewinding a log would erase what the run did.
