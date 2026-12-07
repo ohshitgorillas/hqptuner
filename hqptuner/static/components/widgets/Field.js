@@ -15,10 +15,10 @@ import { optionsFor, enumOptions, grayShapersByRate, stripRateSuffix } from "../
 import { backendOptions } from "../../store/ui/backends.js";
 import { grayRatesByDevice, grayModesByDevice } from "../../store/narrow/devicecaps.js";
 import { narrowOptions, narrowCount, favOnlyModulators } from "../../store/narrow/match.js";
-import { decorateOptions, plainClosedLabel } from "../../store/plainnames.js";
+import { decorateOptions, plainClosedLabel, plainWidens } from "../../store/plainnames.js";
 import { adviceNote, grayReason } from "../../store/ui/graying.js";
 import { truthy } from "../../lib/coerce.js";
-import { notesVisible, descVisible, plainNames } from "../../store/ui/prefs.js";
+import { notesVisible, descVisible } from "../../store/ui/prefs.js";
 import {
   widgetFor,
   tipsFor,
@@ -118,7 +118,8 @@ function controlValue(entry, key) {
  * @returns {string}
  */
 export function widthClasses(entry) {
-  return `${entry.wide ? "wide" : ""} ${entry.compact ? `compact compact-${entry.compact}` : ""} ${entry.span ? "span" : ""} ${entry.plainNames && plainNames.value ? "plain" : ""}`;
+  const plain = entry.plainNames && plainWidens(entry.plainNames, () => (rawOptions(entry) || []).map((o) => o.label));
+  return `${entry.wide ? "wide" : ""} ${entry.compact ? `compact compact-${entry.compact}` : ""} ${entry.span ? "span" : ""} ${plain ? "plain" : ""}`;
 }
 
 // Widget kind + the layout opt-ins + the dirty highlight, in that order.

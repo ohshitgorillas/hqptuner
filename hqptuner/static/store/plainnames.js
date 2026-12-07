@@ -50,6 +50,12 @@ const simplified = (text) => text.replace(TWO_STAGE_CLAUSE, "");
  */
 const own = (table, key) => (Object.hasOwn(table, key) ? table[key] : undefined);
 
+// Overlays that name only some of the engine's options: the HF filter overlay
+// words four HQPlayer 6.3 names and leaves the rest raw. Their lists keep the
+// engine's own order in Simplified, and their field widens only while the
+// engine lists a name the overlay knows.
+const PARTIAL = new Set(["junk_filter"]);
+
 /**
  * @param {string} kind the overlay section: an entry's `plainNames` value
  * @returns {PlainOverlay | null}
@@ -110,7 +116,8 @@ function ranks(entries) {
  * variant first-appearance in the overlay, then the overlay's own entry order
  * within a group; unknown options stay raw and sort
  * last in input order. An option whose entry carries no family gains the two
- * display fields alone and sorts by the overlay's entry order. Identity — the
+ * display fields alone and sorts by the overlay's entry order. A partial
+ * overlay decorates the same way and keeps the input order. Identity — the
  * same array, untouched — when the pref is Standard or the overlay is missing.
  * @template {{ label: string }} T
  * @param {T[]} options
@@ -158,11 +165,28 @@ export function decorateOptions(options, kind) {
       ],
     };
   });
-  keyed.sort(
-    (a, b) =>
-      a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2] || a.key[3] - b.key[3] || a.key[4] - b.key[4],
-  );
+  if (!PARTIAL.has(kind)) {
+    keyed.sort(
+      (a, b) =>
+        a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2] || a.key[3] - b.key[3] || a.key[4] - b.key[4],
+    );
+  }
   return keyed.map((k) => k.o);
+}
+
+/**
+ * Whether a plain-annotated field takes the Simplified width: always while the
+ * pref is Simplified, except for a partial overlay, which widens only when the
+ * field lists a name it knows.
+ * @param {string} kind the overlay section: an entry's `plainNames` value
+ * @param {() => string[]} labels the field's raw engine names, read only for a partial overlay
+ * @returns {boolean}
+ */
+export function plainWidens(kind, labels) {
+  if (!plainNames.value) return false;
+  if (!PARTIAL.has(kind)) return true;
+  const overlay = db(kind);
+  return !!overlay && labels().some((label) => own(overlay.entries, label) !== undefined);
 }
 
 /**

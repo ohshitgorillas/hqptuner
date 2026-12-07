@@ -153,7 +153,8 @@ interface SchemaField {
   // its `kind` argument (schema.js:526,565 -> Field.js:159).
   rateGray?: string;
   // A DISCRIMINATOR, not a flag: "filters" | "dithers" | "modulators" |
-  // "sdm_conversion" | "sdm_integrator", handed to store/plainnames.js
+  // "sdm_conversion" | "sdm_integrator" | "noise_filter" | "pcm_conversion" |
+  // "junk_filter", handed to store/plainnames.js
   // decorateOptions()/plainClosedLabel() as its `kind` argument.
   plainNames?: string;
   // Silences the per-option manual prose while the Option style pref is

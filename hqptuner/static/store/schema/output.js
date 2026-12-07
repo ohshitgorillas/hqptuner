@@ -165,9 +165,12 @@ export const output = {
     optionsFrom: "enum",
     enumKey: "junk_filters",
     desc: "config",
-    // every option is a short token ("none", "20k", "2x"), so the global select
-    // width leaves most of the control empty
+    // Standard shows the engine's short tokens ("none", "20k", "18k lp", "2x"),
+    // which the global select width would leave mostly empty. Simplified names
+    // the 6.3 filters in words, and the plain width rule (combobox.css
+    // `.field.plain`) takes over while the engine lists one of them.
     compact: "sm",
+    plainNames: "junk_filter",
   },
 
   // --- Output: per-family rate (both shown, inactive one grayed by mode) ---
