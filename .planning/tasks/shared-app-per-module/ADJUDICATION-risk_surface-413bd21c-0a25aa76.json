@@ -1,0 +1,21 @@
+{
+  "phase": "0",
+  "task": "shared-app-per-module",
+  "trigger": "risk_surface",
+  "discriminator": "413bd21c-0a25aa76",
+  "round": 1,
+  "base": "413bd21c",
+  "head": "0a25aa76",
+  "base_id": "413bd21cffee1c656ac063e1160c5809ee95f218",
+  "head_id": "0a25aa76de801e16815b67a57b678733652098c6",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": []
+}
