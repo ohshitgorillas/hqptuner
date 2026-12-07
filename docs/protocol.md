@@ -245,6 +245,7 @@ Mode switching is **live**. While stopped it takes effect immediately, resets `r
 
 - `<SetJunkFilter value="N"/>` — the 20 kHz junk filter. Note: the CLI usage text advertises `--set-20kfilter` but the parser only accepts `--set-junkfilter`; the wire element is `SetJunkFilter` either way.
 - `<GetJunkFilters/>` → `<JunkFiltersItem index name value/>`*.
+- On hqplayerd 6.3.0 and later the list holds eleven filters whose positions and values differ: only `none` has position equal to value, and `20k lp` is position 3, value 1.
 
 ### SetConvolution / SetAdaptiveVolume
 
