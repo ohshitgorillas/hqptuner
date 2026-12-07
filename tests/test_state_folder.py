@@ -5,10 +5,13 @@ resolves is the one the case set and nothing else. No case writes a store; each 
 its paths.
 """
 
+import importlib.util
 import os
 from pathlib import Path
+from types import ModuleType
 
 import pytest
+from narrow import FixtureError
 
 from hqptuner import config as hqp_config
 from hqptuner.config import (
@@ -47,6 +50,37 @@ FORMER_VARIABLES = [
 
 #: The two ways of naming no folder.
 NO_FOLDER = [None, ""]
+
+#: The checkout this test file sits in.
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+#: The image recipe whose ``ENV`` block an appliance runs HQPTuner under.
+DOCKERFILE = REPO_ROOT / "Dockerfile"
+
+#: The container gate, whose ``pinned`` parser reads a Dockerfile's ``ENV`` values.
+CONTAINER_GATE = REPO_ROOT / "scripts" / "gates" / "check_container_env.py"
+
+#: Where each store lands in the image, written out as the image's operators know them.
+IMAGE_PATHS = [
+    ("connection_file", Path("/state/connection.json")),
+    ("backup_dir", Path("/state/backups")),
+    ("preset_dir", Path("/state/presets")),
+    ("live_preset_file", Path("/state/live-presets.json")),
+    ("favorites_file", Path("/state/favorites.json")),
+    ("narrowing_file", Path("/state/narrowing.json")),
+    ("description_file", Path("/state/descriptions.json")),
+    ("matrix_mode_file", Path("/state/matrixmodes.json")),
+    ("autopilot_file", Path("/state/autopilot.json")),
+]
+
+
+def _load_container_gate() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("check_container_env_for_state_folder", CONTAINER_GATE)
+    if spec is None or spec.loader is None:
+        raise FixtureError(reason=f"no importable module at {CONTAINER_GATE}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 @pytest.fixture(autouse=True)
@@ -119,3 +153,13 @@ def test_a_named_folder_switches_on_no_opt_in_subsystem(
     if variable is not None:
         monkeypatch.setenv(variable, str(expected))
     assert getattr(Config(), attr) == expected
+
+
+@pytest.mark.parametrize(("attr", "expected"), IMAGE_PATHS, ids=[attr for attr, _ in IMAGE_PATHS])
+def test_the_images_pins_put_every_store_in_the_state_volume(
+    monkeypatch: pytest.MonkeyPatch, attr: str, expected: Path
+) -> None:
+    pins = _load_container_gate().pinned(DOCKERFILE.read_text(encoding="utf-8"))
+    for suffix, value in pins.items():
+        monkeypatch.setenv(f"HQPTUNER_{suffix}", value)
+    assert getattr(Config(frozen=False), attr) == expected
