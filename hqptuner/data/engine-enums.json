@@ -855,36 +855,51 @@
     },
     {
       "index": "1",
-      "name": "20k",
-      "value": "1"
+      "name": "18k lp",
+      "value": "8"
     },
     {
       "index": "2",
+      "name": "18k mp",
+      "value": "9"
+    },
+    {
+      "index": "3",
+      "name": "20k lp",
+      "value": "1"
+    },
+    {
+      "index": "4",
+      "name": "20k mp",
+      "value": "10"
+    },
+    {
+      "index": "5",
       "name": "30k",
       "value": "2"
     },
     {
-      "index": "3",
+      "index": "6",
       "name": "40k",
       "value": "3"
     },
     {
-      "index": "4",
+      "index": "7",
       "name": "50k",
       "value": "4"
     },
     {
-      "index": "5",
+      "index": "8",
       "name": "2x",
       "value": "5"
     },
     {
-      "index": "6",
+      "index": "9",
       "name": "4x",
       "value": "6"
     },
     {
-      "index": "7",
+      "index": "10",
       "name": "8x",
       "value": "7"
     }
