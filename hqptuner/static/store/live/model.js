@@ -21,6 +21,14 @@ import { enumOptions } from "../ui/options.js";
 import { grayModesByDevice } from "../narrow/devicecaps.js";
 import { catalog, modeValue, stateOf } from "./derive.js";
 import { chainControls } from "./chains.js";
+import { decorateOptions } from "../plainnames.js";
+
+/** The HF filter's enumeration, decorated for Simplified when its schema entry carries an overlay. */
+function junkOptions() {
+  const options = enumOptions("junk_filters");
+  const kind = schema.junk_filter.plainNames;
+  return kind ? decorateOptions(options, kind) : options;
+}
 
 // Everything the LIVE page renders, in one read. A single computed rather than a
 // dozen exports: the controls are one picture of the engine, and building them
@@ -41,11 +49,13 @@ export const liveModel = computed(() => {
     // The junk (playback) filter is index-domain on both sides: the daemon's own
     // /config form has no field for it, so the list index IS the value — which
     // is what enumOptions hands back, and what its per-option prose is keyed by.
+    // Simplified decoration adds display words only; `value` and `label` stay
+    // the index and engine name that writes and the closed label join on.
     junk: {
       field: "junk_filter",
       ...catalog("junk_filter"),
       value: stateOf("filter_junk"),
-      options: enumOptions("junk_filters"),
+      options: junkOptions(),
       enumBacked: true,
     },
     adaptive: { field: "adaptive_volume", ...catalog("adaptive_volume"), value: stateOf("adaptive") },
