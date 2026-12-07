@@ -282,11 +282,7 @@ All knobs are environment variables (see `hqptuner/config.py`):
 | `HQPTUNER_IN_IMAGE` | unset | Set to `1` by the Docker image. Marks the process as running in the image, which is the only place the host alias is tried |
 | `HQPTUNER_DISCOVERY_TARGET` | `239.192.0.199` | Where discovery sends its datagram; HQPlayer's multicast group by default, or a host address on a network that drops multicast. `host:port` overrides the port |
 | `HQPTUNER_DATA_DIR` | packaged `hqptuner/data/` | Static metadata JSON |
-| `HQPTUNER_BACKUP_DIR` | `backups/` | Pre-apply config backups |
-| `HQPTUNER_PRESET_DIR` | `presets/` | HQPTuner-owned preset store |
-| `HQPTUNER_LIVE_PRESET_FILE` | `state/live-presets.json` | The LIVE view's saved setting combos, one JSON file |
-| `HQPTUNER_FAVORITES_FILE` | `state/favorites.json` | Starred filter names, one JSON file shared by every browser |
-| `HQPTUNER_AUTOPILOT_FILE` | `state/autopilot.json` | The high-frequency filter's auto-pilot: whether it is on and which config presets carry it |
+| `HQPTUNER_STATE_DIR` | `state/` in a checkout, the user's data folder in the apps | Writable folder for everything HQPTuner saves |
 | `HQPTUNER_DEBUG_LOG` | unset (off) | Path to the append-only event log. Unset means no file and no records. Set it to record every durable write — staged edits, applies, profile writes, preset writes — as JSON Lines, e.g. `/state/audit.jsonl` in the container |
 | `HQPTUNER_JUNKCAL_DIR` | unset (off) | Directory for the junk-filter detector's calibration capture. Unset means no files. Set it to write one JSON Lines file per playback period while Nx content plays, one row every 15 s with the detector's verdict and the noise-floor spectrum above 13 kHz, e.g. `/state/junkcal` in the container |
 | `HQPTUNER_LOG_LEVEL` | `INFO` | Level for ordinary prose logging. A level name, not a number; an unparseable value falls back to `INFO` rather than refusing to start |

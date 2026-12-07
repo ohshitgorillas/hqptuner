@@ -4,6 +4,10 @@ Notable changes to HQPTuner. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+### Changed
+
+- **HQPTuner's state folder location can now be defined** through an environment variable.
+
 ### Fixed
 
 - **The connection panel's guidance is now more clearly worded, and properly discriminates between Docker and other installs.**

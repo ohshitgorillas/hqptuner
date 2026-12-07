@@ -28,8 +28,8 @@ DEFAULT_HQP_HOST = LOOPBACK
 DEFAULT_HQP_USERNAME = "hqplayer"
 
 
-def _store(name: str, *, frozen: bool | None = None) -> Path:
-    """Default location of one store file: the user's data directory when frozen, the repo's ``state/`` otherwise.
+def _default_state_dir(*, frozen: bool | None = None) -> Path:
+    """Return the default state folder: the user's data directory when frozen, the checkout's ``state/`` otherwise.
 
     A frozen build installs where the user cannot write, or unpacks somewhere it deletes on exit, so the two
     cases cannot share a directory. ``frozen`` defaults to the live ``sys.frozen``, resolved fresh on every
@@ -38,17 +38,8 @@ def _store(name: str, *, frozen: bool | None = None) -> Path:
     if frozen is None:
         frozen = getattr(sys, "frozen", False)
     if frozen:
-        return user_data_dir() / name
-    return Path(__file__).resolve().parent.parent / "state" / name
-
-
-def _store_dir(name: str, *, frozen: bool | None = None) -> Path:
-    """Default location of one store directory, on the same split as ``_store``."""
-    if frozen is None:
-        frozen = getattr(sys, "frozen", False)
-    if frozen:
-        return user_data_dir() / name
-    return Path(__file__).resolve().parent.parent / name
+        return user_data_dir()
+    return Path(__file__).resolve().parent.parent / "state"
 
 
 def _env_flag(name: str, default: str) -> bool:
@@ -65,13 +56,10 @@ def _optional_path(name: str) -> Path | None:
     return Path(raw) if raw else None
 
 
-# Sentinel for a store/bundle-derived `Path` field left at its default: its own
-# `HQPTUNER_*` variable was unset, and no caller passed the field directly either.
-# `__post_init__` resolves it (by equality, since it round-trips through `str()`
-# inside `_env`'s own fallback) once `frozen`/`bundle` are known. Kept as an `_env`
-# fallback, never as a bare field default, so `scripts/gates/check_container_env.py`
-# — which walks each field's default for a literal `_env(...)` call to learn its
-# variable name — still sees every one of these fields.
+# Sentinel for a store/bundle-derived `Path` field left at its default: no variable
+# set it and no caller passed it directly. `__post_init__` resolves it (by equality,
+# since `Path("")` and `Path()` are equal) once `frozen`/`bundle` are known. An empty
+# variable therefore reads exactly as an unset one.
 _UNSET_PATH = Path()
 
 #: Whether any build offers the junk-filter advisor, auto-pilot and the METER page. Not an operator knob: the three
@@ -80,10 +68,10 @@ ADVISOR_ENABLED = False
 
 
 class Store(NamedTuple):
-    """One store field driven by ``_store``/``_store_dir``.
+    """One store field, resolved to its ``name`` inside the state folder.
 
-    ``attr`` is the ``Config`` attribute, ``name`` the name it passes down, ``is_dir`` whether that name is a directory
-    (``_store_dir``) rather than a file (``_store``), and ``what`` the noun a refused read or write of it names.
+    ``attr`` is the ``Config`` attribute, ``name`` the file or directory name it takes in the state folder, ``is_dir``
+    whether that name is a directory rather than a file, and ``what`` the noun a refused read or write of it names.
     """
 
     attr: str
@@ -130,10 +118,10 @@ class Config:
     # hqplayerd's stock management credentials (Signalyst embedded-install docs) —
     # override only if the daemon's auth was re-provisioned.
     # Where the daemon address and management credentials the user saved at runtime live (core/connection.py) — one
-    # JSON file beside the other install-owned stores. The three fields it carries are layered UNDER the variables
-    # above, so a container's pins keep their meaning and an install with no variables at all still has somewhere to
-    # keep what the user typed.
-    connection_file: Path = field(default_factory=lambda: Path(_env("CONNECTION_FILE", str(_UNSET_PATH))))
+    # JSON file in the state folder. The three fields it carries are layered UNDER the variables above, so a
+    # container's pins keep their meaning and an install with no variables at all still has somewhere to keep what
+    # the user typed.
+    connection_file: Path = _UNSET_PATH
     hqp_username: str = field(default_factory=lambda: _env("HQP_USERNAME", DEFAULT_HQP_USERNAME))
     hqp_password: str = field(default_factory=lambda: _env("HQP_PASSWORD", STOCK_CREDENTIAL))
     listen_host: str = field(default_factory=lambda: _env("LISTEN_HOST", "127.0.0.1"))
@@ -166,40 +154,44 @@ class Config:
     frozen: bool | None = None
     bundle: Path | None = None
     data_dir: Path = field(default_factory=lambda: Path(_env("DATA_DIR", str(_UNSET_PATH))))
-    backup_dir: Path = field(default_factory=lambda: Path(_env("BACKUP_DIR", str(_UNSET_PATH))))
+    # The one writable folder every store below lands in, each under its own `Store.name`. Unset or empty means the
+    # user's data directory in a frozen build and the checkout's `state/` otherwise; a named folder wins in both, and
+    # need not exist yet.
+    state_dir: Path = field(default_factory=lambda: Path(_env("STATE_DIR", str(_UNSET_PATH))))
+    # The stores. Each is a constructor parameter so a caller can place one store on its own; left at the sentinel,
+    # it resolves into `state_dir` in `__post_init__`.
+    backup_dir: Path = _UNSET_PATH
     # HQPTuner-owned preset store (see presets/store/presets.py) — full-config XML snapshots we
     # manage ourselves instead of hqplayerd's unreliable named-profile subsystem.
-    preset_dir: Path = field(default_factory=lambda: Path(_env("PRESET_DIR", str(_UNSET_PATH))))
+    preset_dir: Path = _UNSET_PATH
     # The LIVE view's named live snapshots (see presets/store/live.py) — one JSON file, not a
     # directory, because a live snapshot is a handful of enum IDs rather than a
-    # config snapshot. Defaults beside the dev container's bind-mounted state dir
-    # so a host run and the dev container read the same presets.
-    live_preset_file: Path = field(default_factory=lambda: Path(_env("LIVE_PRESET_FILE", str(_UNSET_PATH))))
-    # Starred filter names (see presets/store/favorites.py) — one JSON file beside the live
-    # presets, in the same bind-mounted state dir, because favorites belong to
-    # the install rather than to whichever browser starred them.
-    favorites_file: Path = field(default_factory=lambda: Path(_env("FAVORITES_FILE", str(_UNSET_PATH))))
-    # Narrow-bar facets (see presets/store/narrowing.py) — one JSON file beside the
-    # favorites, in the same bind-mounted state dir. The narrow bar is
-    # presentational and has no daemon field behind it, so the install is the
-    # only place it can live; a browser that reloads picks the facets back up.
-    narrowing_file: Path = field(default_factory=lambda: Path(_env("NARROWING_FILE", str(_UNSET_PATH))))
-    # Matrix-profile descriptions (see presets/store/descriptions.py) — one JSON file beside
-    # the favorites, in the same bind-mounted state dir. A description belongs to
-    # the install for the same reason a favorite does, and there is nowhere in
-    # hqplayerd's config for it: <matrix_profile> carries only `name`.
-    description_file: Path = field(default_factory=lambda: Path(_env("DESCRIPTION_FILE", str(_UNSET_PATH))))
-    # Per-preset Matrix-tab modes (see presets/store/matrixmode.py) — one JSON file beside
-    # the descriptions, in the same bind-mounted state dir. Which half of the
-    # Matrix tab a preset is listened through belongs to the preset, so it has to
-    # outlive the browser that chose it, and hqplayerd's config has nowhere to
-    # carry it.
-    matrix_mode_file: Path = field(default_factory=lambda: Path(_env("MATRIX_MODE_FILE", str(_UNSET_PATH))))
-    # Auto-pilot state (see presets/store/autopilot.py) — one JSON file beside the
-    # matrix modes, in the same bind-mounted state dir. Whether the high-frequency
-    # filter is being driven for the listener is a property of the install, and
-    # hqplayerd's config file has no junk-filter field to carry it in.
-    autopilot_file: Path = field(default_factory=lambda: Path(_env("AUTOPILOT_FILE", str(_UNSET_PATH))))
+    # config snapshot.
+    live_preset_file: Path = _UNSET_PATH
+    # Starred filter names (see presets/store/favorites.py) — one JSON file in the
+    # state folder, because favorites belong to the install rather than to
+    # whichever browser starred them.
+    favorites_file: Path = _UNSET_PATH
+    # Narrow-bar facets (see presets/store/narrowing.py) — one JSON file in the
+    # state folder. The narrow bar is presentational and has no daemon field
+    # behind it, so the install is the only place it can live; a browser that
+    # reloads picks the facets back up.
+    narrowing_file: Path = _UNSET_PATH
+    # Matrix-profile descriptions (see presets/store/descriptions.py) — one JSON file in
+    # the state folder. A description belongs to the install for the same reason a
+    # favorite does, and there is nowhere in hqplayerd's config for it:
+    # <matrix_profile> carries only `name`.
+    description_file: Path = _UNSET_PATH
+    # Per-preset Matrix-tab modes (see presets/store/matrixmode.py) — one JSON file in
+    # the state folder. Which half of the Matrix tab a preset is listened through
+    # belongs to the preset, so it has to outlive the browser that chose it, and
+    # hqplayerd's config has nowhere to carry it.
+    matrix_mode_file: Path = _UNSET_PATH
+    # Auto-pilot state (see presets/store/autopilot.py) — one JSON file in the state
+    # folder. Whether the high-frequency filter is being driven for the listener is
+    # a property of the install, and hqplayerd's config file has no junk-filter
+    # field to carry it in.
+    autopilot_file: Path = _UNSET_PATH
     # hqplayerd's data/home directory on the daemon host — where a /backup
     # archive's data/ members land on restore, and the absolute-path prefix a
     # pipeline `process` attribute uses for uploaded filter impulse files
@@ -226,7 +218,7 @@ class Config:
     # start (audit.resolve_level).
     log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO"))
 
-    # Every store field driven by `_store`/`_store_dir`.
+    # Every store field, each resolved into `state_dir`.
     STORES: ClassVar[tuple[Store, ...]] = (
         CONNECTION_STORE,
         BACKUP_STORE,
@@ -240,16 +232,17 @@ class Config:
     )
 
     def __post_init__(self) -> None:
-        """Resolve every store/bundle field its own ``HQPTUNER_*`` variable left at the sentinel.
+        """Resolve the state folder, then every store and bundle field still at the sentinel.
 
-        Each field's own ``default_factory`` already gave its variable, and any direct constructor
-        argument, first say; only a field still at ``_UNSET_PATH`` reaches here, and what it becomes
-        now honors ``self.frozen``/``self.bundle`` instead of always reading ``sys`` live.
+        The folder resolves first, from ``HQPTUNER_STATE_DIR`` or a direct argument, else the default for
+        ``self.frozen``. Each store still at ``_UNSET_PATH`` then becomes the folder joined with its ``Store.name``;
+        a store passed directly keeps its value. ``data_dir`` honors ``self.bundle`` instead of reading ``sys`` live.
         """
-        for attr, name, is_dir, _what in self.STORES:
-            if getattr(self, attr) == _UNSET_PATH:
-                resolver = _store_dir if is_dir else _store
-                setattr(self, attr, resolver(name, frozen=self.frozen))
+        if self.state_dir == _UNSET_PATH:
+            self.state_dir = _default_state_dir(frozen=self.frozen)
+        for store in self.STORES:
+            if getattr(self, store.attr) == _UNSET_PATH:
+                setattr(self, store.attr, self.state_dir / store.name)
         if self.data_dir == _UNSET_PATH:
             self.data_dir = bundled("data", bundle=self.bundle)
 
