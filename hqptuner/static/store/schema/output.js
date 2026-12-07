@@ -151,7 +151,9 @@ export const output = {
   // /config form has no field for it, so options come from the GetJunkFilters
   // enumeration, SetJunkFilter writes the list index, and State.filter_junk
   // reads it back. It is switchable during playback (manual §2.8), so it is
-  // never grayed by transport state.
+  // never grayed by transport state. Its per-option prose is keyed by engine
+  // name (`desc: "config_name"`), not by that index: the engine's list order
+  // differs between versions, so a position names different filters.
   junk_filter: {
     label: "High-frequency filter",
     // HQPlayer's own name for it, so the manual and the daemon's vocabulary are
@@ -164,7 +166,7 @@ export const output = {
     liveKey: "junk_filter",
     optionsFrom: "enum",
     enumKey: "junk_filters",
-    desc: "config",
+    desc: "config_name",
     // Standard shows the engine's short tokens ("none", "20k", "18k lp", "2x"),
     // which the global select width would leave mostly empty. Simplified names
     // the 6.3 filters in words, and the plain width rule (combobox.css

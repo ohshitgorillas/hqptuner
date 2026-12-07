@@ -47,8 +47,9 @@ export const liveModel = computed(() => {
       options: grayModesByDevice(schema.output_mode.options || []),
     },
     // The junk (playback) filter is index-domain on both sides: the daemon's own
-    // /config form has no field for it, so the list index IS the value — which
-    // is what enumOptions hands back, and what its per-option prose is keyed by.
+    // /config form has no field for it, so the list index IS the value, which
+    // is what enumOptions hands back. Its per-option prose is keyed by the
+    // engine name in `label`, not by that index.
     // Simplified decoration adds display words only; `value` and `label` stay
     // the index and engine name that writes and the closed label join on.
     junk: {

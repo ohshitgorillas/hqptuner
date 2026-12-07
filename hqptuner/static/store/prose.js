@@ -24,7 +24,8 @@ import { notesVisible, plainNames } from "./ui/prefs.js";
  *   One control's settings.json row.
  * @property {string} label
  * @property {string} tooltip
- * @property {Record<string, string>} [options] per-VALUE prose (`desc: "config"`)
+ * @property {Record<string, string>} [options] per-option prose, keyed by form
+ *   value (`desc: "config"`) or by engine name (`desc: "config_name"`)
  *
  * @typedef {object} OverlayEntry
  *   One filters.json / shapers.json row. This module reads the prose; the rate
@@ -207,6 +208,18 @@ function shaperDescription(kind, name, md) {
   return e ? joinProse(e.description, e.notes) : "";
 }
 
+/**
+ * One row of a control's settings.json `options` prose, empty on a miss.
+ *
+ * @param {ControlProse} meta
+ * @param {string} key
+ * @returns {string}
+ */
+function configProse(meta, key) {
+  const options = (meta && meta.options) || {};
+  return (Object.hasOwn(options, key) && options[key]) || "";
+}
+
 // Inline manual description for the current selection.
 //   desc = filter|sdm_filter|dither|modulator -> name-keyed prose from the
 //     metadata overlay (filters.json / shapers.json), joined by the selected
@@ -215,6 +228,9 @@ function shaperDescription(kind, name, md) {
 //   desc = config -> per-value prose from this control's settings.json `options`
 //     map, keyed by the selected form value (integrator, noise filter, SDM/PCM
 //     conversion — enums whose meaning is per-value, not per-control).
+//   desc = config_name -> the same settings.json `options` map, keyed by the
+//     selected option's engine name instead (the HF filter, whose form value
+//     is a list index the engine's list order moves between versions).
 /**
  * The inline manual prose for a control's current selection, empty when the
  * control carries no `desc` source or nothing joins.
@@ -227,9 +243,10 @@ function shaperDescription(kind, name, md) {
  */
 export function selectionDescription(entry, value, options, meta) {
   if (!entry.desc) return "";
-  if (entry.desc === "config") return (meta && meta.options && meta.options[String(value)]) || "";
+  if (entry.desc === "config") return configProse(meta, String(value));
   const name = selectedLabel(options, value);
   if (!name) return "";
+  if (entry.desc === "config_name") return configProse(meta, name);
   const md = metadata.value || {};
   if (entry.desc === "filter" || entry.desc === "sdm_filter")
     return filterDescription(name, md, entry.desc === "sdm_filter");
@@ -249,8 +266,9 @@ export function selectionDescription(entry, value, options, meta) {
  */
 export function optionDescription(entry, option, meta) {
   if (!entry.desc) return "";
-  if (entry.desc === "config") return (meta && meta.options && meta.options[String(option.value)]) || "";
+  if (entry.desc === "config") return configProse(meta, String(option.value));
   if (!option.label) return "";
+  if (entry.desc === "config_name") return configProse(meta, option.label);
   const md = metadata.value || {};
   if (entry.desc === "filter" || entry.desc === "sdm_filter")
     return filterDescription(option.label, md, entry.desc === "sdm_filter");
