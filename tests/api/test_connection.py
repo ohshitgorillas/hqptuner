@@ -1,10 +1,10 @@
 """The runtime connection record: which host and password HQPTuner resolves at
 startup, and the /api/connection pair that moves them (docs/testing.md).
 
-Every case parks the record file under ``tmp_path``. The Config default points
-at the install's own state, and conftest's `_state_never_touches_the_repo`
-covers the stores it knows by name, not this one, so the override here is the
-only thing between a POST in a test and the running install's credentials.
+Every case parks the record file under ``tmp_path``, so no case shares the
+record with another. conftest's `_state_never_touches_the_repo` points the state
+folder at a session tmp dir, which keeps a bare Config off the running
+install's credentials but is shared by every test after it.
 
 The 8088 port is the fake daemon's throughout, never the default: a client
 rebuilt mid-test dials whatever the config names, and on this host the default

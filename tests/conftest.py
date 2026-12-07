@@ -40,22 +40,6 @@ if TYPE_CHECKING:
 
 pytest_plugins = ["fixtures_daemons", "fixtures_clients", "socket_guard"]
 
-#: Every Config field whose default points into the repo checkout — the state/
-#: files the dev container bind-mounts, plus the backup and preset dirs. Env
-#: name to the filename the guard parks it under.
-_REPO_PATH_ENVS = {
-    "HQPTUNER_AUTOPILOT_FILE": "autopilot.json",
-    "HQPTUNER_CONNECTION_FILE": "connection.json",
-    "HQPTUNER_LIVE_PRESET_FILE": "live-presets.json",
-    "HQPTUNER_FAVORITES_FILE": "favorites.json",
-    "HQPTUNER_NARROWING_FILE": "narrowing.json",
-    "HQPTUNER_DESCRIPTION_FILE": "descriptions.json",
-    "HQPTUNER_MATRIX_MODE_FILE": "matrixmodes.json",
-    "HQPTUNER_BACKUP_DIR": "backups",
-    "HQPTUNER_PRESET_DIR": "presets",
-}
-
-
 #: The one ``HQPTUNER_*`` name the shell keeps: it points at the host's own
 #: chromium binary, which is a fact about the machine the browser suite runs on
 #: rather than a knob the app reads. Scrubbing it would send e2e to playwright's
@@ -87,19 +71,16 @@ def _no_inherited_environment() -> Iterator[dict[str, str]]:
 def _state_never_touches_the_repo(
     _no_inherited_environment: dict[str, str], tmp_path_factory: pytest.TempPathFactory
 ) -> Iterator[None]:
-    """Backstop: a bare ``Config()`` in any test resolves its state paths into a
-    session tmp dir, never the repo's own ``state/``.
+    """Backstop: a bare ``Config()`` in any test resolves its state folder, and
+    so every store in it, into a session tmp dir, never the repo's own ``state/``.
 
-    The repo defaults are the dev container's bind mount — the running
-    install's live state. A test fixture that forgets one ``*_file`` override
-    must land here, not there; forgetting has already stamped the real
-    auto-pilot store off mid-listen. Explicit per-test ``tmp_path`` overrides in
-    fixtures remain the first line; this exists so the next omission costs
-    nothing."""
+    The repo default is the dev container's bind mount, the running install's
+    live state. ``HQPTUNER_STATE_DIR`` names the one folder every store lands
+    in, so pointing it here moves them all. Explicit per-test ``tmp_path``
+    overrides in fixtures remain the first line; this exists so the next
+    omission costs nothing."""
     tmp = tmp_path_factory.mktemp("repo-path-guard")
     with pytest.MonkeyPatch.context() as mp:
-        for env, name in _REPO_PATH_ENVS.items():
-            mp.setenv(env, str(tmp / name))
         mp.setenv("HQPTUNER_STATE_DIR", str(tmp))
         yield
 
