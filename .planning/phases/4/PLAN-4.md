@@ -8,7 +8,7 @@ files:
   - hqptuner/static/store/schema/output.js
   - hqptuner/data/settings.json
   - hqptuner/static/store/live/model.js
-  - tests/js/store/prose-hffilter.test.js
+  - tests/js/store/live/prose-hffilter.test.js
 ---
 
 # Phase 4: HF filters from HQPlayer 6.3 - Plan 4: Each HF filter shows its own description
@@ -35,7 +35,7 @@ On HQPlayer 6.3.0 the HF filter choices work with the engine's new filter list. 
 
 ### Task 1: HF filter descriptions are looked up by engine name
 
-- **Files:** hqptuner/static/store/prose.js, hqptuner/static/store/schema/output.js, hqptuner/data/settings.json, hqptuner/static/store/live/model.js, tests/js/store/prose-hffilter.test.js
+- **Files:** hqptuner/static/store/prose.js, hqptuner/static/store/schema/output.js, hqptuner/data/settings.json, hqptuner/static/store/live/model.js, tests/js/store/live/prose-hffilter.test.js
 - **Reads:** hqptuner/static/store/prose.js#selectionDescription, hqptuner/static/store/prose.js#optionDescription, hqptuner/static/store/schema/output.js#junk_filter, hqptuner/data/settings.json#junk_filter, tests/js/store/prose-options.test.js
 - **Decisions:** D-06, D-09
 - **Pins:** tests/js/store/prose-options.test.js, tests/js/store/prose-notes.test.js, tests/js/components/controls/combobox-plainquiet.test.js, tests/js/components/live/liveplayback.test.js
@@ -50,7 +50,7 @@ On HQPlayer 6.3.0 the HF filter choices work with the engine's new filter list. 
   3. In `settings.json`, re-key `output.junk_filter.options` from "0" to "7" to `none`, `20k`, `30k`, `40k`, `50k`, `2x`, `4x`, `8x`, keeping each text exactly as it is.
   4. Rewrite the `liveModel` `junk` comment, which says its per-option prose is keyed by the list index, and the matching comment above `schema.junk_filter`, so both state the name lookup.
 - **Verify:**
-  - `node --import ./tests/js/support/vendor-resolve.js --test tests/js/store/prose-hffilter.test.js`: the position-1 case is red at HEAD by assertion failure, and all are green after.
+  - `node --import ./tests/js/support/vendor-resolve.js --test tests/js/store/live/prose-hffilter.test.js`: the position-1 case is red at HEAD by assertion failure, and all are green after.
   - `.venv/bin/python -c "import json; print(sorted(json.load(open('hqptuner/data/settings.json'))['output']['junk_filter']['options']))"` prints the eight names. Today it prints "0" to "7".
   - `git diff -U0 hqptuner/data/settings.json` shows only keys changed, no text.
   - `scripts/gate.sh make check` is green.
