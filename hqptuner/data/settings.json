@@ -97,6 +97,10 @@
       "options": {
         "none": "No filtering.",
         "20k": "Useful for cleaning up fake hi-res content when such is observed through metering. It will place a sharp roll-off filter at 20 kHz.",
+        "18k lp": "Useful for cleaning up RedBook and higher resolution content with distorted and noisy highest frequencies. It will place a very sharp roll-off (brickwall) linear phase filter at 18 kHz.",
+        "18k mp": "Minimum phase version of the 18 kHz filter, with no pre-ringing.",
+        "20k lp": "Useful for cleaning up fake hi-res content when such is observed through metering. It will place a sharp roll-off linear phase filter at 20 kHz.",
+        "20k mp": "Minimum phase version of the 20 kHz filter, with no pre-ringing.",
         "30k": "Slow roll-off filter for removing high frequency disturbances unrelated to the music, while keeping optimal transient response. This can be used for certain hi-res recordings that are, for example, transfers from analog tape.",
         "40k": "Slow roll-off filter for removing high frequency disturbances unrelated to the music, while keeping optimal transient response. This can be used for certain hi-res recordings that are, for example, transfers from analog tape.",
         "50k": "Very slow roll-off filter for cleaning out, for example, excessive noise shaping from certain ADCs and DSD to PCM conversions.",
