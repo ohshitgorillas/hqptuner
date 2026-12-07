@@ -1,0 +1,34 @@
+{
+  "phase": "3",
+  "trigger": "risk_surface",
+  "discriminator": "f2fa5bd4-1aa8378f",
+  "round": 1,
+  "base": "f2fa5bd4",
+  "head": "1aa8378f",
+  "base_id": "f2fa5bd48fc92fc51cc8f6a8b8521902858ed256",
+  "head_id": "1aa8378fabd17e37cf94272ece49542386a8d31b",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-5",
+      "file": "hqptuner/config.py",
+      "line": 241,
+      "severity": "medium",
+      "claim": "The new `state_dir` field resolves through the `_UNSET_PATH = Path()` sentinel, and it compares by equality. `Path(\".\")` and `Path(\"./\")` both equal `Path()`, so naming the current directory as the state folder is treated as no folder at all. Every store and `login-secret.key` then land in the default folder, not in the one the operator named.",
+      "failure_scenario": "I ran this from /tmp: `env -i HOME=/tmp HQPTUNER_STATE_DIR=. .venv/bin/python -c 'from hqptuner.config import Config; c=Config(); print(c.state_dir, c.connection_file)'`. It printed `/home/atom/dev/hqptuner/state /home/atom/dev/hqptuner/state/connection.json`, not `/tmp` and `/tmp/connection.json`. A frozen build falls back to `user_data_dir()` the same way. One example: a systemd unit with WorkingDirectory=/var/lib/hqptuner and HQPTUNER_STATE_DIR=. would write connection.json, the saved password and login-secret.key outside the folder it named. `Config(state_dir=Path('.'))` is also ignored. This breaks AC1, which requires that a set folder decides where every store and the key go.",
+      "ruling": "survived",
+      "convergent": false,
+      "base_id": "f2fa5bd48fc92fc51cc8f6a8b8521902858ed256",
+      "head_id": "1aa8378fabd17e37cf94272ece49542386a8d31b"
+    }
+  ]
+}
