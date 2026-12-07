@@ -1,0 +1,100 @@
+{
+  "status": "delivered",
+  "score": "8/8",
+  "truths": [
+    {
+      "n": 1,
+      "truth": "With only HQPTUNER_STATE_DIR set, every store in Config.STORES and login-secret.key resolve to <folder>/<store name>, from source and in a frozen build (ROADMAP SC1, AC1)",
+      "status": "VERIFIED",
+      "uat_item": 2,
+      "evidence": "hqptuner/config.py:160 reads HQPTUNER_STATE_DIR into state_dir; :241-245 joins every STORES entry onto it; login secret is cfg.connection_file.with_name(LOGIN_KEY_FILE) at hqptuner/api/factory.py:86. tests/test_state_folder.py:104 test_a_named_folder_holds_every_store_under_its_own_name (9 stores x source/frozen) passed by name (127 passed, /tmp/gate-pytest-lM18rLzW.log). Spot-check under env -i with HQPTUNER_STATE_DIR=/tmp/sf-probe-nonexist: Config(frozen=False) and Config(frozen=True) both print all nine stores under /tmp/sf-probe-nonexist/<name> and login key /tmp/sf-probe-nonexist/login-secret.key; constructing Config created no directory."
+    },
+    {
+      "n": 2,
+      "truth": "With HQPTUNER_STATE_DIR unset or empty, a source run resolves every store, backups and presets included, to state/<name> beside the package, and a frozen build to the user data folder (CONTEXT D-03, superseding ROADMAP SC3; AC2)",
+      "status": "VERIFIED",
+      "uat_item": 3,
+      "evidence": "hqptuner/config.py:31-42 _default_state_dir; :63 _UNSET_PATH = Path() so an empty value equals unset. tests/test_state_folder.py:113 and :122 (unset and empty, 9 stores each) passed by name. Spot-check with no HQPTUNER_* set: Config(frozen=False) -> /home/atom/dev/hqptuner/state, state/backups, state/presets; Config(frozen=True) -> /home/u/.local/share/hqptuner. Declined edge recorded in .planning/records/DECLINED.md: HQPTUNER_STATE_DIR=. also reads as unset."
+    },
+    {
+      "n": 3,
+      "truth": "Setting any of the nine former per-store variables changes no store's path (CONTEXT D-02, superseding ROADMAP SC2; AC3)",
+      "status": "VERIFIED",
+      "uat_item": 4,
+      "evidence": "No HQPTUNER_<former> name or bare suffix string appears in hqptuner/ or scripts/ (grep empty); store fields default to _UNSET_PATH with no env reader (hqptuner/config.py:124,163-194). Repo-wide the names survive only in tests/test_state_folder.py, tests/gates/test_container_env.py and gauntlet/specs/approved/ (plan-named exceptions). tests/test_state_folder.py:130 test_a_former_per_store_variable_moves_no_store (9 cases) passed by name; spot-check with HQPTUNER_CONNECTION_FILE=/elsewhere/c.json set kept connection_file at /tmp/sf-probe-nonexist/connection.json."
+    },
+    {
+      "n": 4,
+      "truth": "With only HQPTUNER_STATE_DIR set to a writable folder that need not exist, a save-password login answers 200 and writes connection.json and login-secret.key in that folder (AC4)",
+      "status": "VERIFIED",
+      "uat_item": 5,
+      "evidence": "tests/api/login/test_state_folder_login.py:18 points HQPTUNER_STATE_DIR at a not-yet-existing tmp folder, posts /api/login remember=true over the app, asserts (200, {connection.json, login-secret.key}) found in the folder; passed by name. Both writers take their path only from cfg (factory.py:60 ConnectionStore(cfg.connection_file), :86 LoginSecret(...with_name)) and create the parent (core/connection.py:132, core/login.py:83). Side note, not a goal gap: that test's module docstring line 3 still says 'The conftest guard's per-store variables stay as it set them', stale since 50b991c1 made the guard set HQPTUNER_STATE_DIR alone (tests/conftest.py:84) - same cause as the SUMMARY open item on tests/api/test_connection_lane.py."
+    },
+    {
+      "n": 5,
+      "truth": "The Dockerfile's only store setting is HQPTUNER_STATE_DIR=/state and every store resolves to the /state/... path the nine pins gave (AC5)",
+      "status": "VERIFIED",
+      "uat_item": 6,
+      "evidence": "Dockerfile:38-40 ENV holds HQPTUNER_STATE_DIR=/state, HQPTUNER_LISTEN_HOST, HQPTUNER_IN_IMAGE only; Dockerfile:30 creates and chowns /state. tests/test_state_folder.py:159 test_the_images_pins_put_every_store_in_the_state_volume parses the real Dockerfile through the container gate's pinned() and asserts all nine /state/<name> paths; passed by name. scripts/gates/check_container_env.py run directly: '[ok] all 4 Path fields on Config are pinned under /state or exempt', exit 0."
+    },
+    {
+      "n": 6,
+      "truth": "CHANGELOG [Unreleased] ### Changed holds the owner-approved line, README's configuration table holds the HQPTUNER_STATE_DIR row verbatim with no removed-variable row, and docs/architecture.md 5.6 names HQPTUNER_STATE_DIR (ROADMAP SC4, AC6 as corrected by the plan-1 deviation)",
+      "status": "VERIFIED",
+      "uat_item": 7,
+      "evidence": "CHANGELOG.md:7-9 '### Changed' then '- **HQPTuner's state folder location can now be defined** through an environment variable.' (the corrected D-10 line, CONTEXT.md:33). README.md:285 '| `HQPTUNER_STATE_DIR` | `state/` in a checkout, the user's data folder in the apps | Writable folder for everything HQPTuner saves |', and README.md:257-288 holds no former variable. docs/architecture.md:157-159 '### 5.6 Where stores live' names HQPTUNER_STATE_DIR with set and unset placement. docs/matrix-spec.md names neither HQPTUNER_MATRIX_MODE_FILE nor HQPTUNER_DESCRIPTION_FILE (grep empty)."
+    },
+    {
+      "n": 7,
+      "truth": "Started from an empty temporary state folder with only HQPTUNER_STATE_DIR redirected, the app boots clean, writes its stores into that folder, and the browser suite runs against real responses",
+      "status": "VERIFIED",
+      "uat_item": 1,
+      "evidence": "tests/e2e/support/stack.py:168-196 _app_env sets HQPTUNER_STATE_DIR=str(tmp) and no per-store variable. scripts/gates/testing/check_e2e_isolation.py run by this verifier: exit 0; it also ran green inside make check (Makefile:20). The e2e suite was not re-run here because it starts the app and fakes as servers; the saved executor run /tmp/gate-make-Ldzpwe8B.log ('.venv/bin/pytest -m e2e --no-cov -q' -> '108 passed, 3653 deselected') finished 21:34, just before commit cfd70e0b (21:34:45), and git diff cfd70e0b..HEAD outside .planning touches only docs/architecture.md and docs/matrix-spec.md. The earlier red run /tmp/gate-make-h9c9jIb9.log failed on a missing Playwright browser ('BrowserType.launch: Executable doesn't exist'), not on app behavior."
+    },
+    {
+      "n": 8,
+      "truth": "Every file HQPTuner writes by default lands in the state folder: no writer takes a path from anywhere else, and the opt-in debug log and junkcal stay off unless set",
+      "status": "VERIFIED",
+      "evidence": "Every write site in hqptuner/ (grep for mkdir/open-w/atomic writes) belongs to a store built from a Config store field: factory.py:60,86,91-94; presets/presetops.py:180,184,188,343 (backup_dir); filter park at presetops.py:189 FilterPark(cfg.backup_dir / PARK_DIR). audit.py:222 and core/junkcal.py:135 write only when HQPTUNER_DEBUG_LOG / HQPTUNER_JUNKCAL_DIR are set; tests/test_state_folder.py:149 test_a_named_folder_switches_on_no_opt_in_subsystem passed by name. Full suite 'scripts/gate.sh make check' exit=0 (/tmp/gate-make-sWUkxO4k.log: '3579 passed, 182 deselected', JS '# pass 4931', '# fail 0'), and find state -newer /tmp/gate-make-ZFlgumXK.log printed nothing after it: the offline suite wrote nothing under the checkout's state/."
+    }
+  ],
+  "passes": [
+    {
+      "k": 1,
+      "name": "Clean start with only the state folder set",
+      "evidence": "tests/e2e/support/stack.py:194 sets only HQPTUNER_STATE_DIR=tmp; check_e2e_isolation.py exit 0 (run here and in make check); saved e2e run /tmp/gate-make-Ldzpwe8B.log '108 passed' at the cfd70e0b tree, only docs changed since. Not re-run here: the e2e suite starts servers."
+    },
+    {
+      "k": 2,
+      "name": "Every store resolves under the state folder",
+      "evidence": "hqptuner/config.py:160,241-245; factory.py:86 login key beside connection_file; tests/test_state_folder.py:104 (18 cases) passed by name; env -i probe shows all nine stores and login-secret.key under the named folder, source and frozen."
+    },
+    {
+      "k": 3,
+      "name": "Unset or empty folder falls back to the defaults",
+      "evidence": "hqptuner/config.py:31-42,63; tests/test_state_folder.py:113,122 passed by name; probe: source -> <checkout>/state (backups, presets under it), frozen -> /home/u/.local/share/hqptuner."
+    },
+    {
+      "k": 4,
+      "name": "Former per-store variables are ignored",
+      "evidence": "No reader of the nine names in hqptuner/ or scripts/; tests/test_state_folder.py:130 (9 cases) passed by name; probe with HQPTUNER_CONNECTION_FILE set left connection_file under the folder."
+    },
+    {
+      "k": 5,
+      "name": "Save-password login writes only into the folder",
+      "evidence": "tests/api/login/test_state_folder_login.py:18 passed by name: 200 and both connection.json and login-secret.key in a folder that did not exist; writers take paths only from cfg (factory.py:60,86)."
+    },
+    {
+      "k": 6,
+      "name": "Image pins the state folder alone",
+      "evidence": "Dockerfile:38-40; tests/test_state_folder.py:159 (9 /state paths from the real Dockerfile) passed by name; check_container_env.py exit 0."
+    },
+    {
+      "k": 7,
+      "name": "Changelog, README and architecture name the folder",
+      "evidence": "CHANGELOG.md:7-9 corrected D-10 line verbatim; README.md:285 owner row verbatim, no former-variable row; docs/architecture.md:157-159 names HQPTUNER_STATE_DIR; docs/matrix-spec.md free of the two removed names."
+    }
+  ],
+  "gaps": [],
+  "human_checks": []
+}

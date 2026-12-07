@@ -3,8 +3,8 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 3,
-    "status": "executed",
-    "next": "/cad-verify 3",
+    "status": "phase complete",
+    "next": "/cad-context 4",
     "updated": "2026-12-07"
   },
   "phases": [
@@ -40,7 +40,7 @@
       "n": 3,
       "name": "One state folder setting",
       "description": "One setting names a writable folder under which every store and the login key default, so an appliance points HQPTuner at one place",
-      "status": "executed",
+      "status": "complete",
       "plans": [
         {
           "file": "PLAN-1.md",
