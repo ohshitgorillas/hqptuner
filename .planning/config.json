@@ -11,8 +11,6 @@
     "max_plan_tasks": 8,
     "test_command": null,
     "lint_command": null,
-    "execute_workflows": true,
-    "use_workflows": true,
     "config_menu": true
   },
   "parallelization": {
@@ -37,7 +35,6 @@
   },
   "planning": {
     "commit_docs": true,
-    "workflow_plans": true,
     "code_map": true
   },
   "memory": {
