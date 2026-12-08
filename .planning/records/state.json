@@ -3,9 +3,14 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 5,
-    "status": "context gathered",
-    "next": "/cad-plan 5",
-    "updated": "2026-12-08"
+    "status": "planned",
+    "next": "/cad-execute 5",
+    "updated": "2026-12-08",
+    "plan": {
+      "k": 1,
+      "j": 4,
+      "name": "eqlab's validation accepts the per-section phase argument"
+    }
   },
   "phases": [
     {
@@ -88,8 +93,25 @@
       "n": 5,
       "name": "EQ sections keep their phase choice",
       "description": "A parametric EQ section carrying the HQPlayer 6.3 p=l or p=m argument keeps it through HQPTuner, and the stage editor raises no issue for it",
-      "status": "unplanned",
-      "plans": []
+      "status": "planned",
+      "plans": [
+        {
+          "file": "PLAN-1.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-2.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-3.md",
+          "finished": false
+        },
+        {
+          "file": "PLAN-4.md",
+          "finished": false
+        }
+      ]
     },
     {
       "n": 6,
