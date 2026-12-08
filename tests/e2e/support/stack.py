@@ -363,14 +363,18 @@ def _terminate(proc: "subprocess.Popen[bytes]") -> None:
         proc.wait()
 
 
-def stack(tmp: Path) -> Iterator[Stack]:
+def stack(tmp: Path, seed: Mapping[str, str] = MappingProxyType({})) -> Iterator[Stack]:
     """Bring the three fakes and the app up, yield the `Stack`, tear it all down.
 
     `tmp` is a scratch directory the app owns for the run: preset store, backup
     directory, live-snapshot file and the captured startup log all land there, so
     nothing a test does reaches the repo's own `state/`.
+
+    `seed` seeds the control fake's State over `fake_control.DEFAULTS` before
+    the app first connects, for what the app reads only at startup, such as the
+    engine's enumerations.
     """
-    control_state: dict[str, str] = dict(DEFAULTS)
+    control_state: dict[str, str] = {**DEFAULTS, **seed}
     control_log = NotifyingLog()
     control = spawn_control(control_state, control_log)
     http_state = NotifyingState(fake_http.state())
