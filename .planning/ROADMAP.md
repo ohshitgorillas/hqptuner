@@ -11,7 +11,7 @@ Phases 4 to 7 bring HQPTuner up to HQPlayer Embedded 6.3.0, verified against its
 - [x] **Phase 1: Saved password survives a restart** - A login with save password ticked keeps its password across an HQPTuner restart, even on an install with no connection record yet
 - [x] **Phase 2: Pinned host login** - A login on an install whose environment pins the host is not refused because the login screen holds another spelling of that address
 - [x] **Phase 3: One state folder setting** - One setting names a writable folder under which every store and the login key default, so an appliance points HQPTuner at one place
-- [ ] **Phase 4: HF filters from HQPlayer 6.3** - The HF filter advice and choices work with the HQPlayer 6.3.0 filter list, where 20k became 20k lp and 18k lp, 18k mp and 20k mp are new, each shown in words
+- [x] **Phase 4: HF filters from HQPlayer 6.3** - The HF filter advice and choices work with the HQPlayer 6.3.0 filter list, where 20k became 20k lp and 18k lp, 18k mp and 20k mp are new, each shown in words
 - [ ] **Phase 5: EQ sections keep their phase choice** - A parametric EQ section carrying the HQPlayer 6.3 p=l or p=m argument keeps it through HQPTuner, and the stage editor raises no issue for it
 - [ ] **Phase 6: IIR to FIR ringing limit survives** - The HQPlayer 6.3 matrix setting for the maximum pre-ringing time of IIR to FIR conversion survives every HQPTuner write that touches the matrix
 - [ ] **Phase 7: Skip cleanup filter for DSD sources** - HQPTuner reads and sets the HQPlayer 6.3 engine setting that keeps the HF cleanup filter off DSD sources when output is SDM

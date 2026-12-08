@@ -3,9 +3,9 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 4,
-    "status": "executed",
-    "next": "/cad-verify 4",
-    "updated": "2026-12-07"
+    "status": "phase complete",
+    "next": "/cad-context 5",
+    "updated": "2026-12-08"
   },
   "phases": [
     {
@@ -60,7 +60,7 @@
       "n": 4,
       "name": "HF filters from HQPlayer 6.3",
       "description": "The HF filter advice and choices work with the HQPlayer 6.3.0 filter list, where 20k became 20k lp and 18k lp, 18k mp and 20k mp are new, each shown in words",
-      "status": "executed",
+      "status": "complete",
       "plans": [
         {
           "file": "PLAN-1.md",

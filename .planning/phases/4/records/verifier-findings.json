@@ -1,0 +1,112 @@
+{
+  "status": "gaps",
+  "score": "8/9",
+  "truths": [
+    {
+      "n": 1,
+      "truth": "hqptuner/data/engine-enums.json junk_filters holds the eleven 6.3 filters at positions 0-10, each with its own engine value, and docs/protocol.md notes that positions and values differ from 6.3",
+      "status": "VERIFIED",
+      "uat_item": null,
+      "evidence": "engine-enums.json junk_filters reads none 0/0, 18k lp 1/8, 18k mp 2/9, 20k lp 3/1, 20k mp 4/10, 30k 5/2, 40k 6/3, 50k 7/4, 2x 8/5, 4x 9/6, 8x 10/7 (json.load printout), matching the probe list in the phase evidence; docs/protocol.md:248 adds the 6.3 positions-vs-values note (commit 103e1527)"
+    },
+    {
+      "n": 2,
+      "truth": "Engine listing the 6.3 HF filters, Option style Simplified: the Output tab HF select shows 18k lp, 18k mp, 20k lp, 20k mp as the owner's words, in full in the closed select",
+      "status": "FAILED",
+      "uat_item": 1,
+      "evidence": "Words: hqptuner/data/junk-filter-plain-names.json carries leaf and short in full for all four ('18k linear phase' ... '20k minimum phase'), served by StaticMetadata(Path('hqptuner/data')).raw.plain_names['junk_filter'] (printout); hqptuner/static/store/schema/output.js:175 sets plainNames: 'junk_filter'; Field.js:205 routes the closed label through plainClosedLabel; tests/js/store/narrow/plainnames-hffilter.test.js 5/5 pass (closed label reads short, options carry leaf as display, plain width class on a 6.3 list, engine order kept). The 'in full in the closed select' half rests only on the `plain` class being applied plus combobox.css:66 `.field.plain .dd-box { width: 100%; max-width: var(--w-select) }`; no automated check measures the rendered closed select against '20k minimum phase', and SUMMARY open items say the 1280 px check was not run"
+    },
+    {
+      "n": 3,
+      "truth": "Engine listing the 6.3 HF filters, Option style Standard: the HF select shows the engine's own names unchanged",
+      "status": "VERIFIED",
+      "uat_item": 2,
+      "evidence": "plainnames.js decorateOptions returns the input array untouched when plainNames.value is false (line 130-131), plainWidens returns false (no plain width), plainClosedLabel returns the raw name; exercised by existing tests test_pref_off_returns_the_input_options_untouched and test_plain_closed_label_reads_the_raw_label_when_standard, green in the full gate run (JS '# pass 4941 / # fail 0', /tmp/gate-make-USPLbbTB.log:31028)"
+    },
+    {
+      "n": 4,
+      "truth": "Engine listing the 6.3 HF filters: each option shows its own description, the four D-06 texts verbatim and today's text for none, 30k, 40k, 50k, 2x, 4x, 8x",
+      "status": "VERIFIED",
+      "uat_item": 3,
+      "evidence": "hqptuner/data/settings.json HF options now keyed by engine name; a string-equality check of the four new entries against CONTEXT D-06 returned True; none/30k/40k/50k/2x/4x/8x texts equal the old index-keyed texts at 6.2 positions 0,2,3,4,5,6,7 (git diff 089d12d3 HEAD); output.js sets desc: 'config_name' and prose.js:249,271 look it up by option label via configProse; tests/js/store/live/prose-hffilter.test.js 4/4 pass, including position-one 6.3 option reading its own name prose against index decoys and an unknown name reading empty"
+    },
+    {
+      "n": 5,
+      "truth": "Engine listing the 6.2 HF filters (20k at value 1): the HF select shows the same names and descriptions as before in both option styles",
+      "status": "VERIFIED",
+      "uat_item": 4,
+      "evidence": "settings.json keeps '20k' with the old index-1 text and every other 6.2 name with its old text (diff); test_a_62_option_named_20k_reads_the_20k_prose passes; test_the_hf_field_keeps_its_compact_width_on_a_6_2_list_when_simplified passes; in Simplified the partial overlay (plainnames.js PARTIAL) neither sorts nor decorates names it does not carry (decorateOptions key [1,..] branch returns the option as is), covered generically by test_decorate_options_leaves_an_inherited_label_raw_and_sorted_after_the_known_one; Standard identity as truth 3"
+    },
+    {
+      "n": 6,
+      "truth": "A live snapshot taken with any HF filter engaged holds no HF filter, and applying a snapshot saved before the change leaves the engaged HF filter as it was while the rest applies",
+      "status": "VERIFIED",
+      "uat_item": 5,
+      "evidence": "hqptuner/lanes/live/snapshot.py live_snapshot drops _UNRECORDED {'junk_filter'} from engine_snapshot; both save-side routes use it (hqptuner/api/routes/livepreset.py:142, :161); apply pops 'junk_filter' before lane.apply_preset (livepreset.py:223); the rescan replay keeps it via engine_snapshot (rescan.py:74, :139). Named tests pass: tests/apply/test_live_snapshot.py::test_a_snapshot_holds_no_hf_filter, tests/live/test_live_presets_hf_filter.py::test_an_older_snapshot_leaves_the_engaged_hf_filter_as_it_is and ::test_an_older_snapshot_still_applies_its_other_settings (fake daemon, 6.3 list, '4 passed in 0.22s')"
+    },
+    {
+      "n": 7,
+      "truth": "CHANGELOG.md [Unreleased] ### Added holds the D-10 line verbatim and no other line for this phase",
+      "status": "VERIFIED",
+      "uat_item": 6,
+      "evidence": "git diff 089d12d3 HEAD -- CHANGELOG.md adds exactly '### Added' and '- **Support for HQPlayer 6.3's new high-frequency filters**, 18k in linear and minimum phase and 20k in minimum phase.', identical to CONTEXT D-10; no other changelog line in the phase range"
+    },
+    {
+      "n": 8,
+      "truth": "Engine listing the 6.3 HF filters, Option style Simplified: the LIVE page HF select lists 18k lp, 18k mp, 20k lp, 20k mp in the owner's words",
+      "status": "VERIFIED",
+      "uat_item": 7,
+      "evidence": "hqptuner/static/store/live/model.js junkOptions() decorates enumOptions('junk_filters') with schema.junk_filter.plainNames and feeds liveModel.junk.options; components/live/View.js:141 routes the closed label through plainClosedLabel and :157 applies widthClasses; tests/js/store/live/live-hffilter-plain.test.js test_the_live_hf_options_carry_the_overlays_leaf_as_display_when_simplified passes (1/1); shipped overlay words per truth 2"
+    },
+    {
+      "n": 9,
+      "truth": "Per D-03 the junk-filter advice is unchanged and stays disabled, so 6.2 advice behaves as before",
+      "status": "VERIFIED",
+      "uat_item": null,
+      "evidence": "git diff --stat 089d12d3 HEAD -- hqptuner/engine hqptuner/lanes/autopilot.py hqptuner/core/autopilotops.py is empty; hqptuner/engine/junkadvisor.py:240 still names filter=\"20k\"; hqptuner/config.py:67 ADVISOR_ENABLED = False. Full gate scripts/gate.sh make check exit=0 (pytest '3583 passed, 182 deselected', JS '# pass 4941 / # fail 0')"
+    }
+  ],
+  "passes": [
+    {
+      "k": 2,
+      "name": "Standard shows engine HF names",
+      "evidence": "decorateOptions identity and raw plainClosedLabel when the pref is Standard (plainnames.js:130-131); test_pref_off_returns_the_input_options_untouched and test_plain_closed_label_reads_the_raw_label_when_standard green in the full gate run"
+    },
+    {
+      "k": 3,
+      "name": "Each 6.3 HF option has its own description",
+      "evidence": "settings.json keyed by engine name, D-06 texts verbatim (string-equality check True), other texts unchanged; prose.js config_name lookup; tests/js/store/live/prose-hffilter.test.js 4/4 pass"
+    },
+    {
+      "k": 4,
+      "name": "6.2 HF list unchanged",
+      "evidence": "20k text kept, other 6.2 names keep their texts; test_a_62_option_named_20k_reads_the_20k_prose and test_the_hf_field_keeps_its_compact_width_on_a_6_2_list_when_simplified pass; partial overlay leaves unknown names raw and in engine order"
+    },
+    {
+      "k": 5,
+      "name": "Live snapshots hold no junk_filter",
+      "evidence": "snapshot.py live_snapshot drops junk_filter; livepreset.py:223 pops it on apply; test_a_snapshot_holds_no_hf_filter, test_an_older_snapshot_leaves_the_engaged_hf_filter_as_it_is, test_an_older_snapshot_still_applies_its_other_settings pass on the fake 6.3 list"
+    },
+    {
+      "k": 6,
+      "name": "Changelog line verbatim",
+      "evidence": "CHANGELOG.md [Unreleased] ### Added holds exactly the D-10 line; the phase diff adds no other changelog line"
+    },
+    {
+      "k": 7,
+      "name": "LIVE page HF select shows words in Simplified",
+      "evidence": "model.js junkOptions decorates the LIVE HF options; View.js:141 closed label through plainClosedLabel; test_the_live_hf_options_carry_the_overlays_leaf_as_display_when_simplified passes"
+    }
+  ],
+  "gaps": [
+    {
+      "k": 1,
+      "name": "Simplified shows HF filter words",
+      "reason": "behavior unproven: the words and the `plain` width class are tested, but no automated check exercises the 'in full in the closed select' half of AC1; nothing measures that the closed HF select renders '20k minimum phase' unclipped",
+      "evidence": "tests/js/store/narrow/plainnames-hffilter.test.js asserts the closed label string and the `plain` class token only; hqptuner/static/css/controls/combobox.css:66 `.field.plain .dd-box` fills the column up to var(--w-select), but the column width the HF field sits in is never measured; SUMMARY open item: the 1280 px human check 'was not run'",
+      "severity": "minor",
+      "missing": "The smallest automated check that the closed HF select on the Output tab (and the LIVE page) shows '20k minimum phase' without truncation in Simplified with the 6.3 list, e.g. a rendered-layout assertion that the closed label's scrollWidth does not exceed its clientWidth at the project's reference viewport"
+    }
+  ],
+  "human_checks": []
+}
