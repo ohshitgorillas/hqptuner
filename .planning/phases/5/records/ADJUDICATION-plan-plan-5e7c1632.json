@@ -1,0 +1,55 @@
+{
+  "phase": "5",
+  "trigger": "plan",
+  "discriminator": "plan-5e7c1632",
+  "round": 1,
+  "base": "5e7c1632",
+  "head": "5e7c1632",
+  "base_id": "5e7c1632342c7007eea4e1f3303cdd9ada31f2e4",
+  "head_id": "5e7c1632342c7007eea4e1f3303cdd9ada31f2e4",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/5/PLAN-4.md",
+      "line": 45,
+      "severity": "medium",
+      "claim": "Plan 4 Task 1 edits and deletes existing tests in matrixstageeditor.test.js and wheelbinding.test.js. AC6 in the phase input still requires that 'the existing tests pass unedited'. The owner ruling that allows the edits is recorded only in PLAN-4 Notes (line 99). CONTEXT.md (mtime 00:42, before the plans) and the acceptance criteria were never amended, so the plan set contradicts AC6 as written.",
+      "failure_scenario": "Plans 1-4 run as written. At /cad-verify, AC6 is checked against the phase input. `git diff 5e7c1632 -- tests/js/components/matrix/matrixstageeditor.test.js tests/js/components/chrome/wheelbinding.test.js` shows the argCount pins at :74/:92/:96/:108 and the wheelOverEverything count check at :112-119 reshaped or deleted. AC6 then fails, or passes only because the verifier trusts a ruling that exists in no decision record. Either way the locked criterion and the shipped tree disagree.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "f8d8d3c6",
+      "citation_missing": true,
+      "base_id": "5e7c1632342c7007eea4e1f3303cdd9ada31f2e4",
+      "head_id": "5e7c1632342c7007eea4e1f3303cdd9ada31f2e4"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/5/PLAN-4.md",
+      "line": 100,
+      "severity": "low",
+      "claim": "Task 1 also reshapes the exact `values` count in wheelOverEverything (wheelbinding.test.js:117). The p select does not change that pin, and the owner ruling as recorded names only the argCount pins and the `controls: N` sites. That makes this an edit to an existing test that D-10 does not cover and the new control does not force.",
+      "failure_scenario": "None of the six `values:` call sites (wheelbinding.test.js:164, :227, :276, :383, :411, :464) mounts the StageEditor. The MatrixTab fixture docks no stage, so the p select leaves every `values` number unchanged. Task 1 still drops the exact `values` check on the plan's own 10.2 reading. ~/dev/CLAUDE.md 10.2 calls an unclear boundary a 6.1 question. D-10 says existing tests are never edited except through the owner. So an existing test guard is weakened without a recorded owner decision for that site.",
+      "ruling": "refuted",
+      "convergent": false,
+      "counter_evidence": {
+        "file": "tests/js/components/chrome/wheelbinding.test.js",
+        "line": 117,
+        "note": "tests/js/components/chrome/wheelbinding.test.js:117 compares before.count to an exact `values` number in the same helper, two lines below the exact `controls` comparison at :112 that the owner's D-10 ruling covers. Both turn red only when a fixture gains or loses a control, a change of mind under docs/testing.md rule 11, so the values check is the same defect and in scope under ~/dev/CLAUDE.md 10.2. The ruling and its scope are now recorded in .planning/phases/5/CONTEXT.md D-10 (f8d8d3c6)."
+      },
+      "citation_missing": true,
+      "base_id": "5e7c1632342c7007eea4e1f3303cdd9ada31f2e4",
+      "head_id": "5e7c1632342c7007eea4e1f3303cdd9ada31f2e4"
+    }
+  ]
+}
