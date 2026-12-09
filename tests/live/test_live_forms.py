@@ -37,10 +37,10 @@ from hqptuner.conf import fixedvol, matrixconf, presetconf
 from hqptuner.conf.httpconf import HttpConfigClient
 from hqptuner.config import Config
 
-#: /matrix names its four global controls bare; presetconf prefixes them
+#: /matrix names its five global controls bare; presetconf prefixes them
 #: ``matrix_*`` because /speakers has an ``enabled`` of its own. One field, two
 #: namespaces — normalize to presetconf's before comparing.
-MATRIX_GLOBALS = frozenset({"enabled", "engine", "expand_hf", "iir2fir"})
+MATRIX_GLOBALS = frozenset({"enabled", "engine", "expand_hf", "iir2fir", "ringlimit"})
 
 #: readme §1.9 — the daemon keeps eight channel slots regardless of speaker set
 SPEAKER_CHANNELS = 8
