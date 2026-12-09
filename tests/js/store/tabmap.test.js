@@ -189,6 +189,7 @@ const MATRIX_KEYS = [
   "matrix_pipelines",
   "matrix_profile_delete",
   "matrix_profile_save",
+  "matrix_ringlimit",
   "pipelines",
 ];
 

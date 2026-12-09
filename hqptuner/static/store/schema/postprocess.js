@@ -294,6 +294,23 @@ export const postprocess = {
     optionsFrom: "matrix",
     desc: "config",
   },
+  // No formField: the value comes from the config file alone, so a config with
+  // no ringlimit reads blank. The /matrix page names this field `ringlimit`, not
+  // the staged key, so neither its value nor its bounds are read and the bounds
+  // below hold whatever the page carries.
+  matrix_ringlimit: {
+    label: "Max pre-ringing",
+    group: "dsp",
+    widget: "number",
+    hoverNote: true,
+    lane: "http",
+    endpoint: "matrix",
+    field: "matrix_ringlimit",
+    fileTruth: true,
+    min: -1,
+    max: 1000,
+    step: 0.001,
+  },
   matrix_pipelines: {
     label: "Pipelines",
     group: "dsp",
