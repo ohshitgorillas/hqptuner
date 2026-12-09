@@ -60,3 +60,24 @@ def test_a_pipeline_edit_leaves_the_ringlimit_as_it_was(ringlimit: str | None) -
 def test_a_post_processing_edit_leaves_the_ringlimit_as_it_was(ringlimit: str | None) -> None:
     applied = presetconf.apply_edits(snapshot(matrix_ringlimit=ringlimit), {"post_bauer_frequency": "850"})
     assert live_ringlimit(applied) == ringlimit
+
+
+# --- an apply that materializes the running matrix profile ---------------------
+
+#: A saved "Night" whose rows and chain differ from the live matrix's, carrying
+#: no ringlimit of its own.
+NIGHT = {
+    "rows": [{"gain": "-7", "mixdown": "0", "process": "", "source": "1"}],
+    "plugins": [{"type": "bauer", "enabled": "1", "frequency": "300", "preset": "default", "level": "4.5"}],
+}
+LIVE_ROWS = [
+    {"gain": "-2", "mixdown": "0", "process": "", "source": "0"},
+    {"gain": "-2", "mixdown": "1", "process": "", "source": "1"},
+]
+
+
+@RINGLIMITS
+def test_materializing_the_running_profile_leaves_the_ringlimit_as_it_was(ringlimit: str | None) -> None:
+    xml = snapshot(matrix_ringlimit=ringlimit, _pipelines=LIVE_ROWS, _profiles={"Night": NIGHT})
+    applied = presetconf.apply_edits(xml, {"title": "Renamed"}, profile="Night")
+    assert live_ringlimit(applied) == ringlimit
