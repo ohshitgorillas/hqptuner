@@ -51,3 +51,12 @@ def test_a_pipeline_edit_leaves_the_ringlimit_as_it_was(ringlimit: str | None) -
     rows = json.dumps([{"source": "1", "gain": "-4.5", "gainunit": "dB", "mixdown": "0", "process": ""}])
     applied = presetconf.apply_edits(snapshot(matrix_ringlimit=ringlimit), {"matrix_pipelines": rows})
     assert live_ringlimit(applied) == ringlimit
+
+
+# --- a post-processing edit ----------------------------------------------------
+
+
+@RINGLIMITS
+def test_a_post_processing_edit_leaves_the_ringlimit_as_it_was(ringlimit: str | None) -> None:
+    applied = presetconf.apply_edits(snapshot(matrix_ringlimit=ringlimit), {"post_bauer_frequency": "850"})
+    assert live_ringlimit(applied) == ringlimit
