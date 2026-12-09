@@ -1,0 +1,41 @@
+"""Every HQPTuner write that touches the live ``<matrix>`` keeps its 6.3
+``ringlimit``, and adds none to a matrix that has none.
+
+The snapshots are rendered by the fake daemon's own config renderer, and the
+live ``ringlimit`` is read back through the fake's independent adopter, which
+takes an absent attribute as absent. Each path runs twice, once with a
+fractional value no default produces and once with none, and must read back
+what it started with, so a writer that dropped, rewrote or invented the
+attribute fails one of the two.
+"""
+
+import pytest
+from fake_config_xml import adopt_cfg, cfg_xml
+from fake_http import state
+
+from hqptuner.conf import presetconf
+
+#: The live matrix with a ringlimit, and without one.
+RINGLIMITS = pytest.mark.parametrize("ringlimit", ["3.125", None])
+
+
+def snapshot(**overrides: object) -> bytes:
+    """A config the fake daemon would serve, with ``overrides`` on its state."""
+    return cfg_xml(state(**overrides))
+
+
+def live_ringlimit(xml: bytes) -> str | None:
+    """The ``ringlimit`` a daemon re-reading ``xml`` would run with."""
+    st = state()
+    adopt_cfg(st, xml)
+    ringlimit: str | None = st["matrix_ringlimit"]
+    return ringlimit
+
+
+# --- a change to another matrix setting ---------------------------------------
+
+
+@RINGLIMITS
+def test_a_matrix_setting_change_leaves_the_ringlimit_as_it_was(ringlimit: str | None) -> None:
+    applied = presetconf.apply_edits(snapshot(matrix_engine="0", matrix_ringlimit=ringlimit), {"matrix_engine": "1"})
+    assert live_ringlimit(applied) == ringlimit
