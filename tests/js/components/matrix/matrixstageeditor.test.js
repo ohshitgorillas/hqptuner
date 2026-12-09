@@ -163,3 +163,7 @@ test("test_multiple_issues_share_one_line", () => {
 test("test_the_spec_line_shows_the_stage_raw_string", () => {
   assert.ok(editor(PEAK).includes(`<code>${PEAK}</code>`));
 });
+
+test("test_a_section_carrying_minimum_phase_shows_no_issue_line", () => {
+  assert.equal(editor("iir:type=peak;f=1000;q=1;g=0;p=m").includes("mtx-issues"), false);
+});
