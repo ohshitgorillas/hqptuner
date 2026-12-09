@@ -90,6 +90,7 @@ Single `POST` form, `enctype="multipart/form-data"` (file inputs force it), name
 | Engine | select | `engine` = 0 overlap-save / 1 overlap-add | `<matrix engine>` |
 | Expand HF | checkbox | `expand_hf` | `<matrix expand_hf>` |
 | IIR to FIR | select | `iir2fir` = 0 none / 1 direct / 2 linear | `<matrix iir2fir>` |
+| Max pre-ringing | number, -1 to 1000, step 0.001, no unit | `ringlimit` | `<matrix ringlimit>` |
 | Profile | text + datalist + 3 submits | `profile`; `formaction=/matrix/{load,save,delete}` | `<matrix_profile name>` top-level elements |
 | Pipeline rows ×N | table | `source_i`, `gain_i`, `gainunit_i` (dB/Lin), `mixdown_i`, `process_i`, `plot_i`, `filter_i` (file, wav/txt, multiple) | `<pipeline channel source gain mixdown process/>` inside `<matrix>` |
 | Plot | submit | `formaction=/matrix/plot` | magnitude + phase response per checked row (manual §7) |
