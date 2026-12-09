@@ -206,6 +206,11 @@
       },
       "source": "manual §7, readme §1.11"
     },
+    "matrix_ringlimit": {
+      "label": "Max pre-ringing",
+      "tooltip": "When linear phase conversion is requested, it is also possible to define which parametric EQ sections are converted to linear phase, and which ones are left minimum phase. This can be done either by specifying maximum allowed amount of pre-ringing in time (negative value disables this), or within description of each parametric section. The ringing time setting overrides possible value set in the parametric sections.",
+      "source": "manual §7, readme §1.11"
+    },
     "crossfeed_enabled": {
       "label": "Bauer crossfeed",
       "tooltip": "Bauer cross-feed is processing for headphones, intended to make the listening experience more natural and spacious. This is a very simple model with three presets. Applied to the output mix bus, meaning output channels after matrix processing.",
