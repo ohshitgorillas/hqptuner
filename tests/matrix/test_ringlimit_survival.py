@@ -9,6 +9,8 @@ what it started with, so a writer that dropped, rewrote or invented the
 attribute fails one of the two.
 """
 
+import json
+
 import pytest
 from fake_config_xml import adopt_cfg, cfg_xml
 from fake_http import state
@@ -38,4 +40,14 @@ def live_ringlimit(xml: bytes) -> str | None:
 @RINGLIMITS
 def test_a_matrix_setting_change_leaves_the_ringlimit_as_it_was(ringlimit: str | None) -> None:
     applied = presetconf.apply_edits(snapshot(matrix_engine="0", matrix_ringlimit=ringlimit), {"matrix_engine": "1"})
+    assert live_ringlimit(applied) == ringlimit
+
+
+# --- a pipeline edit -----------------------------------------------------------
+
+
+@RINGLIMITS
+def test_a_pipeline_edit_leaves_the_ringlimit_as_it_was(ringlimit: str | None) -> None:
+    rows = json.dumps([{"source": "1", "gain": "-4.5", "gainunit": "dB", "mixdown": "0", "process": ""}])
+    applied = presetconf.apply_edits(snapshot(matrix_ringlimit=ringlimit), {"matrix_pipelines": rows})
     assert live_ringlimit(applied) == ringlimit
