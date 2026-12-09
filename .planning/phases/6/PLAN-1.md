@@ -7,6 +7,7 @@ files:
   - hqptuner/conf/presetconf.py
   - tests/matrix/test_ringlimit_field.py
   - tests/live/test_live_forms.py
+  - .filepawl.toml
 ---
 
 # Phase 6: IIR to FIR ringing limit survives - Plan 1: HQPTuner reads and writes ringlimit on the live matrix
