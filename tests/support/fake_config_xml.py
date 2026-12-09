@@ -37,6 +37,13 @@ def _fixed_line(st: dict[str, Any]) -> str:
     return "<!--<fixed/>-->"
 
 
+def _ringlimit_attr(st: dict[str, Any]) -> str:
+    """The 6.3 ``ringlimit`` on the live ``<matrix>``, rendered only while state
+    holds one: a config that never set it carries no attribute at all."""
+    ringlimit = st.get("matrix_ringlimit")
+    return "" if ringlimit is None else f' ringlimit="{ringlimit}"'
+
+
 def cfg_xml(st: dict[str, Any]) -> bytes:
     """The working hqplayerd.xml a /backup would carry, rendered from state."""
     net_addr, _, net_dev = st["net_device"].partition("/")
@@ -89,7 +96,7 @@ def cfg_xml(st: dict[str, Any]) -> bytes:
         # room. Default OFF: the real-world preset that exposed this had matrix="0".
         # saved profiles are siblings of <matrix> and precede it, as 6.0.4 writes them
         + _render_profiles(st) + f'<matrix enabled="{_b(st["matrix_enabled"])}" engine="{st["matrix_engine"]}" '
-        f'expand_hf="{st["matrix_expand_hf"]}" iir2fir="{st["matrix_iir2fir"]}">'
+        f'expand_hf="{st["matrix_expand_hf"]}" iir2fir="{st["matrix_iir2fir"]}"{_ringlimit_attr(st)}>'
         # pipeline rows render verbatim from adopted attr strings (incl. any "L"
         # gain prefix or entity escapes) — the fake never interprets them, so a
         # writer bug can't be laundered by a matching fake-side transform
@@ -142,6 +149,10 @@ def _adopt_matrix(st: dict[str, Any], xml: bytes) -> None:
         v = elem_attr(xml, "matrix", attr)
         if v is not None:
             st[key] = v
+    # unlike the attributes above, an absent ringlimit is adopted as absent: a
+    # daemon booting a file without one runs with none, and keeping the old value
+    # would hide a writer that dropped it
+    st["matrix_ringlimit"] = elem_attr(xml, "matrix", "ringlimit")
     _adopt_pipelines(st, xml)
     _adopt_profiles(st, xml)
 
