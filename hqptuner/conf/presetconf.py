@@ -145,6 +145,7 @@ FIELD_MAP: dict[str, tuple[str, str]] = {
     "matrix_engine": ("matrix", "engine"),
     "matrix_expand_hf": ("matrix", "expand_hf"),
     "matrix_iir2fir": ("matrix", "iir2fir"),
+    "matrix_ringlimit": ("matrix", "ringlimit"),
     # logging / upnp
     "log_enabled": ("log", "enabled"),
     "log_file": ("log", "file"),
