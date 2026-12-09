@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from hqptuner.audit import AuditLog
+from hqptuner.conf import xmledit
 from hqptuner.conf.fixedvol import (
     FIXED_ENABLED,
     FIXED_LEVEL,
@@ -209,7 +210,17 @@ def _apply_one(xml: bytes, field: str, value: str) -> bytes:
         raise FieldEditFailedError(field=field, error=exc) from exc
 
 
+def _clear_ringlimit(xml: bytes) -> bytes:
+    """Return ``xml`` with ``ringlimit`` removed from the live ``<matrix>``, so it is never written empty."""
+    m = find_element(xml, "matrix")
+    if m is None:
+        return xml
+    return xmledit.splice(xml, m.span(), xmledit.drop_attr(m.group(0), "ringlimit"))
+
+
 def _route(xml: bytes, field: str, value: str) -> bytes:
+    if field == "matrix_ringlimit" and not value:
+        return _clear_ringlimit(xml)
     if field == NET_DEVICE:
         address, _, device = value.partition("/")
         xml = edit_element(xml, "network", "address", address)

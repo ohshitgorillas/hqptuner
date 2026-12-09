@@ -21,3 +21,11 @@ def test_an_applied_ringlimit_lands_on_the_running_matrix(http_client: TestClien
     http_client.post("/api/config/stage", json={"http": {"matrix_ringlimit": "0.875"}})
     http_client.post("/api/config/apply")
     assert http_client.get("/api/config").json()["data"]["file"].get("matrix_ringlimit") == "0.875"
+
+
+def test_clearing_ringlimit_removes_it_from_the_live_matrix() -> None:
+    assert b"ringlimit" not in presetconf.apply_edits(WITH_RINGLIMIT, {"matrix_ringlimit": ""})
+
+
+def test_clearing_ringlimit_on_a_matrix_without_one_adds_none() -> None:
+    assert b"ringlimit" not in presetconf.apply_edits(WITHOUT_RINGLIMIT, {"matrix_ringlimit": ""})
