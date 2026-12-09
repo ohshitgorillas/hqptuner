@@ -1,0 +1,101 @@
+{
+  "status": "delivered",
+  "score": "8/8",
+  "truths": [
+    {
+      "n": 1,
+      "truth": "A section of any IIR type, biquad included, carrying p=l or p=m shows no issue in the stage editor and its chip is not marked bad",
+      "status": "VERIFIED",
+      "uat_item": 1,
+      "evidence": "vendored eqlab core/matrixspec.js:188 exempts p=l/p=m in iirArgIssues; FlowRow.js:88 bad = validateStage(stage).length > 0; StageEditor.js:262,277 issue line from validateStage. eqlab tests/matrixspec.test.js:250-270 cover all 11 types x {l,m} (node --test: 154/154 pass). hqptuner tests test_a_section_carrying_linear_phase_is_not_marked_bad (ok 1731) and test_a_section_carrying_minimum_phase_shows_no_issue_line (ok 1953) pass in /tmp/gate-make-P6S55CUS.log. Spot-check rendering FlowRow: peak p=m, biquad p=l, lp1 p=m -> bad false; StageEditor hshelf p=l -> no mtx-issues."
+    },
+    {
+      "n": 2,
+      "truth": "A section carrying p with any other value (p=L, p=x) shows an issue and its chip is marked bad",
+      "status": "VERIFIED",
+      "uat_item": 2,
+      "evidence": "matrixspec.js:188 returns 'p must be l (linear) or m (minimum)' for any other value; eqlab tests/matrixspec.test.js:272-276 cover p=L, p=M, p=x, p=0, p=, bare p (pass). No hqptuner test renders a bad-p chip (plan 3 chose none); spot-check rendering FlowRow observed peak p=L -> bad true, p=x -> bad true, and StageEditor on p=L -> mtx-issues present."
+    },
+    {
+      "n": 3,
+      "truth": "After another argument of a p=l or p=m section is edited in the stage editor, its text still carries the same p value",
+      "status": "VERIFIED",
+      "uat_item": 3,
+      "evidence": "matrixspec.js:270 order list now includes p after g, before b0; buildRaw (:78-84) emits raw from ordered args. StageEditor.js:242-246 commit -> editedStage(base, patch) -> replaceStages. eqlab test_editing_another_argument_of_a_section_keeps_its_phase_argument and test_a_phase_argument_serializes_after_gain_whatever_its_input_position pass. Spot-check: editedStage(peak;p=m,{q:2}) -> 'iir:type=peak;f=1000;q=2;g=-3;p=m'; biquad p=l edit b0 -> 'iir:type=biquad;p=l;b0=0.5;...'."
+    },
+    {
+      "n": 4,
+      "truth": "After a p=l or p=m section's type is switched in the stage editor, or amended through the EQ Assistant, its text still carries the same p value",
+      "status": "VERIFIED",
+      "uat_item": 4,
+      "evidence": "Type select StageEditor.js:149-152 commits {type} through editedStage. EQ Assistant runs scripts/eqtools_mcp.py:99 -> node hqptuner/static/vendor/eqlab/src/eqlab.js -> jobs.js:271 applyChanges -> chain.js:326 amendOne -> editedStage. eqlab test_switching_a_sections_type_keeps_its_phase_argument and test_an_amend_keeps_the_sections_phase_argument pass. Spot-check: type switch peak p=l -> hshelf gives '...;g=-3;p=l'; applyChanges amend {select:1000,g:2,q:1.5} on p=l gives 'iir:type=peak;f=1000;q=1.5;g=2;p=l'."
+    },
+    {
+      "n": 5,
+      "truth": "The stage editor's p select writes p=l or p=m into the section text, and none removes p",
+      "status": "VERIFIED",
+      "uat_item": 5,
+      "evidence": "StageEditor.js:165-180 renders a select labeled p (options none '', linear l, minimum m) bound to stageArgs(stage).p, onChange commit({p}), onWheel wheelGuard; editedStage :265-267 deletes empty values. tests/js/components/matrix/stageeditor-phase.test.js: test_choosing_linear_phase_sets_p_on_a_section_without_it (ok 2048), test_choosing_minimum_phase_changes_p_from_linear (ok 2049), test_choosing_no_phase_clears_p (ok 2050) assert exact serialized chain through replaceStages."
+    },
+    {
+      "n": 6,
+      "truth": "hqptuner's eqlab submodule pointer names an eqlab master commit carrying the fix, existing tests pass unedited except D-10's reshaped count pins, and make check is green",
+      "status": "VERIFIED",
+      "uat_item": 6,
+      "evidence": "git ls-tree HEAD hqptuner/static/vendor/eqlab -> 93adab8c72c19fb6ba8d5ca97e192e35363becf3 = eqlab master head (also on origin/master). eqlab git diff --numstat 863e229 93adab8 -- tests: 6/0 and 47/0 (additions only). hqptuner edits to existing tests: 28bc4ff6 replaces argCount and controls/values count pins only; 4b1c5aee wheelbinding diff is comment lines only. scripts/gate.sh make check: exit=0 log=/tmp/gate-make-P6S55CUS.log, JS '# tests 4946 # pass 4946 # fail 0', pytest '3583 passed'."
+    },
+    {
+      "n": 7,
+      "truth": "CHANGELOG.md [Unreleased] holds '- **Parametric EQ stages can now be linear or minimum phase.**' under ### Added verbatim, and no other line for it",
+      "status": "VERIFIED",
+      "uat_item": 7,
+      "evidence": "CHANGELOG.md:5 '## [Unreleased]', :7 '### Added', :10 '- **Parametric EQ stages can now be linear or minimum phase.**'; b3afe624 is CHANGELOG.md 1 insertion, and no other phase-5 commit touches CHANGELOG.md."
+    },
+    {
+      "n": 8,
+      "truth": "Sections without p behave as today",
+      "status": "VERIFIED",
+      "uat_item": null,
+      "evidence": "eqlab pre-existing tests unedited (deletions 0) and pass, including test_editing_an_argument_is_reflected_in_the_serialized_chain and test_edited_iir_arguments_serialize_in_canonical_order; spot-check no-p peak edit f=2000 -> 'iir:type=peak;f=2000;q=1;g=-3'; peak without p chip bad false, unknown arg zz=1 still bad true; make check green."
+    }
+  ],
+  "passes": [
+    {
+      "k": 1,
+      "name": "p=l and p=m sections raise no issue",
+      "evidence": "matrixspec.js:188; FlowRow.js:88; eqlab tests over all 11 types pass; hqptuner tests ok 1731 and ok 1953; spot-check peak/biquad/lp1 chips not bad."
+    },
+    {
+      "k": 2,
+      "name": "Bad p values are flagged",
+      "evidence": "matrixspec.js:188; eqlab tests p=L/M/x/0/empty/bare pass; spot-check FlowRow chip bad true for p=L and p=x, StageEditor shows mtx-issues for p=L."
+    },
+    {
+      "k": 3,
+      "name": "Editing another argument keeps p",
+      "evidence": "matrixspec.js:270 order includes p; StageEditor.js:242-246 commit path; eqlab edit tests pass; spot-check q edit keeps p=m."
+    },
+    {
+      "k": 4,
+      "name": "Type switch and EQ Assistant amend keep p",
+      "evidence": "editedStage on type commit; eqtools_mcp.py:99 -> vendored eqlab.js -> applyChanges -> amendOne -> editedStage; eqlab type-switch and amend tests pass; spot-checks keep p=l."
+    },
+    {
+      "k": 5,
+      "name": "p select sets, changes and clears p",
+      "evidence": "StageEditor.js:165-180; stageeditor-phase.test.js three tests ok 2048-2050 in gate log."
+    },
+    {
+      "k": 6,
+      "name": "Submodule on eqlab master with the fix, gates green",
+      "evidence": "submodule 93adab8 = eqlab master; eqlab tests additions only; hqptuner test edits limited to D-10 count pins and comments; make check exit=0 /tmp/gate-make-P6S55CUS.log."
+    },
+    {
+      "k": 7,
+      "name": "Changelog line verbatim",
+      "evidence": "CHANGELOG.md:10 under [Unreleased] ### Added; b3afe624 adds exactly that one line."
+    }
+  ],
+  "gaps": [],
+  "human_checks": []
+}
