@@ -162,6 +162,22 @@ function IirEditor({ stage, commit }) {
             onInput=${(/** @type {string} */ v) => commit({ [a]: v })}
           />`,
       )}
+      ${
+        Object.hasOwn(IIR_TYPES, type)
+          ? html`<label class="mtx-arg">
+            <span>p</span>
+            <select
+              value=${stageArgs(stage).p ?? ""}
+              onWheel=${wheelGuard}
+              onChange=${(/** @type {{ target: HTMLSelectElement }} */ e) => commit({ p: e.target.value })}
+            >
+              <option value="">none</option>
+              <option value="l">linear</option>
+              <option value="m">minimum</option>
+            </select>
+          </label>`
+          : null
+      }
     </div>
   `;
 }

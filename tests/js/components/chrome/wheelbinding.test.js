@@ -23,13 +23,13 @@
 // option witnesses nothing), and a case comparing rendered values over a render
 // that shows none.
 //
-// COVERAGE against the sixteen specified sites: thirteen driven, three not.
+// COVERAGE against the seventeen specified sites: fourteen driven, three not.
 //
 //   driven — controls/index.js Select (via Field) and NumberBox (via Field,
 //   store reading only); Knob's range slider; VolumeRangeBar's range input;
 //   MatrixFlowRow's gain box, channel select and gain-unit select (via
-//   MatrixTab); MatrixStageEditor's kind, stage-type and subsonic selects;
-//   SpeakersCard's speaker-set select; Header's select; Crossfeed's select.
+//   MatrixTab); MatrixStageEditor's kind, stage-type, p and subsonic
+//   selects; SpeakersCard's speaker-set select; Header's select; Crossfeed's select.
 //   The matrix profile card's picker is no longer among them: it is the app's
 //   own dropdown, a button, and a wheel over a button moves no value.
 //
@@ -273,14 +273,14 @@ test("test_a_wheel_over_the_matrix_tab_controls_stages_nothing", async () => {
   assert.deepEqual(w.stages, []);
 });
 
-// --- MatrixStageEditor: its three selects ------------------------------------
+// --- MatrixStageEditor: its four selects -------------------------------------
 // The editor hands an edited chain back through `replaceStages`, so "no value
 // changed" is "the chain was never replaced".
 //
 // Which selects the panel renders depends on the stage docked in it: an IIR
-// stage brings the kind picker and the stage-type picker, a RIAA stage brings
-// the kind picker and the subsonic picker (`riaa:subsonic=`, tests/js/lib/
-// matrixspec.test.js). Two fixtures, so all three specified selects are driven.
+// stage brings the kind picker, the stage-type picker and the p picker, a RIAA
+// stage brings the kind picker and the subsonic picker (`riaa:subsonic=`,
+// tests/js/lib/matrixspec.test.js). Two fixtures, so all four selects are driven.
 
 const PEAK = "iir:type=peak;f=1000;q=1;g=0";
 const RIAA = "riaa:subsonic=0";
