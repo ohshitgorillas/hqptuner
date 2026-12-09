@@ -46,6 +46,7 @@ function GlobalCard() {
         <${Field} k="matrix_engine" />
         <${Field} k="matrix_expand_hf" />
         <${Field} k="matrix_iir2fir" />
+        <${Field} k="matrix_ringlimit" />
       </div>
     <//>
   `;
