@@ -43,10 +43,19 @@ function editor(process, stageIndex = 0) {
 
 const PEAK = "iir:type=peak;f=1000;q=1;g=0";
 
-// Count the single-width argument inputs. The exact class match matters:
-// conv's file field is "mtx-arg mtx-arg-wide" and must not count here.
-/** @param {string} out */
-const argCount = (out) => (out.match(/class="mtx-arg"/g) || []).length;
+// Which of `values` the render shows in an input, sorted. A fixture hands each
+// argument a value no other argument carries, so the values that come back name
+// the arguments that got an input, whatever else the panel renders around them.
+/**
+ * @param {string} out
+ * @param {string[]} values
+ * @returns {string[]}
+ */
+const shownValues = (out, values) =>
+  [...out.matchAll(/<input\b[^>]*\bvalue="([^"]*)"/g)]
+    .map((m) => m[1])
+    .filter((v) => values.includes(v))
+    .sort();
 
 // --- the docked panel itself --------------------------------------------------
 
@@ -69,9 +78,10 @@ test("test_the_kind_picker_offers_all_four_stage_kinds", () => {
 
 // --- the iir editor: schema-driven arguments ------------------------------------
 
-test("test_a_peak_stage_renders_one_input_per_schema_argument", () => {
-  // peak: args f,g plus the one-of group q/bw — four inputs beside the type picker
-  assert.equal(argCount(editor(PEAK)), 5);
+test("test_a_peak_stage_renders_an_input_for_every_argument_it_takes", () => {
+  // peak takes f and g plus the one-of group q/bw
+  const values = ["1001", "-3", "0.7", "2"];
+  assert.deepEqual(shownValues(editor("iir:type=peak;f=1001;g=-3;q=0.7;bw=2"), values), [...values].sort());
 });
 
 test("test_an_iir_argument_input_carries_the_stage_value", () => {
@@ -88,12 +98,12 @@ test("test_the_iir_type_picker_lists_every_iir_type", () => {
 });
 
 test("test_a_first_order_lowpass_renders_only_its_frequency_argument", () => {
-  // lp1: args [f], no one-of group — one input beside the type picker
-  assert.equal(argCount(editor("iir:type=lp1;f=100")), 2);
+  // lp1 takes f alone, so the q and g it carries get no input
+  assert.deepEqual(shownValues(editor("iir:type=lp1;f=100;q=0.7;g=-3"), ["100", "0.7", "-3"]), ["100"]);
 });
 
 test("test_an_unknown_iir_type_renders_no_argument_inputs", () => {
-  assert.equal(argCount(editor("iir:type=weird")), 1);
+  assert.deepEqual(shownValues(editor("iir:type=weird;f=100;q=0.7;g=-3"), ["100", "0.7", "-3"]), []);
 });
 
 // WHAT an issue says is the owner's wording; that the editor raises one is the
@@ -105,7 +115,8 @@ test("test_an_unknown_iir_type_is_reported_as_an_issue", () => {
 // --- the delay and riaa editors -------------------------------------------------
 
 test("test_a_delay_stage_renders_all_four_delay_arguments", () => {
-  assert.equal(argCount(editor("delay:t=0.01")), 4);
+  const values = ["11", "0.01", "2.5", "343"];
+  assert.deepEqual(shownValues(editor("delay:s=11;t=0.01;d=2.5;v=343"), values), [...values].sort());
 });
 
 test("test_a_riaa_stage_marks_its_subsonic_setting_selected", () => {
