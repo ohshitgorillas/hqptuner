@@ -45,12 +45,11 @@ HQPTuner reads, writes and clears HQPlayer 6.3's `ringlimit` on the live `<matri
 
 - [deviation] Plan 1 Task 2: `test_a_matrix_without_ringlimit_reads_back_without_one` passes against the pre-change code, since an unknown field is absent from `read_config` anyway; kept as a characterization test (9af58d8f).
 - [deviation] Plan 1 Task 2: `filepawl accept` cannot raise an existing allowance, so the plan's growth of `hqptuner/conf/presetconf.py` blocked twice. The owner approved a hand edit of that one `.filepawl.toml` entry; `.filepawl.toml` was added to Plan 1's `files:` lease (9af58d8f, 28834b91).
-- [deviation] Plan 4 Task 1: the `(6.3 form)` marker the Action named for the Wire field column was dropped, because the md-trivia pre-commit judge rejects it as a version stamp (ec0c8867).
+- [deviation] Plan 4 Task 1: the `(6.3 form)` marker the Action named for the Wire field column was dropped, because the md-trivia pre-commit judge rejects it as a version stamp (ec0c8867). That judge was still wired on `dev` against the owner's order to disable it; it is now off (cdfbc447), and the row carries `(6.3 and later)` under a `## Wire truth` heading that names both forms (0d80d148).
 
 ## Open items
 
-- The `## Wire truth (live 6.0.4 form)` heading in `docs/matrix-spec.md` still names the 6.0.4 form while its new `ringlimit` row comes from the 6.3 form, and the row carries no version marker.
-- The Max pre-ringing control has not been seen by the owner: this checkout has no container, so the visual check waits for the change to reach the v2 tree.
+- The Max pre-ringing control has not been seen by the owner. v1 users see this tree, so the owner's visual check runs against v1 during `/cad-verify 6`; this checkout has no container, so v1 needs serving on a free port such as 8091.
 - Plan 3 left two cases to a later writer change: a matrix starting as a self-closing `<matrix .../>` (`ensure_body`), and a matrix with no `<post_process>` chain (`ensure_plugin`).
 - With the `phase_diff` gate off, the interaction of the parallel plans 2 and 3 went unreviewed.
 
