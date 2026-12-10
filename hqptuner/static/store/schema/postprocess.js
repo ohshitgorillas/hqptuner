@@ -302,7 +302,6 @@ export const postprocess = {
     label: "Max pre-ringing",
     group: "dsp",
     widget: "number",
-    hoverNote: true,
     lane: "http",
     endpoint: "matrix",
     field: "matrix_ringlimit",

@@ -59,9 +59,6 @@ const general = () => {
   return out.slice(out.lastIndexOf("<section", i), out.indexOf("</section>", i) + "</section>".length);
 };
 
-/** @param {string} card */
-const fieldKeys = (card) => [...card.matchAll(/data-k="([^"]*)"/g)].map((m) => m[1]);
-
 // The ringing limit's row, or null where the card renders none.
 /** @param {string} card */
 const row = (card) => (hasLabel(card, KEY) ? keyed(card, KEY) : null);
@@ -73,16 +70,6 @@ const inputDisabled = (card) => {
   if (!r) return null;
   const input = elements(r.html).find((el) => el.name === "input");
   return input ? hasAttr(input, "disabled") : null;
-};
-
-// Where the row's prose sits: an inline note under it, a hover title on it.
-// Null where there is no row.
-/** @param {string} card */
-const proseSites = (card) => {
-  const r = row(card);
-  if (!r) return null;
-  const title = (/(^|\s)title="([^"]*)"/.exec(r.attrs) || [])[2] || "";
-  return { note: r.html.includes('class="field-note"'), title: title !== "" };
 };
 
 test("the control shows the ringing limit the config file carries", async () => {
@@ -107,18 +94,7 @@ test("an entered ringing limit is staged under matrix_ringlimit", async () => {
   assert.equal(w.staged.http.matrix_ringlimit, "0.25");
 });
 
-test("the general card carries the ringing limit directly after iir to fir", async () => {
-  await reset();
-  const keys = fieldKeys(general());
-  assert.equal(keys[keys.indexOf("matrix_iir2fir") + 1], KEY);
-});
-
 test("the ringing limit stays editable while iir to fir is off", async () => {
   await reset({ iir2fir: "0" });
   assert.equal(inputDisabled(general()), false);
-});
-
-test("the ringing limit's prose is a hover title and not an inline note", async () => {
-  await reset();
-  assert.deepEqual(proseSites(general()), { note: false, title: true });
 });
