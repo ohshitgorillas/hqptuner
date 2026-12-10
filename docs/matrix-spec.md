@@ -80,7 +80,9 @@ Standing follow-ups: switch-while-playing verification needs a playback window (
 
 Visual work follows the hand-back protocol in `docs/design-system.md`, plus matrix-specific fixture requirement: measure against **both** live daemon state **and** 16-row / 8-stage worst-case mock via `/api/matrix` route interception.
 
-## Wire truth (live 6.0.4 form)
+## Wire truth
+
+The table is the form live HQPlayer 6.0.4 serves, plus `ringlimit`, which the form carries from HQPlayer 6.3.
 
 Single `POST` form, `enctype="multipart/form-data"` (file inputs force it), nameless Apply submit — same route-signals-apply pattern as `/config`.
 
@@ -90,7 +92,7 @@ Single `POST` form, `enctype="multipart/form-data"` (file inputs force it), name
 | Engine | select | `engine` = 0 overlap-save / 1 overlap-add | `<matrix engine>` |
 | Expand HF | checkbox | `expand_hf` | `<matrix expand_hf>` |
 | IIR to FIR | select | `iir2fir` = 0 none / 1 direct / 2 linear | `<matrix iir2fir>` |
-| Max pre-ringing | number, -1 to 1000, step 0.001, no unit | `ringlimit` | `<matrix ringlimit>` |
+| Max pre-ringing | number, -1 to 1000, step 0.001, no unit | `ringlimit` (6.3 and later) | `<matrix ringlimit>` |
 | Profile | text + datalist + 3 submits | `profile`; `formaction=/matrix/{load,save,delete}` | `<matrix_profile name>` top-level elements |
 | Pipeline rows ×N | table | `source_i`, `gain_i`, `gainunit_i` (dB/Lin), `mixdown_i`, `process_i`, `plot_i`, `filter_i` (file, wav/txt, multiple) | `<pipeline channel source gain mixdown process/>` inside `<matrix>` |
 | Plot | submit | `formaction=/matrix/plot` | magnitude + phase response per checked row (manual §7) |
