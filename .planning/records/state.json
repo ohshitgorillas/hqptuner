@@ -3,9 +3,9 @@
   "cycleOpen": true,
   "cursor": {
     "phase": 6,
-    "status": "executed",
-    "next": "/cad-verify 6",
-    "updated": "2026-12-09"
+    "status": "phase complete",
+    "next": "/cad-context 7",
+    "updated": "2026-12-10"
   },
   "phases": [
     {
@@ -112,7 +112,7 @@
       "n": 6,
       "name": "IIR to FIR ringing limit survives",
       "description": "The HQPlayer 6.3 matrix setting for the maximum pre-ringing time of IIR to FIR conversion survives every HQPTuner write that touches the matrix",
-      "status": "executed",
+      "status": "complete",
       "plans": [
         {
           "file": "PLAN-1.md",
