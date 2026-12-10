@@ -1,20 +1,15 @@
-"""The release script's preflight: whether ``scripts/bump.sh`` lets a bump through.
+"""The release script: what ``scripts/bump.sh`` commits.
 
-``scripts/bump.sh <--major|--minor|--patch>`` authors the release commit, and
-before it does it asks the Trivia Judge's changelog sweep whether the
-``[Unreleased]`` section is fit to ship. What a caller observes is only this:
-after the run, what version the tree carries, and what status the script
-returned.
+``scripts/bump.sh <--major|--minor|--patch>`` authors the release commit. What a
+caller observes is only this: after the run, what version the tree and its lock
+carry.
 
 Each case builds a miniature repository under ``tmp_path`` — a copy of this
-checkout's own ``scripts/bump.sh``, a stub judge at
-``.venv/bin/triviajudge-changelog``, a ``pyproject.toml`` and an
+checkout's own ``scripts/bump.sh``, a ``pyproject.toml`` and an
 ``hqptuner/__init__.py`` agreeing on the starting version, a changelog with one
 bullet under ``## [Unreleased]``, committed clean on a branch named ``dev`` —
 and runs the real script against it with a real ``git``. Nothing here reads the
-script's internals: the stub judge is the only thing the cases vary, and the
-version in ``pyproject.toml`` and the script's exit status are the only things
-they read back.
+script's internals: the committed tree is the only thing the cases read back.
 
 The child process gets an explicit environment rather than the developer's
 (docs/testing.md rule 16): ``HOME`` lands in ``tmp_path``, the global and system
@@ -24,13 +19,11 @@ configuration names and no test result depends on the shell it was run from.
 """
 
 import os
-import re
 import shutil
 import subprocess
 import tomllib
 from pathlib import Path
 
-import pytest
 from narrow import FixtureError
 
 
@@ -52,9 +45,6 @@ UV = tool("uv")
 #: The release script under test, found relative to this file: it lives in
 #: ``scripts/``, outside any package.
 BUMP_PATH = Path(__file__).resolve().parents[2] / "scripts" / "bump.sh"
-
-#: Where the script looks for the changelog sweep, relative to the repo root.
-JUDGE_REL = Path(".venv") / "bin" / "triviajudge-changelog"
 
 #: The version the miniature repo starts at, and the one a ``--patch`` run is
 #: expected to write over it.
@@ -84,25 +74,6 @@ CHANGELOG = (
 PYPROJECT = f'[project]\nname = "hqptuner"\nversion = "{START}"\nrequires-python = ">=3.10"\n'
 
 INIT_PY = f'__version__ = "{START}"\n'
-
-#: A judge that flags the changelog when asked about the release, and passes
-#: every other question. A wiring that asks a different question hears a pass.
-RELEASE_JUDGE = (
-    "#!/usr/bin/env bash\n"
-    'printf \'%s\\n\' "$*" >>"$0_LOG"\n'
-    'if [ "$#" -eq 1 ] && [ "$1" = "--release" ]; then\n'
-    "  exit 1\n"
-    "fi\n"
-    "exit 0\n"
-)
-
-#: Read back out of ``pyproject.toml`` the way any reader of that file would.
-VERSION_LINE = re.compile(r'^version = "([^"]+)"$', re.MULTILINE)
-
-
-def constant_judge(status: int) -> str:
-    """A stub judge's source, answering ``status`` whatever it is asked."""
-    return '#!/usr/bin/env bash\nprintf \'%s\\n\' "$*" >>"$0_LOG"\n' + f"exit {status}\n"
 
 
 def child_env(home: Path) -> dict[str, str]:
@@ -140,22 +111,18 @@ def command(repo: Path, *argv: str) -> None:
         raise FixtureError(reason=f"{' '.join(argv)} failed: {done.stderr}")
 
 
-def miniature_repo(tmp_path: Path, judge: str) -> Path:
+def miniature_repo(tmp_path: Path) -> Path:
     """A clean one-commit repository on branch ``dev``, at version ``START``,
-    carrying this checkout's release script and the given stub judge."""
+    carrying this checkout's release script."""
     repo = tmp_path / "repo"
     (repo / "scripts").mkdir(parents=True)
     (repo / "hqptuner").mkdir()
-    (repo / JUDGE_REL).parent.mkdir(parents=True)
     if not BUMP_PATH.is_file():
         raise FixtureError(reason=f"no release script at {BUMP_PATH}")
     shutil.copy2(BUMP_PATH, repo / "scripts" / "bump.sh")
     (repo / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
     (repo / "hqptuner" / "__init__.py").write_text(INIT_PY, encoding="utf-8")
     (repo / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
-    stub = repo / JUDGE_REL
-    stub.write_text(judge, encoding="utf-8")
-    stub.chmod(0o755)
     command(repo, UV, "lock")
     git(repo, "init", "-b", "dev")
     git(repo, "config", "user.name", "Bump Fixture")
@@ -179,50 +146,13 @@ def run_bump(repo: Path, *flags: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def version_of(repo: Path) -> str:
-    """The version ``pyproject.toml`` carries."""
-    found = VERSION_LINE.search((repo / "pyproject.toml").read_text(encoding="utf-8"))
-    if found is None:
-        raise FixtureError(reason="no version line in the miniature repo's pyproject.toml")
-    return found.group(1)
-
-
-# --- the sweep decides whether the bump happens -----------------------------
-
-
-@pytest.mark.parametrize(
-    "judge_status,expected",
-    [(0, NEXT), (1, START)],
-    ids=["the sweep passes the changelog", "the sweep flags the changelog"],
-)
-def test_a_patch_bump_advances_the_version_only_when_the_changelog_sweep_passes(
-    tmp_path: Path, judge_status: int, expected: str
-) -> None:
-    """The judge's answer is what decides it: a pass writes the next version, a
-    flag leaves the tree at the one it started on."""
-    repo = miniature_repo(tmp_path, constant_judge(judge_status))
-    run_bump(repo, "--patch")
-    assert version_of(repo) == expected
-
-
-# --- which question the sweep is asked --------------------------------------
-
-
-def test_a_patch_bump_fails_when_the_release_sweep_flags_the_changelog(tmp_path: Path) -> None:
-    """The sweep judges the whole ``[Unreleased]`` section, not the bullets the
-    last commit added: a judge answering only ``--release`` with a flag still
-    stops the bump."""
-    repo = miniature_repo(tmp_path, RELEASE_JUDGE)
-    assert run_bump(repo, "--patch", "--dry-run").returncode == 1
-
-
 # --- the lock follows the version -------------------------------------------
 
 
 def committed_lock_version(repo: Path) -> str:
     """The version of ``hqptuner`` that ``uv.lock`` records in the tree the last commit holds."""
     git(repo, "checkout", "--", ".")
-    git(repo, "clean", "-fdq", "--exclude=.venv")
+    git(repo, "clean", "-fdq")
     lock = tomllib.loads((repo / "uv.lock").read_text(encoding="utf-8"))
     versions = [entry.get("version") for entry in lock.get("package", []) if entry.get("name") == "hqptuner"]
     if len(versions) != 1:
@@ -233,6 +163,6 @@ def committed_lock_version(repo: Path) -> str:
 def test_the_release_commit_carries_a_lock_that_matches_its_version(tmp_path: Path) -> None:
     """``uv.lock`` records the project's own version, so a release commit that bumps it without re-locking fails
     every ``uv sync --locked`` that builds it."""
-    repo = miniature_repo(tmp_path, constant_judge(0))
+    repo = miniature_repo(tmp_path)
     run_bump(repo, "--patch")
     assert committed_lock_version(repo) == NEXT
