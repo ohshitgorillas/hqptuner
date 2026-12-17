@@ -1,0 +1,18 @@
+{
+  "order": ["BL-1"],
+  "items": [
+    {
+      "id": "BL-1",
+      "name": "Skip cleanup filter for DSD sources",
+      "epic": "",
+      "done_when": [
+        "The setting shows its value from HQPlayer, and a change reaches HQPlayer.",
+        "Presets carry it.",
+        "Against HQPlayer 6.2, which has no such attribute, HQPTuner writes none."
+      ],
+      "outcome": "HQPTuner reads and sets the HQPlayer 6.3 engine setting that keeps the HF cleanup filter off DSD sources when output is SDM",
+      "requirements": [],
+      "spine_decisions": []
+    }
+  ]
+}
