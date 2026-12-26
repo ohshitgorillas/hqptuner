@@ -1,0 +1,31 @@
+{
+  "id": "ST-2",
+  "delivers": "On a Mac daemon, saves write ~/.hqplayer/ directly and hqplayerd loads them",
+  "acceptance": [
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where the daemon reports platform Mac: a saved change lands in the temporary ~/.hqplayer/hqplayerd.xml and no POST /restore is made",
+    "`scripts/gate.sh make check` passes",
+    "On the Mac (hqplayerd 6.3.2), a changed setting is still set after hqplayerd reloads, with no \"Could not reach HQPlayer to restore your settings\" message"
+  ],
+  "files": [
+    "hqptuner/conf/httpconf.py",
+    "hqptuner/lanes/settle.py",
+    "hqptuner/lanes/http/restore.py",
+    "hqptuner/lanes/http/engineattrs.py",
+    "hqptuner/presets/presetlane.py",
+    "docs/protocol.md",
+    "tests/apply/"
+  ],
+  "builds_on": ["ST-1"],
+  "epic": "",
+  "size": "M",
+  "item": "BL-2",
+  "plan": "",
+  "result": "",
+  "status": "ready",
+  "range": [],
+  "no_commit": false,
+  "held": "",
+  "went_back": [],
+  "planned": false,
+  "requirements": []
+}

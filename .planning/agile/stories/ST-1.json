@@ -1,0 +1,35 @@
+{
+  "id": "ST-1",
+  "delivers": "On a Mac daemon (GetInfo platform \"Mac\"), HQPTuner reads settings and presets from ~/.hqplayer/ directly and never requests /backup/settings.zip",
+  "acceptance": [
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where the daemon reports platform Mac: settings and presets load from a temporary ~/.hqplayer/ and no /backup/settings.zip request is made",
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where the daemon reports a non-Mac platform: settings still load from /backup/settings.zip",
+    "`scripts/gate.sh make check` passes",
+    "On the Mac (hqplayerd 6.3.2), HQPTuner shows the engine settings with no HTTP 404 message"
+  ],
+  "files": [
+    "hqptuner/conf/httpconf.py",
+    "hqptuner/lanes/settle.py",
+    "hqptuner/presets/fileconfig.py",
+    "hqptuner/presets/presetlane.py",
+    "hqptuner/presets/presetops.py",
+    "hqptuner/lanes/http/engineattrs.py",
+    "hqptuner/lanes/matrixlane.py",
+    "hqptuner/core/applyops.py",
+    "tests/presets/",
+    "tests/apply/"
+  ],
+  "builds_on": [],
+  "epic": "",
+  "size": "M",
+  "item": "BL-2",
+  "plan": "",
+  "result": "",
+  "status": "ready",
+  "range": [],
+  "no_commit": false,
+  "held": "",
+  "went_back": [],
+  "planned": false,
+  "requirements": []
+}
