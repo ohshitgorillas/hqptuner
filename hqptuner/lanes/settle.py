@@ -64,6 +64,16 @@ async def restore(mgr: ConnectionManager, cfgfile: bytes, *, mark: Mark | None, 
         await mgr.restarting()
 
 
+async def submit_config(mgr: ConnectionManager, fields: dict[str, str], *, mark: Mark | None) -> None:
+    """POST a whole ``/config`` form, then start reconnecting the control lane the restart it causes killed.
+
+    ``mark`` is the caller's ``mark_connect``, exactly as ``restore`` takes it.
+    """
+    await mgr.require_http().post_config(fields)
+    if mark is not None:
+        await mgr.restarting()
+
+
 def mark_connect(mgr: ConnectionManager) -> Mark | None:
     """Return the manager's connect and drop counts while it holds a whole control connection, else None.
 

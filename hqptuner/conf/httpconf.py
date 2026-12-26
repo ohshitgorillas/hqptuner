@@ -17,6 +17,7 @@ from bs4 import BeautifulSoup, Tag
 from hqptuner.conf.formparse import attr, parse_config_form, parse_matrix_form, parse_speakers_form
 from hqptuner.conf.httpauth import AuthRefused, raise_for_status, url_host
 from hqptuner.conf.httpforms import ConfigForm, MatrixForm, SpeakersForm
+from hqptuner.conf.mac.macform import PageControl, page_controls
 from hqptuner.conf.noanswer import IDENTITY_ONLY, PAGE_CEILING, WaitFor, http_deadline, reply_ceiling, under_total
 
 # readme §1.9.1: level is dBFS, distance is cm. Ranges from the live form inputs.
@@ -261,6 +262,18 @@ class HttpConfigClient:
     async def get_config(self) -> ConfigForm:
         """GET /config — the persistent-settings form, parsed into fields plus the preset select."""
         return parse_config_form((await self._get("/config")).text)
+
+    async def config_page(self) -> dict[str, PageControl]:
+        """GET /config — the settings form's own controls, which a whole-form write starts from."""
+        return page_controls((await self._get("/config")).text)
+
+    async def post_config(self, fields: dict[str, str]) -> None:
+        """POST /config — the complete settings form, urlencoded, which the daemon saves and restarts on.
+
+        ``fields`` is ``macform.body``'s: a partial form, or a box sent as anything but its ``value`` attribute, is
+        refused under a 200, so only a readback proves the write.
+        """
+        await self._post("/config", data=fields)
 
     async def get_matrix(self) -> MatrixForm:
         """GET /matrix — the pipeline/post-processing form.

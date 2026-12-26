@@ -24,14 +24,12 @@ import httpx
 from hqptuner import voltrace
 from hqptuner.conf import engineconf, httpauth, presetconf, presetzip
 from hqptuner.conf.matrixpayload import parse_delete
-from hqptuner.conf.matrixprofiles import (
-    MATRIX_PROFILE_DELETE,
-    MATRIX_PROFILE_SAVE,
-    MATRIX_PROFILES,
-)
+from hqptuner.conf.matrixprofiles import MATRIX_PROFILE_DELETE
 from hqptuner.conf.matrixscope import has_profile
 from hqptuner.errors import HQPTunerError
 from hqptuner.lanes import archivesource, presetfields, settle
+from hqptuner.lanes.http import macconfig
+from hqptuner.lanes.http.readback import Diff, PassVerdict, Submitted, UnfixableDevice, verified_keys
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
     from hqptuner.core.manager import ConnectionManager
@@ -40,10 +38,6 @@ log = logging.getLogger(__name__)
 
 RECONNECT_FAST = 1.0
 _PERSIST_RETRIES = 2  # corrective re-applies before giving up on a fixable divergence
-
-# A staged edit whose readback lives under a DIFFERENT key: the profile verbs are
-# write-only commands, and what proves one landed is the profile list they edit.
-_PROVEN_BY = {MATRIX_PROFILE_SAVE: MATRIX_PROFILES, MATRIX_PROFILE_DELETE: MATRIX_PROFILES}
 
 # Fields HQPTuner pins on every config write so the friendly-rate UI holds: the
 # per-family Rate dropdown sets a ceiling (defaults_samplerate/defaults_bitrate)
@@ -59,9 +53,6 @@ class RestoreOutcome(Enum):
     APPLIED = "applied"  # converged: the running config now reflects the intended fields
     UNCONVERGED = "unconverged"  # submitted, but the running config never matched after the retries
     UNAVAILABLE = "unavailable"  # submitted, unconverged, and unfixable (an endpoint is gone)
-
-
-Diff = dict[str, dict[str, str | None]]
 
 
 class RestoreWriteFailedError(HQPTunerError):
@@ -88,14 +79,6 @@ class RestoreRefusedAfterAnswerError(HQPTunerError):
             "HQPlayer stopped accepting requests partway through applying the settings, as it does while it "
             "restarts. Check that HQPlayer is running, then apply again."
         )
-
-
-@dataclass(frozen=True)
-class UnfixableDevice:
-    """An intended output endpoint absent from the daemon's offered endpoints, beside the endpoints it offers."""
-
-    want: str | None
-    available: list[str]
 
 
 @dataclass(frozen=True)
@@ -155,41 +138,6 @@ class RestoreUnavailable:
 RestoreResult = RestoreDeclined | RestoreConverged | RestoreUnconverged | RestoreUnavailable
 
 
-def verified_keys(merged: dict[str, str], intended: dict[str, str]) -> set[str]:
-    """Return the fields this apply is entitled to hold itself to.
-
-    The ones it actually wrote, plus the readback key a write-only verb is proven by.
-
-    NOT the whole grounded surface. ``intended`` is the entire running config with
-    the edits folded in, so diffing all of it demands that every untouched setting
-    survive a daemon restart byte-identically — one field the daemon normalizes on
-    its own (or one this build serializes differently than it parses) then wedges
-    EVERY apply, forever, on a config the user cannot see is at fault. Applies are
-    incremental against the running config (``restore_zip_from_running``), so the
-    edits are the contract; the rest of the file is not this apply's business.
-    """
-    keys = {k for k in merged if k in intended}
-    return keys | {_PROVEN_BY[k] for k in merged if k in _PROVEN_BY}
-
-
-def config_diff(intended: dict[str, str], realized: dict[str, str], keys: set[str]) -> dict[str, dict[str, str | None]]:
-    """Fields where the running config didn't match what the apply intended."""
-    return {k: {"want": intended.get(k), "got": realized.get(k)} for k in keys if realized.get(k) != intended.get(k)}
-
-
-@dataclass(frozen=True)
-class PassVerdict:
-    """One judged restore pass: what diverged, and the gone endpoint that makes the divergence final."""
-
-    diff: Diff
-    unfixable: UnfixableDevice | None
-
-    @property
-    def final(self) -> bool:
-        """Whether another pass could not change the answer: converged, or an endpoint is gone."""
-        return not self.diff or self.unfixable is not None
-
-
 async def apply(
     mgr: ConnectionManager, edits: dict[str, str], *, switch: str | None = None, carried: dict[str, bytes] | None = None
 ) -> RestoreResult:
@@ -200,6 +148,8 @@ async def apply(
     writes the copy. After a switch the restart dropped the live matrix profile (the daemon persists the selection
     nowhere, readme §1.12), and the cached state still names the OLD preset's profile — adopting it would install that
     profile into the preset just switched to.
+
+    On a Mac daemon, which serves no ``/restore``, each pass posts the whole ``/config`` form instead (``macconfig``).
 
     Each pass: fetch a fresh settings archive, build a restore archive whose working config is the running config with
     edits applied (plus the forced auto-family fields), restore, and read the running config back. Converged → done.
@@ -228,7 +178,7 @@ async def apply(
     # taken before the first pass, not inside it: a pass refused with 503 and the
     # next one adopted are one restore the caller has to outlast
     mark = settle.mark_connect(mgr)
-    carried = mgr.presetops.parked_filter_members() if carried is None else carried
+    write = _Write(merged, active_profile, mgr.presetops.parked_filter_members() if carried is None else carried)
     copied = bool(switch)
     verdict: PassVerdict | None = None
     attempts = 0
@@ -241,7 +191,7 @@ async def apply(
             backup = await archivesource.settings_archive(mgr)
             # survives a crash mid-apply; the first backup that arrives is the state before any restore
             copied = mgr.presetops.persist_backup_for_restore(backup, held=copied)
-            intended = await _restore_once(mgr, backup, merged, active_profile, carried, mark=mark)
+            sent = await _submit(mgr, backup, write, mark=mark)
         except httpauth.AuthRefused as exc:
             if http.answered > answered:
                 # the daemon answered this apply normally and then refused: it is restarting, which says
@@ -266,7 +216,7 @@ async def apply(
             log.warning("restore pass %d dropped mid-write: %s", attempt, exc)
             await mgr.clock.sleep(RECONNECT_FAST)
             continue
-        verdict, attempts = await _judge(mgr, merged, intended, attempt), attempt
+        verdict, attempts = await _judge(mgr, sent, attempt), attempt
         if verdict.final:
             break
     return await _outcome(mgr, mark, verdict, attempts)
@@ -302,16 +252,15 @@ def _active_profile(mgr: ConnectionManager, edits: dict[str, str]) -> str:
     return "" if parse_delete(edits[MATRIX_PROFILE_DELETE])[0] == name else name
 
 
-async def _judge(mgr: ConnectionManager, merged: dict[str, str], intended: dict[str, str], attempt: int) -> PassVerdict:
-    """Read the running config back after one restore and say how it differs from what the pass intended."""
-    keys = verified_keys(merged, intended)
+async def _judge(mgr: ConnectionManager, sent: Submitted, attempt: int) -> PassVerdict:
+    """Read the running config back after one pass and say how it differs from what the pass intended."""
     # both sides of the persistent apply, recorded whether or not it converged: a
     # pass that converges on every key it verified can still have carried the wrong
     # startup volume, and the prose warning below only fires when it does not
-    voltrace.observe(mgr, "apply_intended", voltrace.subset(intended))
-    realized = await verify(mgr, intended, keys)
+    voltrace.observe(mgr, "apply_intended", voltrace.subset(sent.intended))
+    realized = await verify(mgr, sent)
     voltrace.observe(mgr, "apply_realized", voltrace.subset(realized))
-    diff = config_diff(intended, realized, keys)
+    diff = sent.diff(realized)
     if not diff:
         return PassVerdict(diff, None)
     # the diff is the whole diagnosis of an unconverged apply, and the UI has room
@@ -320,14 +269,25 @@ async def _judge(mgr: ConnectionManager, merged: dict[str, str], intended: dict[
     return PassVerdict(diff, await _unfixable_device(mgr, diff))
 
 
+@dataclass(frozen=True)
+class _Write:
+    """What every pass of one apply writes: the merged fields, the matrix profile to install, the parked uploads."""
+
+    merged: dict[str, str]
+    active_profile: str
+    carried: dict[str, bytes]
+
+
+async def _submit(mgr: ConnectionManager, backup: bytes, write: _Write, *, mark: settle.Mark | None) -> Submitted:
+    """Send one pass over the route this daemon takes: the whole ``/config`` form on a Mac, else a restore."""
+    if archivesource.is_mac(mgr.readings.info):
+        return await macconfig.submit(mgr, backup, write.merged, mark=mark)
+    intended = await _restore_once(mgr, backup, write, mark=mark)
+    return Submitted(intended, verified_keys(write.merged, intended))
+
+
 async def _restore_once(
-    mgr: ConnectionManager,
-    backup: bytes,
-    merged: dict[str, str],
-    active_profile: str,
-    carried: dict[str, bytes],
-    *,
-    mark: settle.Mark | None,
+    mgr: ConnectionManager, backup: bytes, write: _Write, *, mark: settle.Mark | None
 ) -> dict[str, str]:
     """Build a restore archive from ``backup``, push it, and return the intended config it should produce.
 
@@ -338,17 +298,17 @@ async def _restore_once(
     # a profile the daemon holds in memory only is live but absent from the file:
     # there is no stored matrix to adopt, so the live one is left as it is
     running = presetzip.snapshot_member(backup, None, mgr.readings.active_config)
-    adopt = active_profile if active_profile and has_profile(running, active_profile) else None
+    adopt = write.active_profile if write.active_profile and has_profile(running, write.active_profile) else None
     # parked filter uploads ride the same restore (data/<name> members land in
     # the daemon's home dir, where staged process paths resolve)
     restore_zip, intended_xml = presetzip.restore_zip_from_running(
         backup,
-        merged,
+        write.merged,
         presetzip.ApplyContext(
             active=mgr.readings.active_config,
             matrix_profile=adopt,
             audit=mgr.audit,
-            extra_members=carried,
+            extra_members=write.carried,
         ),
     )
     # under auto-save the daemon's data/cfgs mirror is only ever refreshed by a
@@ -360,12 +320,12 @@ async def _restore_once(
     return presetconf.read_config(intended_xml)
 
 
-async def verify(mgr: ConnectionManager, intended: dict[str, str], keys: set[str]) -> dict[str, str]:
+async def verify(mgr: ConnectionManager, sent: Submitted) -> dict[str, str]:
     """Poll a fresh settings archive until the running config reflects this apply's intended fields, or time runs out.
 
-    The fields polled for are the ones this apply wrote (``keys``), and the deadline is the alarm deadline. Returns the
-    last realized config (read from the backup's base hqplayerd.xml) so the caller can diff it — the unconverged read is
-    the diff, so it is kept even when the poll gives up.
+    The fields polled for are the ones this apply wrote (``sent.keys``), and the deadline is the alarm deadline.
+    Returns the last realized config (read from the backup's base hqplayerd.xml) so the caller can diff it — the
+    unconverged read is the diff, so it is kept even when the poll gives up.
     """
     realized: dict[str, str] = {}
 
@@ -378,10 +338,9 @@ async def verify(mgr: ConnectionManager, intended: dict[str, str], keys: set[str
             xml = None
         if xml is None:
             return None
-        realized = presetconf.read_config(xml)
-        mgr.readings.file_config = realized  # fresh file truth for the lossy-form fields
-        converged = all(realized.get(key) == intended.get(key) for key in keys)
-        return realized if converged else None
+        mgr.readings.file_config = presetconf.read_config(xml)  # fresh file truth for the lossy-form fields
+        realized = sent.read(xml)
+        return None if sent.diff(realized) else realized
 
     # the restore just restarted the daemon: nothing has landed yet, so spend the
     # first interval waiting rather than on a read that cannot succeed
