@@ -568,8 +568,9 @@ def _query(name: str, state: dict[str, str]) -> str | None:
     if name == "GetInfo":
         # The full attribute set of docs/protocol.md:157, in the order the
         # verified 6.0.4 response carries them (docs/protocol.md:160).
+        # `_platform` overrides the platform the daemon reports; Linux unless a test names another.
         return (
-            '<GetInfo engine="6.0.4" name="Fake" platform="Linux"'
+            f'<GetInfo engine="6.0.4" name="Fake" platform="{state.get("_platform", "Linux")}"'
             ' product="Signalyst HQPlayer Embedded" version="6"/>'
         )
     if name == "GetLicense":
