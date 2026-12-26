@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<hqplayerd>
+	<!--<fixed volume="-3"/>-->
+	<!-- set volume_scaler="0.707106781186547" when using hardware volume -->
+	<output type="coreaudio"/>
+	<pcm dither="5" filter="67" filter1x="67" samplerate="0"/>
+	<sdm bitrate="0" modulator="35" oversampling="77" oversampling1x="77"/>
+	<mode value="sdm"/>
+	<title value="HQPlayerEmbedded"/>
+	<web css="default.css" port="8088"/>
+	<log enabled="1" file="/tmp/hqplayerd.log"/>
+	<engine auto_family="0" cd_drive="/dev/cdrom" channels="2" direct_sdm="0" dsd_6db="1" ecores="default" fft_size="512" gain_comp="0" idle_time="60000" lpcores="0" multicore="auto" nblocks="0" pdm_conv="12" pdm_filt="12" pipelines="2" playlist_album_gain="0" pre_before_meter="0" quick_pause="0" removable="/Volumes" sdm_conversion="2" sdm_integrator="5" sdm_nocleanup="0" short_buffer="0" volume_adaptive="0" volume_fixed="-3" volume_hw="0" volume_max="-3" volume_min="-60">
+		<defaults bitrate="22579200" samplerate="384000" volume="-3"/>
+		<coreaudio any_dsd="0" channel_offset="0" dac_bits="32" dev_name="Shanling M8 " device="114" dualwire="0" pack_sdm="0" period_time="0"/>
+		<network address="default" any_dsd="0" dac_bits="0" device="hw:0,0" dualwire="0" ipv6="0" pack_sdm="0" period_time="0"/>
+		<matrix_profile name="Default">
+			<pipeline channel="0" gain="0.00" mixdown="0" process="" source="0"/>
+			<pipeline channel="1" gain="0.00" mixdown="1" process="" source="1"/>
+			<pipeline channel="2" gain="0.00" mixdown="2" process="" source="2"/>
+			<pipeline channel="3" gain="0.00" mixdown="3" process="" source="4"/>
+			<pipeline channel="4" gain="0.00" mixdown="4" process="" source="5"/>
+			<pipeline channel="5" gain="0.00" mixdown="5" process="" source="6"/>
+			<pipeline channel="6" gain="0.00" mixdown="6" process="" source="7"/>
+			<pipeline channel="7" gain="0.00" mixdown="7" process="" source="8"/>
+			<pipeline channel="8" gain="0.00" mixdown="8" process="" source="8"/>
+			<pipeline channel="9" gain="0.00" mixdown="9" process="" source="9"/>
+			<pipeline channel="10" gain="0.00" mixdown="10" process="" source="10"/>
+			<pipeline channel="11" gain="0.00" mixdown="11" process="" source="11"/>
+			<pipeline channel="12" gain="0.00" mixdown="12" process="" source="12"/>
+			<pipeline channel="13" gain="0.00" mixdown="13" process="" source="13"/>
+			<pipeline channel="14" gain="0.00" mixdown="14" process="" source="14"/>
+			<pipeline channel="15" gain="0.00" mixdown="15" process="" source="15"/>
+			<pipeline channel="16" gain="0.00" mixdown="16" process="" source="16"/>
+			<pipeline channel="17" gain="0.00" mixdown="17" process="" source="17"/>
+			<pipeline channel="18" gain="0.00" mixdown="18" process="" source="18"/>
+			<pipeline channel="19" gain="0.00" mixdown="19" process="" source="19"/>
+			<pipeline channel="20" gain="0.00" mixdown="20" process="" source="20"/>
+			<pipeline channel="21" gain="0.00" mixdown="21" process="" source="21"/>
+			<pipeline channel="22" gain="0.00" mixdown="22" process="" source="22"/>
+			<pipeline channel="23" gain="0.00" mixdown="23" process="" source="23"/>
+			<pipeline channel="24" gain="0.00" mixdown="24" process="" source="24"/>
+			<pipeline channel="25" gain="0.00" mixdown="25" process="" source="25"/>
+			<pipeline channel="26" gain="0.00" mixdown="26" process="" source="26"/>
+			<pipeline channel="27" gain="0.00" mixdown="27" process="" source="27"/>
+			<pipeline channel="28" gain="0.00" mixdown="28" process="" source="28"/>
+			<pipeline channel="29" gain="0.00" mixdown="29" process="" source="29"/>
+			<pipeline channel="30" gain="0.00" mixdown="30" process="" source="30"/>
+			<pipeline channel="31" gain="0.00" mixdown="31" process="" source="31"/>
+		</matrix_profile>
+		<matrix_profile name="Mch-to-Stereo mixdown">
+			<pipeline channel="0" gain="-7.8" mixdown="0" process="" source="0"/>
+			<pipeline channel="1" gain="-7.8" mixdown="1" process="" source="1"/>
+			<pipeline channel="2" gain="-12.6" mixdown="0" process="" source="2"/>
+			<pipeline channel="3" gain="-12.6" mixdown="1" process="" source="2"/>
+			<pipeline channel="4" gain="-13.8" mixdown="0" process="" source="4"/>
+			<pipeline channel="5" gain="-13.8" mixdown="1" process="" source="5"/>
+			<pipeline channel="6" gain="-2.6" mixdown="0" process="" source="3"/>
+			<pipeline channel="7" gain="-2.6" mixdown="1" process="" source="3"/>
+			<pipeline channel="8" gain="0" mixdown="8" process="" source="8"/>
+			<pipeline channel="9" gain="0" mixdown="9" process="" source="9"/>
+			<pipeline channel="10" gain="0" mixdown="10" process="" source="10"/>
+			<pipeline channel="11" gain="0" mixdown="11" process="" source="11"/>
+			<pipeline channel="12" gain="0" mixdown="12" process="" source="12"/>
+			<pipeline channel="13" gain="0" mixdown="13" process="" source="13"/>
+			<pipeline channel="14" gain="0" mixdown="14" process="" source="14"/>
+			<pipeline channel="15" gain="0" mixdown="15" process="" source="15"/>
+			<pipeline channel="16" gain="0" mixdown="16" process="" source="16"/>
+			<pipeline channel="17" gain="0" mixdown="17" process="" source="17"/>
+			<pipeline channel="18" gain="0" mixdown="18" process="" source="18"/>
+			<pipeline channel="19" gain="0" mixdown="19" process="" source="19"/>
+			<pipeline channel="20" gain="0" mixdown="20" process="" source="20"/>
+			<pipeline channel="21" gain="0" mixdown="21" process="" source="21"/>
+			<pipeline channel="22" gain="0" mixdown="22" process="" source="22"/>
+			<pipeline channel="23" gain="0" mixdown="23" process="" source="23"/>
+			<pipeline channel="24" gain="0" mixdown="24" process="" source="24"/>
+			<pipeline channel="25" gain="0" mixdown="25" process="" source="25"/>
+			<pipeline channel="26" gain="0" mixdown="26" process="" source="26"/>
+			<pipeline channel="27" gain="0" mixdown="27" process="" source="27"/>
+			<pipeline channel="28" gain="0" mixdown="28" process="" source="28"/>
+			<pipeline channel="29" gain="0" mixdown="29" process="" source="29"/>
+			<pipeline channel="30" gain="0" mixdown="30" process="" source="30"/>
+			<pipeline channel="31" gain="0" mixdown="31" process="" source="31"/>
+		</matrix_profile>
+	</engine>
+	<upnp freewheel="0" interface="auto"/>
+</hqplayerd>
