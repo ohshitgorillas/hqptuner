@@ -114,7 +114,7 @@ class MacForm:
             self._devices = _wanted_devices(mgr.readings.config_form, xml, running, intended)
             self._configured = {field: outputdevice.read_identity(xml, field) for field in self._devices}
         intended.update(self._held)
-        kept = {name: running.get(name, "") for name in absent & {macform.VOLUME_FIXED}}
+        kept = {name: running.get(name, "") for name in absent & macform.FIXED_LEVELS}
         await settle.submit_config(mgr, macform.body(page, {**intended, **kept}), mark=mark)
         keys = verified_keys(self._merged, intended) | unsent | self._held.keys()
         once = macform.said_once(running, intended)

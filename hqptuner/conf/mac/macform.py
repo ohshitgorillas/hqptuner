@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 from bs4 import BeautifulSoup, Tag
 
 from hqptuner.conf import presetconf
+from hqptuner.conf.fixedvol import FIXED_ENABLED, FIXED_LEVEL
 from hqptuner.conf.formparse import attr
 from hqptuner.conf.xmledit import find_element, get_attr
 
@@ -50,6 +51,8 @@ _DECIMAL = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)")
 VOLUME_FIXED = "volume_fixed"
 #: ``volume_fixed`` at -6 dB. The page's one box says on or off, so this level is written by no form.
 VOLUME_FIXED_LOW = "2"
+#: The fields that fix the output level. One the form cannot carry is posted as the running file has it.
+FIXED_LEVELS = frozenset({VOLUME_FIXED, FIXED_ENABLED, FIXED_LEVEL})
 #: Values a config XML holds for a box that is off; an absent attribute is off too.
 _OFF = frozenset({"", "0"})
 
@@ -114,13 +117,15 @@ def not_carried(page: Mapping[str, PageControl], edits: Mapping[str, str]) -> fr
     """Return the staged edits the form on ``page`` cannot say.
 
     Those are a field it has no control for, and ``volume_fixed`` at -6 dB, which its one box would set to
-    another level.
+    another level. Where the same edits switch the fixed volume off, that level was to take its place, so switching it
+    off alone would leave no fixed level at all: it is not carried either, nor a level staged for it.
     """
-    return frozenset(
-        field
-        for field, value in edits.items()
-        if field not in page or (field == VOLUME_FIXED and value == VOLUME_FIXED_LOW)
-    )
+    absent = edits.keys() - page.keys()
+    if edits.get(VOLUME_FIXED) == VOLUME_FIXED_LOW:
+        absent |= {VOLUME_FIXED}
+        if not _is_on(edits.get(FIXED_ENABLED, "1")):
+            absent |= edits.keys() & {FIXED_ENABLED, FIXED_LEVEL}
+    return frozenset(absent)
 
 
 def said_once(running: Mapping[str, str], intended: Mapping[str, str]) -> frozenset[str]:
