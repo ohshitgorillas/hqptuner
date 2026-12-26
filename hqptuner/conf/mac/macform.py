@@ -21,6 +21,16 @@ from hqptuner.conf.xmledit import find_element, get_attr
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+COREAUDIO_DEVICE = "coreaudio_device"
+#: Backend -> the fields naming the device it plays to.
+_BACKEND_DEVICES = {
+    "coreaudio": (COREAUDIO_DEVICE,),
+    "network": (presetconf.NET_DEVICE,),
+    "combo": (COREAUDIO_DEVICE, presetconf.NET_DEVICE),
+}
+#: What an unset device reads as: ``net_device`` joins an empty address and an empty device with its slash.
+_NO_DEVICE = frozenset({"", "/"})
+
 #: Page field -> (element tag, attribute), for the fields only the Mac page has (readme §1.2, §1.3.4).
 _FORM_ONLY: dict[str, tuple[str, str]] = {
     "multicore": ("engine", "multicore"),
@@ -28,7 +38,7 @@ _FORM_ONLY: dict[str, tuple[str, str]] = {
     "lpcores": ("engine", "lpcores"),
     "nblocks": ("engine", "nblocks"),
     "sdm_nocleanup": ("engine", "sdm_nocleanup"),
-    "coreaudio_device": ("coreaudio", "device"),
+    COREAUDIO_DEVICE: ("coreaudio", "device"),
     "coreaudio_offset": ("coreaudio", "channel_offset"),
     "coreaudio_bits": ("coreaudio", "dac_bits"),
     "coreaudio_dop": ("coreaudio", "pack_sdm"),
@@ -92,6 +102,12 @@ def edited_fields(xml: bytes, edits: Mapping[str, str]) -> dict[str, str]:
     form_only = {field: value for field, value in edits.items() if field in _FORM_ONLY}
     shared = {field: value for field, value in edits.items() if field not in _FORM_ONLY}
     return {**read_fields(presetconf.apply_edits(xml, shared)), **form_only}
+
+
+def output_devices(fields: Mapping[str, str]) -> dict[str, str]:
+    """Return the configured device of each backend ``fields`` plays through; the other backend's is left out."""
+    names = _BACKEND_DEVICES.get(fields.get("backend", ""), ())
+    return {name: fields[name] for name in names if fields.get(name, "") not in _NO_DEVICE}
 
 
 def _is_on(value: str | None) -> bool:

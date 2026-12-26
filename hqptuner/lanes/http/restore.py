@@ -23,6 +23,7 @@ import httpx
 
 from hqptuner import voltrace
 from hqptuner.conf import engineconf, httpauth, presetconf, presetzip
+from hqptuner.conf.mac import macform
 from hqptuner.conf.matrixpayload import parse_delete
 from hqptuner.conf.matrixprofiles import MATRIX_PROFILE_DELETE
 from hqptuner.conf.matrixscope import has_profile
@@ -153,8 +154,8 @@ async def apply(
 
     Each pass: fetch a fresh settings archive, build a restore archive whose working config is the running config with
     edits applied (plus the forced auto-family fields), restore, and read the running config back. Converged → done.
-    Diverged but correctable → retry. Diverged on a net_device the daemon no longer offers (endpoint gone) → unfixable:
-    surface and stop, since no restart conjures absent hardware.
+    Diverged but correctable → retry. Diverged on an output device the daemon no longer offers (endpoint gone)
+    → unfixable: surface and stop, since no restart conjures absent hardware.
 
     Raises ``RestoreRefusedAfterAnswerError`` when the daemon refuses a request after answering one of this apply.
     Raises ``HttpLaneDeclinedError`` when the lane is not usable, settled before the first pass: every pass opens with
@@ -167,18 +168,10 @@ async def apply(
         raise declined
     http = mgr.require_http()
     answered, accepted = http.answered, mgr.readings.credentials_ok
-    # the restore restarts the daemon onto the config it carries, and a live edit
-    # never reached that file — so the running values for those settings ride
-    # along (store as fallback), under the staged edits, which win (presetfields)
-    merged = {**presetfields.carried_live_fields(mgr), **edits, **FORCED_CONFIG}
-    # the profile the listener is on: the restart comes up on <matrix>, so that
-    # profile's matrix is what <matrix> has to become — unless a preset switch
-    # already dropped it (profiles do not follow the listener across presets)
-    active_profile = "" if switch is not None else _active_profile(mgr, edits)
     # taken before the first pass, not inside it: a pass refused with 503 and the
     # next one adopted are one restore the caller has to outlast
     mark = settle.mark_connect(mgr)
-    write = _Write(merged, active_profile, mgr.presetops.parked_filter_members() if carried is None else carried)
+    write = _plan(mgr, edits, switch, carried)
     copied = bool(switch)
     verdict: PassVerdict | None = None
     attempts = 0
@@ -235,9 +228,9 @@ async def _outcome(
         await settle.await_ready(mgr, mark)
     if not verdict.diff:
         return RestoreConverged(attempts, mgr.readings.active_config)
-    if verdict.unfixable is None:
+    if not verdict.unfixable:
         return RestoreUnconverged(verdict.diff)
-    return RestoreUnavailable(verdict.diff, {presetconf.NET_DEVICE: verdict.unfixable})
+    return RestoreUnavailable(verdict.diff, verdict.unfixable)
 
 
 def _active_profile(mgr: ConnectionManager, edits: dict[str, str]) -> str:
@@ -262,26 +255,47 @@ async def _judge(mgr: ConnectionManager, sent: Submitted, attempt: int) -> PassV
     voltrace.observe(mgr, "apply_realized", voltrace.subset(realized))
     diff = sent.diff(realized)
     if not diff:
-        return PassVerdict(diff, None)
+        return PassVerdict(diff, {})
     # the diff is the whole diagnosis of an unconverged apply, and the UI has room
     # for field names but not for want/got pairs — so it goes to the log too
     log.warning("apply pass %d did not converge: %s", attempt, diff)
-    return PassVerdict(diff, await _unfixable_device(mgr, diff))
+    return PassVerdict(diff, await _unfixable_devices(mgr, diff))
 
 
 @dataclass(frozen=True)
 class _Write:
-    """What every pass of one apply writes: the merged fields, the matrix profile to install, the parked uploads."""
+    """What every pass of one apply writes: the merged fields, the matrix profile to install, the parked uploads.
+
+    ``form`` is the route on a Mac daemon, which takes the merged fields alone; None on every other.
+    """
 
     merged: dict[str, str]
     active_profile: str
     carried: dict[str, bytes]
+    form: macconfig.MacForm | None
+
+
+def _plan(
+    mgr: ConnectionManager, edits: dict[str, str], switch: str | None, carried: dict[str, bytes] | None
+) -> _Write:
+    """Return what every pass of an apply writes; ``switch`` and ``carried`` are ``apply``'s."""
+    # the restore restarts the daemon onto the config it carries, and a live edit
+    # never reached that file — so the running values for those settings ride
+    # along (store as fallback), under the staged edits, which win (presetfields)
+    merged = {**presetfields.carried_live_fields(mgr), **edits, **FORCED_CONFIG}
+    # the profile the listener is on: the restart comes up on <matrix>, so that
+    # profile's matrix is what <matrix> has to become — unless a preset switch
+    # already dropped it (profiles do not follow the listener across presets)
+    active_profile = "" if switch is not None else _active_profile(mgr, edits)
+    carried = mgr.presetops.parked_filter_members() if carried is None else carried
+    form = macconfig.MacForm(merged) if archivesource.is_mac(mgr.readings.info) else None
+    return _Write(merged, active_profile, carried, form)
 
 
 async def _submit(mgr: ConnectionManager, backup: bytes, write: _Write, *, mark: settle.Mark | None) -> Submitted:
     """Send one pass over the route this daemon takes: the whole ``/config`` form on a Mac, else a restore."""
-    if archivesource.is_mac(mgr.readings.info):
-        return await macconfig.submit(mgr, backup, write.merged, mark=mark)
+    if write.form is not None:
+        return await write.form.submit(mgr, backup, mark=mark)
     intended = await _restore_once(mgr, backup, write, mark=mark)
     return Submitted(intended, verified_keys(write.merged, intended))
 
@@ -348,30 +362,32 @@ async def verify(mgr: ConnectionManager, sent: Submitted) -> dict[str, str]:
     return await settle.poll_until(mgr, probe, interval=RECONNECT_FAST) or realized
 
 
-def _net_device_options(mgr: ConnectionManager) -> set[str] | None:
-    """Endpoint values the daemon offers for net_device, off the /config form snapshot; None when there is none.
+def _device_options(mgr: ConnectionManager, name: str) -> set[str] | None:
+    """Endpoint values the daemon offers for a device field, off the /config form snapshot; None when there is none.
 
     An absent form is treated as 'no evidence', never as 'gone'.
     """
     form = mgr.readings.config_form
     if form is None:
         return None
-    field = next((f for f in form["fields"] if f.get("name") == presetconf.NET_DEVICE), None)
-    return {o["value"] for o in (field or {}).get("options", [])}
+    control = next((f for f in form["fields"] if f.get("name") == name), None)
+    return {o["value"] for o in (control or {}).get("options", [])}
 
 
-async def _unfixable_device(mgr: ConnectionManager, diff: Diff) -> UnfixableDevice | None:
-    """Report a divergence as unfixable only when the intended net_device is no longer in the daemon's endpoint list.
+async def _unfixable_devices(mgr: ConnectionManager, diff: Diff) -> dict[str, UnfixableDevice]:
+    """Report the output devices in ``diff`` that are no longer in the daemon's endpoint list, by field.
 
-    The target NAA endpoint is gone, and no restart brings it back. Everything else is correctable by retry. The
-    endpoint list is re-read first: the restore restarted the daemon, so the snapshot predates it, and the refresh
+    The target endpoint is gone, and no restart brings it back. Everything else is correctable by retry. The
+    endpoint list is re-read first: the write restarted the daemon, so the snapshot predates it, and the refresh
     keeps whatever it last had when the daemon does not answer.
     """
-    if presetconf.NET_DEVICE not in diff:
-        return None
+    devices = [name for name in (presetconf.NET_DEVICE, macform.COREAUDIO_DEVICE) if name in diff]
+    if not devices:
+        return {}
     await mgr.refresh_http_forms()
-    want = diff[presetconf.NET_DEVICE]["want"]
-    options = _net_device_options(mgr)
-    if options is None or want in options:
-        return None
-    return UnfixableDevice(want, sorted(o for o in options if o))
+    gone: dict[str, UnfixableDevice] = {}
+    for name in devices:
+        want, options = diff[name]["want"], _device_options(mgr, name)
+        if options is not None and want not in options:
+            gone[name] = UnfixableDevice(want, sorted(o for o in options if o))
+    return gone

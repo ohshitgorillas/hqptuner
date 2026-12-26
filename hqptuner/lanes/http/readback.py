@@ -75,12 +75,12 @@ class UnfixableDevice:
 
 @dataclass(frozen=True)
 class PassVerdict:
-    """One judged pass: what diverged, and the gone endpoint that makes the divergence final."""
+    """One judged pass: what diverged, and the gone endpoints, by field, that make the divergence final."""
 
     diff: Diff
-    unfixable: UnfixableDevice | None
+    unfixable: dict[str, UnfixableDevice]
 
     @property
     def final(self) -> bool:
         """Whether another pass could not change the answer: converged, or an endpoint is gone."""
-        return not self.diff or self.unfixable is not None
+        return not self.diff or bool(self.unfixable)

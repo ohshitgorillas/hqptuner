@@ -30,11 +30,25 @@ def _running_config(backup: bytes) -> bytes:
     return xml
 
 
-async def submit(
-    mgr: ConnectionManager, backup: bytes, merged: dict[str, str], *, mark: settle.Mark | None
-) -> Submitted:
-    """Post the running config with ``merged`` applied as the whole form, and return what it should produce."""
-    intended = macform.edited_fields(_running_config(backup), merged)
-    page = await mgr.require_http().config_page()
-    await settle.submit_config(mgr, macform.body(page, intended), mark=mark)
-    return Submitted(intended, verified_keys(merged, intended), macform.read_fields, partial(macform.same, page))
+class MacForm:
+    """One apply's writes of ``merged`` through the form, every pass holding to the same output device.
+
+    A whole-form post rewrites the output device whether or not it was staged. The device held is the one the file named
+    before the first post, or the staged one: read afresh on a retry it would be the daemon's replacement.
+    """
+
+    def __init__(self, merged: dict[str, str]) -> None:
+        """Take the fields every pass writes over the running config."""
+        self._merged = merged
+        self._held: dict[str, str] | None = None
+
+    async def submit(self, mgr: ConnectionManager, backup: bytes, *, mark: settle.Mark | None) -> Submitted:
+        """Post the running config with the merged fields applied as the whole form; return what it should produce."""
+        intended = macform.edited_fields(_running_config(backup), self._merged)
+        if self._held is None:
+            self._held = macform.output_devices(intended)
+        intended.update(self._held)
+        page = await mgr.require_http().config_page()
+        await settle.submit_config(mgr, macform.body(page, intended), mark=mark)
+        keys = verified_keys(self._merged, intended) | self._held.keys()
+        return Submitted(intended, keys, macform.read_fields, partial(macform.same, page))

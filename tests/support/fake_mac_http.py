@@ -18,8 +18,10 @@ import fake_http
 _FIXTURES = Path(__file__).parent / "fixtures"
 #: The captured page: its device list lacks the configured ``coreaudio`` device, and its ``net_device`` list is empty.
 CONFIG_PAGE = (_FIXTURES / "config-form-mac-6.3.2.html").read_text()
-#: The config file as it stood before the captured browser save.
+#: The config file before and after the captured browser save, which switched the output device and blanked the
+#: network one.
 BEFORE_XML = (_FIXTURES / "hqplayerd-mac-6.3.2-before.xml").read_bytes()
+AFTER_XML = (_FIXTURES / "hqplayerd-mac-6.3.2-after.xml").read_bytes()
 
 
 @dataclass
