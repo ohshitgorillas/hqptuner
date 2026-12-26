@@ -36,6 +36,8 @@ class MatrixSide:
     control: Mapping[str, str] = MappingProxyType({})
     #: Whether the manager keeps the State it read, so an apply carries what was changed live.
     keeps_live: bool = False
+    #: How long the manager waits for the daemon, in seconds of the virtual clock.
+    window: float = 6.0
 
 
 #: Start a rig: ``writes`` are the files its ``/config`` posts leave behind in order, ``before`` the file the daemon
@@ -44,7 +46,7 @@ class MatrixSide:
 StartMac = Callable[..., Awaitable[MacRig]]
 
 
-_AS_CAPTURED = MatrixSide()
+_AS_CAPTURED = MatrixSide(window=15.0)
 
 
 def saved(xml: bytes, **attrs: str) -> bytes:
@@ -81,7 +83,9 @@ def start_mac(
             port, _, _ = await daemon(_platform=platform, **matrix.control)
 
             async def run() -> ConnectionManager:
-                manager = await start_manager(mac.port, hqp_control_port=port, hqp_config_dir=config_file.parent)
+                manager = await start_manager(
+                    mac.port, hqp_control_port=port, hqp_config_dir=config_file.parent, alarm_threshold=matrix.window
+                )
                 if not matrix.keeps_live:
                     # nothing live is carried, so what is posted is the file and the staged edits alone
                     playing = matrix.control.get("matrix_profile")

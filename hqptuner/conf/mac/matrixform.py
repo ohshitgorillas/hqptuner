@@ -7,12 +7,12 @@ pipeline table spread over five controls a row, and the file inputs.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from hqptuner.conf import presetconf
-from hqptuner.conf.mac import macform
+from hqptuner.conf.mac import macform, matrixrows
+from hqptuner.conf.mac.matrixrows import COLUMNS
 from hqptuner.conf.matrixconf import MATRIX_PIPELINES
 from hqptuner.conf.presetconf import MATRIX_PAGE_NAME
 
@@ -20,12 +20,10 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
     from hqptuner.conf.mac.macform import PageControl
-
-#: One pipeline row, by the columns of the table: ``source``, ``gain``, ``gainunit``, ``mixdown`` and ``process``.
-Row = dict[str, str]
+    from hqptuner.conf.mac.matrixrows import Row
 
 RINGLIMIT = "matrix_ringlimit"
-_COLUMNS = ("source", "gain", "gainunit", "mixdown", "process")
+CORRECTED_DAC = "post_correction_dac0"
 _FILE = "file"
 #: What the page sends for no pre-ringing limit, which a staged clear leaves empty.
 _NO_LIMIT = "-1"
@@ -48,8 +46,13 @@ class MatrixPage:
         rows: list[Row] = []
         while f"process_{len(rows)}" in self.controls:
             at = len(rows)
-            rows.append({column: self._sends(f"{column}_{at}") for column in _COLUMNS})
+            rows.append({column: self._sends(f"{column}_{at}") for column in COLUMNS})
         return rows
+
+    def lists(self, name: str, value: str) -> bool:
+        """Whether the select a staged field goes by offers ``value``."""
+        control = self.controls.get(MATRIX_PAGE_NAME[name])
+        return control is not None and value in control.offers
 
     def _sends(self, name: str) -> str:
         control = self.controls.get(name)
@@ -61,17 +64,6 @@ def parse_page(html: str) -> MatrixPage:
     controls = macform.page_controls(html)
     files = tuple(name for name, control in controls.items() if control.kind == _FILE)
     return MatrixPage({name: control for name, control in controls.items() if name not in files}, files)
-
-
-def dump_rows(rows: Iterable[Row]) -> str:
-    """Return a table as the JSON it is staged and read back in (``matrixconf.read_pipelines``)."""
-    return json.dumps(list(rows), sort_keys=True, separators=(",", ":"))
-
-
-def names_any(rows: Iterable[Row], paths: Iterable[str]) -> bool:
-    """Whether a stage of any row's process chain is one of ``paths``."""
-    wanted = set(paths)
-    return any(stage in wanted for row in rows for stage in row["process"].split(","))
 
 
 @dataclass(frozen=True)
@@ -89,7 +81,7 @@ class Filled:
         """Return the whole form as a browser submits it; a control with no value of its own keeps what it renders."""
         values = {MATRIX_PAGE_NAME[name]: value for name, value in self.values.items()}
         for at, row in enumerate(self.rows):
-            values |= {f"{column}_{at}": row[column] for column in _COLUMNS}
+            values |= {f"{column}_{at}": row[column] for column in COLUMNS}
         return macform.body(page.controls, values)
 
 
@@ -113,17 +105,18 @@ class Source:
         if values.get(RINGLIMIT) == "":
             values[RINGLIMIT] = _NO_LIMIT
         unsent = {name for name in self.fields if MATRIX_PAGE_NAME[name] not in page.controls}
-        table = self._sendable()
+        shown = page.rows()
+        table = self._sendable(len(shown))
         if self.table is not None and table is None:
             unsent.add(MATRIX_PIPELINES)
-        shown = page.rows()
-        return Filled(values, (table or self.rows or shown)[: len(shown)], frozenset(unsent))
+        running = [*self.rows, *shown[len(self.rows) :]][: len(shown)]
+        return Filled(values, table or running, frozenset(unsent))
 
-    def _sendable(self) -> list[Row] | None:
-        """Return the staged table, or None when none is staged or the form cannot say it."""
-        if self.table is None or names_any(self.table, self.placeholders):
+    def _sendable(self, count: int) -> list[Row] | None:
+        """Return the staged table as a page of ``count`` rows takes it, None when none is staged or it cannot."""
+        if self.table is None or matrixrows.names_any(self.table, self.placeholders):
             return None
-        return self.table
+        return matrixrows.fit(self.table, self.rows, count)
 
 
 def source_of(xml: bytes, edits: Mapping[str, str], verbs: Mapping[str, str], placeholders: Iterable[str]) -> Source:
@@ -136,9 +129,9 @@ def source_of(xml: bytes, edits: Mapping[str, str], verbs: Mapping[str, str], pl
     edited = presetconf.read_config(presetconf.apply_edits(xml, {**edits, **verbs}))
     return Source(
         running={name: value for name, value in running.items() if name in MATRIX_PAGE_NAME},
-        rows=json.loads(running.get(MATRIX_PIPELINES, "[]")),
+        rows=matrixrows.load(running.get(MATRIX_PIPELINES)),
         fields={name: value for name, value in edits.items() if name != MATRIX_PIPELINES},
-        table=json.loads(edited[MATRIX_PIPELINES]) if MATRIX_PIPELINES in edits else None,
+        table=matrixrows.load(edited[MATRIX_PIPELINES]) if MATRIX_PIPELINES in edits else None,
         placeholders=frozenset(placeholders),
     )
 
@@ -149,6 +142,9 @@ def _unlimited(value: str | None) -> bool:
 
 def same(page: MatrixPage, name: str, want: str | None, got: str | None) -> bool:
     """Whether a staged field's value read back says what was wanted, in the terms of its control on ``page``."""
+    if name == MATRIX_PIPELINES:
+        table = matrixrows.load(want)
+        return matrixrows.same_rows(table, matrixrows.load(got), max(len(table), len(page.rows())))
     if (want or "") == (got or ""):
         return True
     if name == RINGLIMIT and _unlimited(want):

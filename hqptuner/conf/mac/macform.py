@@ -63,12 +63,13 @@ class PageControl:
 
     ``sends`` is a checkbox's ``value`` attribute, and any other control's rendered value. A select with nothing marked
     selected renders an empty one, never its first option: a browser sends that option, which switches the output device
-    whenever the configured one is not listed.
+    whenever the configured one is not listed. ``offers`` are the values of a select's options.
     """
 
     kind: str
     sends: str
     checked: bool
+    offers: frozenset[str] = frozenset()
 
 
 def page_controls(html: str) -> dict[str, PageControl]:
@@ -85,7 +86,9 @@ def page_controls(html: str) -> dict[str, PageControl]:
 def _control(el: Tag) -> PageControl:
     if el.name == "select":
         chosen = el.find("option", selected=True)
-        return PageControl("select", (attr(chosen, "value") or "") if isinstance(chosen, Tag) else "", checked=False)
+        sends = (attr(chosen, "value") or "") if isinstance(chosen, Tag) else ""
+        offers = frozenset(attr(option, "value") or "" for option in el.find_all("option"))
+        return PageControl("select", sends, checked=False, offers=offers)
     return PageControl(attr(el, "type") or "text", attr(el, "value") or "", checked=el.has_attr("checked"))
 
 
@@ -141,7 +144,8 @@ def _is_on(value: str | None) -> bool:
     return value is not None and value not in _OFF
 
 
-def _same_number(want: str | None, got: str | None) -> bool:
+def same_number(want: str | None, got: str | None) -> bool:
+    """Whether two values are the same decimal number, however it is spelled."""
     if want is None or got is None:
         return False
     return bool(_DECIMAL.fullmatch(want) and _DECIMAL.fullmatch(got)) and float(want) == float(got)
@@ -161,7 +165,7 @@ def same(page: Mapping[str, PageControl], field: str, want: str | None, got: str
     if control.kind == _CHECKBOX:
         same_level = field != VOLUME_FIXED or VOLUME_FIXED_LOW not in (want, got)
         return _is_on(want) == _is_on(got) and same_level
-    return control.kind == _NUMBER and _same_number(want, got)
+    return control.kind == _NUMBER and same_number(want, got)
 
 
 def body(page: Mapping[str, PageControl], values: Mapping[str, str]) -> dict[str, str]:

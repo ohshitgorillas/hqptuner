@@ -9,7 +9,8 @@ from __future__ import annotations
 from functools import partial
 from typing import TYPE_CHECKING, override
 
-from hqptuner.conf.mac import matrixform
+from hqptuner.conf.mac import matrixform, matrixrows
+from hqptuner.conf.mac.matrixform import CORRECTED_DAC
 from hqptuner.conf.matrixconf import MATRIX_PIPELINES
 from hqptuner.lanes import settle
 from hqptuner.lanes.http.readback import Submitted, WriteForm
@@ -20,7 +21,11 @@ if TYPE_CHECKING:  # avoid a circular import at runtime
 
 
 class MatrixForm(WriteForm):
-    """One apply's staged matrix fields, sent as the whole ``/matrix`` form."""
+    """One apply's staged matrix fields, sent as the whole ``/matrix`` form.
+
+    A whole-form post rewrites the pipeline table and the DAC corrected for whether or not they were staged, so the
+    apply answers for both.
+    """
 
     def __init__(self, source: matrixform.Source) -> None:
         """Take what every pass is filled from."""
@@ -32,14 +37,24 @@ class MatrixForm(WriteForm):
         page = await mgr.require_http().matrix_page()
         source = self._source
         filled = source.fill(page)
-        intended = {**source.fields, MATRIX_PIPELINES: matrixform.dump_rows(filled.rows)}
-        if MATRIX_PIPELINES in filled.unsent:
-            intended[MATRIX_PIPELINES] = matrixform.dump_rows(source.table or [])
-        keys = {*source.fields, *([] if source.table is None else [MATRIX_PIPELINES])}
-        posted = not filled.unsent >= keys
-        sent = Submitted(intended, keys, same=partial(matrixform.same, page), unsent=filled.unsent, posted=posted)
+        body = filled.body(page)
+        staged = {*source.fields, *([] if source.table is None else [MATRIX_PIPELINES])}
+        posted = not filled.unsent >= staged
+        rows = source.table if MATRIX_PIPELINES in filled.unsent else filled.rows
+        held = {MATRIX_PIPELINES: matrixrows.dump(rows or [])}
+        dac = body.get(CORRECTED_DAC, "")
+        if dac:
+            held[CORRECTED_DAC] = dac
+        sent = Submitted(
+            {**held, **source.fields},
+            staged | held.keys() if posted else staged,
+            same=partial(matrixform.same, page),
+            unsent=filled.unsent,
+            once=frozenset() if page.lists(CORRECTED_DAC, dac) else frozenset({CORRECTED_DAC}),
+            posted=posted,
+        )
         if posted:
-            await settle.submit_matrix(mgr, filled.body(page), page.file_inputs, mark=mark)
+            await settle.submit_matrix(mgr, body, page.file_inputs, mark=mark)
         return sent
 
     @override
