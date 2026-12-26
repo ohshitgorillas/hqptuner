@@ -170,8 +170,10 @@ class ApplyOps:
         if plan.live_edits:
             live = live + await _write_live(mgr, plan.live_edits, dict(http_fields))
         restore_fields = plan.restore_fields
-        # the park is read once: every restore pass carries this set, and only this set is released afterwards
-        carried = mgr.presetops.parked_filter_members() if restore_fields else {}
+        # the park is read once: every restore pass carries this set, and only this set is released afterwards.
+        # A Mac daemon's form ships none of it, so nothing there is released
+        ships = bool(restore_fields) and not archivesource.is_mac(mgr.readings.info)
+        carried = mgr.presetops.parked_filter_members() if ships else {}
         persistent = await _persistent_apply(mgr, restore_fields, switch_to, carried) if restore_fields else None
         aftermath = await after_restore(mgr, persistent, restore_fields, carried)
         # after all of it: a preset load is the FIRST step of an apply, so every
