@@ -26,7 +26,7 @@ import httpx
 from hqptuner import voltrace
 from hqptuner.conf import engineconf, presetconf, presetiface, presetzip
 from hqptuner.engine.controlerrors import ControlError
-from hqptuner.lanes import settle
+from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.live import overrides
 from hqptuner.presets import fileconfig
 from hqptuner.presets.store.autopilot import AutopilotError
@@ -367,7 +367,7 @@ async def migrate(mgr: ConnectionManager, active_hint: str | None) -> list[str]:
     Idempotent — existing store presets win. Seeds the active pointer from the daemon's reported active config when
     the store has none. Returns the imported names.
     """
-    snapshots = presetzip.snapshot_members(await mgr.require_http().backup())
+    snapshots = presetzip.snapshot_members(await archivesource.settings_archive(mgr))
     imported = mgr.presetops.store.import_missing(snapshots)
     if mgr.presetops.store.active is None and active_hint and mgr.presetops.store.exists(active_hint):
         mgr.presetops.store.set_active(active_hint)
