@@ -172,6 +172,16 @@ async def test_mac_output_device_is_not_judged_by_a_file_the_daemon_has_yet_to_r
     ]
 
 
+@pytest.mark.parametrize("status", [401, 503], ids=["login refused", "not serving"])
+async def test_mac_output_device_is_judged_once_the_restarting_daemon_serves_its_page_again(
+    start_mac: StartMac, status: int
+) -> None:
+    mac = await start_mac(SWAPPED)
+    mac.daemon.refusals = [status, status]
+    result = await restore.apply(mac.manager, {"quick_pause": "1"})
+    assert (replaced(result), mac.manager.readings.credentials_ok) == ([SHANLING], True)
+
+
 @pytest.mark.parametrize(
     ("staged", "written", "diff"),
     [

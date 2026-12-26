@@ -33,6 +33,8 @@ class MacDaemon:
     config_page: str = CONFIG_PAGE
     #: The ``/config`` page once something was posted, where a device came or went meanwhile; None for the same page.
     page_after: str | None = None
+    #: The statuses the ``/config`` page is refused with, one a read, once something was posted: a restarting daemon.
+    refusals: list[int] = field(default_factory=list)
     port: int = 0
     #: Every POST in arrival order: its path and its urlencoded fields, blank ones included.
     posts: list[tuple[str, dict[str, str]]] = field(default_factory=list)
@@ -44,6 +46,8 @@ class MacDaemon:
         return [body for path, body in self.posts if path == "/config"]
 
     def answer(self, path: str) -> tuple[int, str]:
+        if path == "/config" and self.bodies() and self.refusals:
+            return self.refusals.pop(0), ""
         pages = {
             "/config": self.config_page if self.page_after is None or not self.bodies() else self.page_after,
             "/matrix": (_FIXTURES / "matrix-mac-6.3.2.html").read_text(),
