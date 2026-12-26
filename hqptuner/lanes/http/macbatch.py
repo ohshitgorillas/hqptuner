@@ -15,7 +15,7 @@ from hqptuner.conf.matrixpayload import parse_delete
 from hqptuner.conf.matrixprofiles import MATRIX_PROFILE_DELETE, MATRIX_PROFILE_SAVE
 from hqptuner.lanes.http import macconfig
 from hqptuner.lanes.http.macmatrix import MatrixForm
-from hqptuner.lanes.http.macprofiles import DeleteForm, ProfileList
+from hqptuner.lanes.http.macprofiles import DeleteForm, ProfileList, SaveForm
 from hqptuner.lanes.http.readback import FormRun, PassVerdict, Submitted, WriteForm, readback_keys
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
@@ -158,23 +158,31 @@ class MacBatch:
     async def _send_verbs(self, opening: Opening) -> None:
         if self._posted:
             opening.profiles.posted()
-        delete = self._asked.verbs.get(MATRIX_PROFILE_DELETE)
-        if delete is not None:
-            name, _ = parse_delete(delete)
-            await self._send(DeleteForm(opening.source, opening.profiles, name), [MATRIX_PROFILE_DELETE])
+        verbs, forms = self._asked.verbs, (opening.source, opening.profiles)
+        save = SaveForm(*forms, verbs[MATRIX_PROFILE_SAVE]) if MATRIX_PROFILE_SAVE in verbs else None
+        if MATRIX_PROFILE_DELETE in verbs:
+            name, _ = parse_delete(verbs[MATRIX_PROFILE_DELETE])
+            await self._send(DeleteForm(*forms, name, then=save), [MATRIX_PROFILE_DELETE])
+        # last of all: a restart after it could drop a profile the daemon holds in memory alone
+        if save is not None and await self._send(DeleteForm(*forms, save.name, then=save, staged=False), ()):
+            await self._send(save, [MATRIX_PROFILE_SAVE])
 
-    async def _send(self, form: WriteForm, answers_for: Collection[str]) -> None:
-        """Run one form, and take its verdict as the answer for the staged fields it ``answers_for``."""
+    async def _send(self, form: WriteForm, answers_for: Collection[str]) -> bool:
+        """Run one form, and take its verdict as the answer for the staged fields it ``answers_for``.
+
+        Answers whether all of it landed.
+        """
         if self._dropped:
-            return
+            return False
         ran = await self._passes(form)
         self._attempts = max(self._attempts, ran.attempts)
         if ran.verdict is None:
             self._dropped = True
-            return
+            return False
         for name in answers_for:
             self._open.pop(name, None)
         self._diff |= ran.verdict.diff
         self._unfixable |= ran.verdict.unfixable
         self._replaced += ran.verdict.replaced
         self._posted |= ran.verdict.posted
+        return not ran.verdict.diff

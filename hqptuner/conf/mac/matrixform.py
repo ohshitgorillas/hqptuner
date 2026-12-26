@@ -8,7 +8,7 @@ pipeline table spread over five controls a row, and the file inputs.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from hqptuner.conf import presetconf
@@ -154,7 +154,7 @@ class Source:
         unset = self.running.whole or page.shows_profile
         unsent = {name for name in self.fields if MATRIX_PAGE_NAME[name] not in page.controls}
         shown = page.rows()
-        table = self._sendable(len(shown))
+        table = None if self.table is None else self._sendable(self.table, len(shown))
         if self.table is not None and table is None:
             unsent.add(MATRIX_PIPELINES)
         rows = self.running.rows if unset else [*self.running.rows, *shown[len(self.running.rows) :]]
@@ -167,11 +167,16 @@ class Source:
             values[RINGLIMIT] = _NO_LIMIT
         return values
 
-    def _sendable(self, count: int) -> list[Row] | None:
-        """Return the staged table as a page of ``count`` rows takes it, None when none is staged or it cannot."""
-        if self.table is None or matrixrows.names_any(self.table, self.placeholders):
+    def fill_rows(self, page: MatrixPage, rows: list[Row]) -> Filled | None:
+        """Fill ``page`` in with ``rows`` for its table, or None when the form cannot say them."""
+        table = self._sendable(rows, len(page.rows()))
+        return None if table is None else replace(self.fill(page), rows=table)
+
+    def _sendable(self, rows: list[Row], count: int) -> list[Row] | None:
+        """Return a table as a page of ``count`` rows takes it, or None when it cannot."""
+        if matrixrows.names_any(rows, self.placeholders):
             return None
-        return matrixrows.fit(self.table, self.in_file, count)
+        return matrixrows.fit(rows, self.in_file, count)
 
 
 def _read(xml: bytes) -> tuple[dict[str, str], list[Row]]:
