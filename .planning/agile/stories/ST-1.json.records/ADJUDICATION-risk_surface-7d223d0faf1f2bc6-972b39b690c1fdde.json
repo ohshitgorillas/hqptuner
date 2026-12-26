@@ -1,0 +1,36 @@
+{
+  "phase": "agile/sprints/1/sprint.json",
+  "story": "agile/stories/ST-1.json",
+  "trigger": "risk_surface",
+  "discriminator": "7d223d0faf1f2bc6-972b39b690c1fdde",
+  "round": 1,
+  "base": "7d223d0faf1f2bc6e16b2d7823a8cb77c05eadb4",
+  "head": "972b39b690c1fdde777d1461534cecb62e8e2f52",
+  "base_id": "7d223d0faf1f2bc6e16b2d7823a8cb77c05eadb4",
+  "head_id": "972b39b690c1fdde777d1461534cecb62e8e2f52",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-5",
+      "file": "hqptuner/lanes/archivesource.py",
+      "line": 45,
+      "severity": "high",
+      "claim": "build_archive always puts the on-disk hqplayerd.xml at the archive root. When a named profile is active, /backup instead serves that profile's config at the root as `<Profile>.xml` and has no hqplayerd.xml (docs/protocol.md:92, engineconf.running_config_name). Because hqplayerd.xml is present, base_config_xml takes it on every Mac read, so the running config comes back as the unnamed [default] base (docs/protocol.md:22), not the active profile.",
+      "failure_scenario": "Setup: a Mac daemon has a named profile active, for example 'Speakers' loaded via /config/profile/load or hqplayerd's own UI, so ConfigurationGet reports 'Speakers' and ~/.hqplayer/ holds the default hqplayerd.xml beside cfgs/Speakers.xml. On connect, fileconfig.load_file_config and read_engine read hqplayerd.xml, so the UI shows [default]'s lossy fields and engine attributes, not the running profile's. presetlane.save (line 268) and presetlane.autosave (line 296) call base_config_xml(backup, active_config). It returns hqplayerd.xml because running_config_name prefers that name whenever it is present. The [default] config, plus only the live overrides, is then written into the user's store preset. This happens on a path users normally hit: a live preset apply goes through with_autosave (api/routes/livepreset.py:231), and with auto-save on, the active preset 'Speakers' is silently overwritten with the default profile's settings. On Linux the same calls get the root Speakers.xml from /backup and are correct. To match /backup, the builder needs to put cfgs/<active>.xml at the root as <active>.xml and leave out hqplayerd.xml when a named profile is active. No test covers a Mac daemon with a named profile active.",
+      "ruling": "survived",
+      "convergent": false,
+      "overridden": true,
+      "base_id": "7d223d0faf1f2bc6e16b2d7823a8cb77c05eadb4",
+      "head_id": "972b39b690c1fdde777d1461534cecb62e8e2f52"
+    }
+  ]
+}
