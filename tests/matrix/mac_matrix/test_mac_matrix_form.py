@@ -114,6 +114,19 @@ async def test_mac_matrix_form_is_preceded_by_the_config_form_for_a_filter_chang
 
 
 @pytest.mark.parametrize(
+    "unsayable", [{"alsa_bits": "24"}, {"volume_fixed": "2"}], ids=["no control for it", "a level its box cannot say"]
+)
+async def test_mac_matrix_form_is_preceded_by_a_filter_changed_live_beside_a_field_no_form_can_say(
+    start_mac: StartMac, unsayable: dict[str, str]
+) -> None:
+    mac = await start_mac(matrix=MatrixSide(leaves=[Left(CROSSFED)], control={"filter1x": "45"}, keeps_live=True))
+    result = await restore.apply(mac.manager, {**unsayable, **CROSSFEED})
+    assert isinstance(result, RestoreUnconverged)
+    sent = [post.fields.get("filter1x") for post in mac.daemon.posts]
+    assert (mac.daemon.paths()[0], sent[0], unsayable.keys() - result.diff.keys()) == ("/config", "10", set())
+
+
+@pytest.mark.parametrize(
     ("config", "matrix", "diff"),
     [
         (PAUSED, with_matrix(*rows_of("", ""), xml=PAUSED), {"post_bauer_enabled": {"want": "1", "got": None}}),

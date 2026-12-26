@@ -108,7 +108,7 @@ class Opening(WriteForm):
         running = matrixform.running_of(xml, page, asked.playing)
         self.profiles = ProfileList(page.profiles)
         self._source = matrixform.source_of(xml, running, asked.matrix, asked.verbs, asked.parked)
-        self.unsaved = {} if asked.rest else await macconfig.unsaved_live(mgr, xml, asked.live)
+        self.unsaved = await macconfig.unsaved_live(mgr, xml, asked.live)
         return Submitted({}, set(), posted=False)
 
     @override
@@ -161,7 +161,8 @@ class MacBatch:
         await self._send(opening, ())
         if self._dropped:
             return
-        config = self._asked.rest or opening.unsaved
+        # the live settings count as edits, so the form goes out for them where it can say none of the staged ones
+        config = {**opening.unsaved, **self._asked.rest}
         if config:
             await self._send(self._asked.config_form(config), ())
         if self._asked.matrix:
