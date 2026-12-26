@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from hqptuner import voltrace
 from hqptuner.conf import engineconf, httpauth
 from hqptuner.engine.controlerrors import ControlError
-from hqptuner.lanes import settle
+from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.http import engineattrs, restore
 from hqptuner.lanes.http.engineattrs import EngineVerification
 from hqptuner.lanes.http.restore import RestoreDeclined, RestoreResult
@@ -193,7 +193,7 @@ class ApplyOps:
         declined = httpauth.decline_error(mgr)
         if declined is not None:
             raise declined
-        backup = await mgr.require_http().backup()
+        backup = await archivesource.settings_archive(mgr)
         mgr.presetops.persist_backup_for_apply(backup)
         result = await engineattrs.apply(mgr, backup, overrides, mgr.readings.active_config, all_presets=all_presets)
         # same restart, same stale readings as the staged-apply path above
