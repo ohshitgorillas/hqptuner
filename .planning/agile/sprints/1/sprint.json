@@ -1,0 +1,9 @@
+{
+  "number": 1,
+  "epic": "",
+  "stories": ["ST-1", "ST-2"],
+  "status": "planned",
+  "review": "",
+  "branch": "",
+  "done_when": []
+}
