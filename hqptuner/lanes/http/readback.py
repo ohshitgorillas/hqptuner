@@ -137,10 +137,14 @@ class PassVerdict:
 
 @dataclass(frozen=True)
 class FormRun:
-    """Every pass of one form: the verdict on the last one judged, None when none got through, and how many it took."""
+    """Every pass of one form: the verdict on the last one judged, None when none got through, and how many it took.
+
+    ``saved_profile`` is the staged profile save as a Mac daemon was sent it, None when there was none.
+    """
 
     verdict: PassVerdict | None
     attempts: int
+    saved_profile: str | None = None
 
 
 class WriteForm(ABC):

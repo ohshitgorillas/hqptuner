@@ -1,14 +1,12 @@
 """Persistent config write lane (HTTP 8088) — a self-contained lane with its own retry/verify loop.
 
-The lane writes by **restore**, not by form POST: build an archive whose working
-``hqplayerd.xml`` is the running config with the staged edits applied, push it to
-``POST /restore`` (scope=system), and let the daemon self-restart. That is the
-only route that can express settings the daemon's own ``/config`` form renders
-lossily (``volume_fixed``'s 0/1/2 domain behind a bare checkbox).
+The lane writes by **restore**, not by form POST: build an archive whose working ``hqplayerd.xml`` is the running config
+with the staged edits applied, push it to ``POST /restore`` (scope=system), and let the daemon self-restart. That is the
+only route that can express settings the daemon's own ``/config`` form renders lossily (``volume_fixed``'s 0/1/2 domain
+behind a bare checkbox).
 
-Every apply is incremental against the RUNNING config, never a rebuild from the
-active preset's snapshot: a rebuild resets every field the user did not stage in
-that particular apply, so sequential applies clobber each other. See
+Every apply is incremental against the RUNNING config, never a rebuild from the active preset's snapshot: a rebuild
+resets every field the user did not stage in that particular apply, so sequential applies clobber each other. See
 ``presetzip.restore_zip_from_running``.
 """
 
@@ -109,11 +107,13 @@ class RestoreConverged:
     """A running config that reflects every field this apply wrote, after ``attempts`` passes. Fields are wire keys.
 
     ``replaced`` are the output devices a Mac daemon put another in place of, because its page does not list them.
+    ``saved_profile`` is the staged profile save as a Mac daemon took it, uploaded filters by the names it gave them.
     """
 
     attempts: int
     active: str | None
     replaced: list[ReplacedDevice] = field(default_factory=list)
+    saved_profile: str | None = None
     applied: Literal[True] = field(default=True, init=False)
 
     @property
@@ -287,7 +287,7 @@ def _outcome(mgr: ConnectionManager, ran: FormRun) -> RestoreResult:
     if verdict is None:
         raise RestoreWriteFailedError(passes=_PERSIST_RETRIES + 1)
     if not verdict.diff:
-        return RestoreConverged(ran.attempts, mgr.readings.active_config, verdict.replaced)
+        return RestoreConverged(ran.attempts, mgr.readings.active_config, verdict.replaced, ran.saved_profile)
     if not verdict.unfixable:
         return RestoreUnconverged(verdict.diff)
     return RestoreUnavailable(verdict.diff, verdict.unfixable)

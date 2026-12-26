@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from hqptuner import voltrace
 from hqptuner.conf import engineconf, httpauth
+from hqptuner.conf.matrixprofiles import MATRIX_PROFILE_SAVE
 from hqptuner.engine.controlerrors import ControlError
 from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.http import engineattrs, macbatch, restore
@@ -178,6 +179,9 @@ class ApplyOps:
         if archivesource.is_mac(mgr.readings.info) and isinstance(persistent, RestoreConverged):
             # its form ships only the files the staged rows name; the others stay for a later apply
             carried = macbatch.shipped(mgr, restore_fields, carried)
+            if persistent.saved_profile is not None:
+                # the stored presets get the save the daemon took, with the names it gave the uploads
+                restore_fields = {**restore_fields, MATRIX_PROFILE_SAVE: persistent.saved_profile}
         aftermath = await after_restore(mgr, persistent, restore_fields, carried)
         # after all of it: a preset load is the FIRST step of an apply, so every
         # checkpoint inside the load reads state the live setters and the restore

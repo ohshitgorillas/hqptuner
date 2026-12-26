@@ -37,12 +37,6 @@ def stages(process: str) -> list[str]:
     return [stage for stage in process.split(",") if stage]
 
 
-def names_any(rows: Iterable[Row], paths: Iterable[str]) -> bool:
-    """Whether a stage of any row's process chain is one of ``paths``."""
-    wanted = set(paths)
-    return any(stage in wanted for row in rows for stage in stages(row["process"]))
-
-
 def _unset(at: int) -> Row:
     """Return the daemon's own unset row for channel ``at``: that channel to itself, unchanged."""
     return {"source": str(at), "gain": "0", "gainunit": "dB", "mixdown": str(at), "process": ""}

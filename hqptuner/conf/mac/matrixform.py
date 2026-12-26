@@ -150,15 +150,13 @@ class Source:
     """What every matrix form of one apply is filled from: the running matrix, and the staged edits on top.
 
     ``in_file`` are the rows of the config file's own matrix. ``fields`` and ``table`` are the staged edits, the
-    pipeline table (None when not staged) apart from the rest. ``parked`` are the uploads by the paths they go by,
-    which name no file the daemon has, and ``uploads`` the ones the staged table uses.
+    pipeline table (None when not staged) apart from the rest. ``uploads`` are the parked files the table uses.
     """
 
     running: Running
     in_file: list[Row]
     fields: dict[str, str]
     table: list[Row] | None
-    parked: Mapping[str, bytes]
     uploads: Uploads
 
     def fill(self, page: MatrixPage) -> Filled:
@@ -195,9 +193,7 @@ class Source:
     def fill_rows(self, page: MatrixPage, rows: list[Row]) -> Filled | None:
         """Fill ``page`` in with ``rows`` for its table, or None when the form cannot say them."""
         fitting = matrixrows.fit(rows, self.in_file, len(page.rows()))
-        if fitting is None or matrixrows.names_any(rows, self.parked):
-            return None
-        return replace(self.fill(page), rows=fitting)
+        return None if fitting is None else replace(self.fill(page), rows=fitting)
 
 
 def read_matrix(xml: bytes) -> tuple[dict[str, str], list[Row]]:
@@ -234,6 +230,7 @@ def source_of(
     """Return what an apply of ``edits`` over the config ``xml`` and its ``running`` matrix fills its forms from.
 
     ``verbs`` are the staged profile save and delete, checked here with the edits: ``GroundingError`` for either.
+    ``parked`` are the uploads by the paths they go by, which name no file the daemon has.
     """
     # through the file's own writer, which refuses what it cannot write and gives every row all of its columns
     edited = presetconf.read_config(presetconf.apply_edits(xml, {**edits, **verbs}))
@@ -243,7 +240,6 @@ def source_of(
         in_file=read_matrix(xml)[1],
         fields={name: value for name, value in edits.items() if name != MATRIX_PIPELINES},
         table=table,
-        parked=parked,
         uploads=Uploads(table or [], parked),
     )
 

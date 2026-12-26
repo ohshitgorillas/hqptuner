@@ -7,6 +7,7 @@ That list is empty for a while after a restart, so it is settled before each ver
 
 from __future__ import annotations
 
+import json
 from abc import abstractmethod
 from typing import TYPE_CHECKING, ClassVar, override
 
@@ -223,7 +224,10 @@ class DeleteForm(_VerbForm):
 
 
 class SaveForm(_VerbForm):
-    """One profile save, carrying the rows it was staged with.
+    """One profile save, carrying the rows it was staged with, each uploaded filter by the name the daemon gave it.
+
+    Built once the ``/matrix`` form has run, which is what sends the uploads. A save that uses one without a name is not
+    sent, because the profile would point at a file the daemon does not have.
 
     ``/matrix/save`` does nothing to a name in use and answers 200 all the same, so the name has to be off the list
     first.
@@ -235,12 +239,13 @@ class SaveForm(_VerbForm):
         """Take what the form is filled from, the list that proves the save, and the save as it was staged."""
         payload = parse_save(value)
         super().__init__(source, profiles, payload.name)
-        self._rows = payload.rows
-        self._value = value
+        self._rows = source.uploads.named(payload.rows)
+        #: The save as it is sent, in the shape it was staged in.
+        self.value = json.dumps({**payload._asdict(), "rows": self._rows or payload.rows})
 
     def filled(self, page: MatrixPage) -> Filled | None:
         """Return ``page`` filled in with the rows of the save, or None when it cannot say them."""
-        return self._source.fill_rows(page, self._rows)
+        return None if self._rows is None else self._source.fill_rows(page, self._rows)
 
     @override
     def _done(self, listed: frozenset[str]) -> bool:
@@ -256,7 +261,7 @@ class SaveForm(_VerbForm):
 
     @override
     def _audit(self, mgr: ConnectionManager, xml: bytes) -> None:
-        presetconf.audit_profile_write(mgr.audit, xml, self._value, presetconf.CONFIG_TARGET)
+        presetconf.audit_profile_write(mgr.audit, xml, self.value, presetconf.CONFIG_TARGET)
 
     @override
     def _missing(self) -> dict[str, str | None]:

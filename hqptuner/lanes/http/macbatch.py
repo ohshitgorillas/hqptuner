@@ -136,6 +136,7 @@ class MacBatch:
         self._replaced: list[ReplacedDevice] = []
         self._unfixable: dict[str, UnfixableDevice] = {}
         self._diff: Diff = {}
+        self._saved_profile: str | None = None
         #: The staged matrix fields and verbs no form has answered for yet.
         self._open = {**asked.matrix, **asked.verbs}
 
@@ -153,7 +154,7 @@ class MacBatch:
         verdict = PassVerdict(
             self._diff, self._unfixable, repeatable=False, posted=self._posted, replaced=self._replaced
         )
-        return FormRun(verdict, self._attempts)
+        return FormRun(verdict, self._attempts, self._saved_profile)
 
     async def _send_all(self) -> None:
         opening = Opening(self._asked)
@@ -178,6 +179,7 @@ class MacBatch:
         # last of all: a restart after it could drop a profile the daemon holds in memory alone
         if save is not None and await self._send(DeleteForm(*forms, save.name, then=save, staged=False), ()):
             await self._send(save, [MATRIX_PROFILE_SAVE])
+            self._saved_profile = save.value
 
     async def _send(self, form: WriteForm, answers_for: Collection[str]) -> bool:
         """Run one form, and take its verdict as the answer for the staged fields it ``answers_for``.

@@ -2440,7 +2440,7 @@
         "type": "object"
       },
       "RestoreConverged": {
-        "description": "A running config that reflects every field this apply wrote, after ``attempts`` passes. Fields are wire keys.\n\n``replaced`` are the output devices a Mac daemon put another in place of, because its page does not list them.",
+        "description": "A running config that reflects every field this apply wrote, after ``attempts`` passes. Fields are wire keys.\n\n``replaced`` are the output devices a Mac daemon put another in place of, because its page does not list them.\n``saved_profile`` is the staged profile save as a Mac daemon took it, uploaded filters by the names it gave them.",
         "properties": {
           "active": {
             "anyOf": [
@@ -2469,6 +2469,17 @@
             },
             "title": "Replaced",
             "type": "array"
+          },
+          "saved_profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Profile"
           }
         },
         "required": ["attempts", "active"],

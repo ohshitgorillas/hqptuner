@@ -58,6 +58,22 @@ class Uploads:
         chain = (next(names, "") if stage in self._parked else stage for stage in stages)
         return {**row, "process": ",".join(stage for stage in chain if stage)}
 
+    def named(self, rows: Sequence[Row]) -> list[Row] | None:
+        """Return ``rows`` with each parked path by the name the daemon gave that file; None when one has no name.
+
+        A file used in several rows got a name in each, so a row takes its own before another's.
+        """
+        given = {at: dict(zip(self._wanted(at), names, strict=True)) for at, names in self._names.items()}
+        anywhere = {path: name for names in given.values() for path, name in names.items()}
+        named: list[Row] = []
+        for at, row in enumerate(rows):
+            names = {**anywhere, **given.get(at, {})}
+            chain = matrixrows.stages(row["process"])
+            if any(stage in self._parked and stage not in names for stage in chain):
+                return None
+            named.append({**row, "process": ",".join(names.get(stage, stage) for stage in chain)})
+        return named
+
     def files(self) -> dict[str, list[tuple[str, bytes]]]:
         """Return the files to send, by file input: the name and bytes of each, in stage order."""
         return {
