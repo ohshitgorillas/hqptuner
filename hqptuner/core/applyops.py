@@ -17,10 +17,10 @@ from hqptuner import voltrace
 from hqptuner.conf import engineconf, httpauth
 from hqptuner.engine.controlerrors import ControlError
 from hqptuner.lanes import archivesource, settle
-from hqptuner.lanes.http import engineattrs, restore
+from hqptuner.lanes.http import engineattrs, macbatch, restore
 from hqptuner.lanes.http.engineattrs import EngineVerification
 from hqptuner.lanes.http.readback import ReplacedDevice
-from hqptuner.lanes.http.restore import RestoreDeclined, RestoreResult
+from hqptuner.lanes.http.restore import RestoreConverged, RestoreDeclined, RestoreResult
 from hqptuner.lanes.live import lane
 from hqptuner.lanes.writer import LiveWriteOk, LiveWriteResult, apply_live
 from hqptuner.presets import presetlane
@@ -172,11 +172,12 @@ class ApplyOps:
         if plan.live_edits:
             live = live + await _write_live(mgr, plan.live_edits, dict(http_fields))
         restore_fields = plan.restore_fields
-        # the park is read once: every restore pass carries this set, and only this set is released afterwards.
-        # A Mac daemon's form ships none of it, so nothing there is released
-        ships = bool(restore_fields) and not archivesource.is_mac(mgr.readings.info)
-        carried = mgr.presetops.parked_filter_members() if ships else {}
+        # the park is read once: every restore pass carries this set, and only this set is released afterwards
+        carried = mgr.presetops.parked_filter_members() if restore_fields else {}
         persistent = await _persistent_apply(mgr, restore_fields, switch_to, carried) if restore_fields else None
+        if archivesource.is_mac(mgr.readings.info) and isinstance(persistent, RestoreConverged):
+            # its form ships only the files the staged rows name; the others stay for a later apply
+            carried = macbatch.shipped(mgr, restore_fields, carried)
         aftermath = await after_restore(mgr, persistent, restore_fields, carried)
         # after all of it: a preset load is the FIRST step of an apply, so every
         # checkpoint inside the load reads state the live setters and the restore

@@ -4,7 +4,7 @@ import json
 from typing import Any
 
 import pytest
-from conftest import DaemonFactory, StartManager, minimal_wave
+from conftest import DaemonFactory, StartManager
 from fake_mac_http import BEFORE_XML, Left
 from mac_matrix_files import matrix_page, row, rows_of, staged, ticked, with_matrix
 from mac_rig import MatrixSide, StartMac, saved
@@ -158,16 +158,6 @@ async def test_mac_matrix_form_clears_the_pre_ringing_limit_with_minus_one(
     mac = await start_mac(before=before, matrix=MatrixSide(leaves=[Left(left)]))
     result = await restore.apply(mac.manager, {"matrix_ringlimit": ""})
     assert (result.outcome, mac.daemon.posts[0].fields["ringlimit"]) == (outcome, "-1")
-
-
-async def test_mac_matrix_form_reports_a_row_naming_a_parked_upload_and_keeps_the_running_one(
-    start_mac: StartMac,
-) -> None:
-    mac = await start_mac(matrix=MatrixSide(leaves=[Left(CROSSFED)]))
-    path = mac.manager.presetops.park_filter("room.wav", minimal_wave())["path"]
-    result = await restore.apply(mac.manager, {**CROSSFEED, **staged(*rows_of(path, ""))})
-    assert isinstance(result, RestoreUnconverged)
-    assert (list(result.diff), mac.daemon.posts[0].fields["process_0"]) == (["matrix_pipelines"], "")
 
 
 @pytest.mark.parametrize(

@@ -32,6 +32,7 @@ from hqptuner.lanes import archivesource
 if TYPE_CHECKING:  # avoid a circular import at runtime
     from collections.abc import Awaitable, Callable, Sequence
 
+    from hqptuner.conf.mac.matrixform import FilePart
     from hqptuner.core.manager import ConnectionManager
 
 log = logging.getLogger(__name__)
@@ -76,14 +77,14 @@ async def submit_config(mgr: ConnectionManager, fields: dict[str, str], *, mark:
 
 
 async def submit_matrix(
-    mgr: ConnectionManager, fields: dict[str, str], file_inputs: Sequence[str], *, mark: Mark | None, action: str = ""
+    mgr: ConnectionManager, fields: dict[str, str], parts: Sequence[FilePart], *, mark: Mark | None, action: str = ""
 ) -> None:
     """POST a whole ``/matrix`` form, then start reconnecting the control lane the engine reload it causes killed.
 
     ``action`` is the profile verb it goes to, ``save`` or ``delete``, empty for the matrix itself. ``mark`` is the
     caller's ``mark_connect``, exactly as ``restore`` takes it.
     """
-    await mgr.require_http().post_matrix(fields, file_inputs, action)
+    await mgr.require_http().post_matrix(fields, parts, action)
     if mark is not None:
         await mgr.restarting()
 

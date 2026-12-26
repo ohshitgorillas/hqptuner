@@ -21,10 +21,6 @@ from hqptuner.conf.mac import matrixform
 from hqptuner.conf.mac.macform import PageControl, page_controls
 from hqptuner.conf.noanswer import IDENTITY_ONLY, PAGE_CEILING, WaitFor, http_deadline, reply_ceiling, under_total
 
-#: One file part of a multipart post: the input's name, then the file's name, bytes and type.
-FilePart = tuple[str, tuple[str, bytes, str]]
-_OCTETS = "application/octet-stream"
-
 # readme §1.9.1: level is dBFS, distance is cm. Ranges from the live form inputs.
 _SPK_LEVEL = (-60.0, 0.0)
 _SPK_DISTANCE = (0.0, 5000.0)
@@ -251,7 +247,7 @@ class HttpConfigClient:
         path: str,
         *,
         data: dict[str, str] | None = None,
-        files: Sequence[FilePart] | None = None,
+        files: Sequence[matrixform.FilePart] | None = None,
     ) -> None:
         """POST, raising on any non-2xx.
 
@@ -294,15 +290,15 @@ class HttpConfigClient:
         """GET /matrix — the form's own controls, which a whole-form write starts from."""
         return matrixform.parse_page((await self._get("/matrix")).text)
 
-    async def post_matrix(self, fields: dict[str, str], file_inputs: Sequence[str], action: str = "") -> None:
+    async def post_matrix(self, fields: dict[str, str], parts: Sequence[matrixform.FilePart], action: str = "") -> None:
         """POST /matrix — the complete form, multipart, which the daemon writes to its config at once.
 
         ``action`` is a profile verb, ``save`` or ``delete``, which goes to its own route with the name in ``profile``.
-        Each of the page's ``file_inputs`` goes as an empty file part. A urlencoded body, or a partial form, is ignored
-        under a 200 (docs/matrix-spec.md), so only a readback proves the write.
+        ``parts`` has one for each of the page's file inputs, empty where no file goes with it. A urlencoded body, or a
+        partial form, is ignored under a 200 (docs/matrix-spec.md), so only a readback proves the write.
         """
         path = f"/matrix/{action}" if action else "/matrix"
-        await self._post(path, data=fields, files=[(name, ("", b"", _OCTETS)) for name in file_inputs])
+        await self._post(path, data=fields, files=parts)
 
     # Off a Mac, no profile CRUD rides this form: save/delete are staged ``<matrix_profile>``
     # config edits on the restore lane. Load rides 4321 ``MatrixSetProfile`` everywhere.

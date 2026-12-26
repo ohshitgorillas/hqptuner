@@ -119,6 +119,7 @@ class PassVerdict:
     ``replaced`` are the output devices HQPlayer replaced, which ``diff`` leaves out: nothing is left to do for them.
 
     ``repeatable`` says whether another pass could change any of it, and ``posted`` whether this one sent anything.
+    ``advanced`` is a pass that did its part of a write that takes several, so it does not count against the retries.
     """
 
     diff: Diff
@@ -126,6 +127,7 @@ class PassVerdict:
     repeatable: bool
     posted: bool
     replaced: list[ReplacedDevice] = field(default_factory=list)
+    advanced: bool = False
 
     @property
     def final(self) -> bool:

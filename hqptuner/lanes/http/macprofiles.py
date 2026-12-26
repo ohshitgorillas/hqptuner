@@ -116,7 +116,7 @@ class _VerbForm(WriteForm):
         self._sending((listed & in_file) - self._asked)
         self._profiles.posted()
         body = filled.body(page, profile=self.name)
-        await settle.submit_matrix(mgr, body, page.file_inputs, mark=mark, action=self.action)
+        await settle.submit_matrix(mgr, body, page.file_parts({}), mark=mark, action=self.action)
         return Submitted({}, set())
 
     @override

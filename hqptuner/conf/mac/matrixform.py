@@ -15,12 +15,13 @@ from hqptuner.conf import presetconf
 from hqptuner.conf.formparse import parse_matrix_form
 from hqptuner.conf.mac import macform, matrixrows
 from hqptuner.conf.mac.matrixrows import COLUMNS
+from hqptuner.conf.mac.uploads import Uploads
 from hqptuner.conf.matrixconf import MATRIX_PIPELINES, PLUGIN_MAP
 from hqptuner.conf.matrixprofiles import MATRIX_PROFILES
 from hqptuner.conf.presetconf import MATRIX_PAGE_NAME
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Mapping
 
     from hqptuner.conf.mac.macform import PageControl
     from hqptuner.conf.mac.matrixrows import Row
@@ -35,6 +36,11 @@ _NO_LIMIT = "-1"
 _UNNAMED = frozenset({"[Default]", ""})
 #: The boxes that switch a post-processing plugin on. A matrix without the plugin has it off.
 _SWITCHES = [name for name, (_, attribute) in PLUGIN_MAP.items() if attribute == "enabled"]
+
+
+#: One file part of a multipart post: the input's name, then the file's name, bytes and type.
+FilePart = tuple[str, tuple[str, bytes, str]]
+_OCTETS = "application/octet-stream"
 
 
 def is_matrix_field(field: str) -> bool:
@@ -76,6 +82,14 @@ class MatrixPage:
             at = len(rows)
             rows.append({column: self._sends(f"{column}_{at}") for column in COLUMNS})
         return rows
+
+    def file_parts(self, files: Mapping[str, list[tuple[str, bytes]]]) -> list[FilePart]:
+        """Return a part for each of ``files``, by file input, and an empty one for every other input."""
+        return [
+            (name, (filename, data, _OCTETS))
+            for name in self.file_inputs
+            for filename, data in files.get(name) or [("", b"")]
+        ]
 
     def lists(self, name: str, value: str) -> bool:
         """Whether the select a staged field goes by offers ``value``."""
@@ -136,15 +150,16 @@ class Source:
     """What every matrix form of one apply is filled from: the running matrix, and the staged edits on top.
 
     ``in_file`` are the rows of the config file's own matrix. ``fields`` and ``table`` are the staged edits, the
-    pipeline table (None when not staged) apart from the rest. ``placeholders`` are the paths parked uploads go by,
-    which name no file the daemon has.
+    pipeline table (None when not staged) apart from the rest. ``parked`` are the uploads by the paths they go by,
+    which name no file the daemon has, and ``uploads`` the ones the staged table uses.
     """
 
     running: Running
     in_file: list[Row]
     fields: dict[str, str]
     table: list[Row] | None
-    placeholders: frozenset[str]
+    parked: Mapping[str, bytes]
+    uploads: Uploads
 
     def fill(self, page: MatrixPage) -> Filled:
         """Fill ``page`` in: the running values, the staged edits, and what the page renders for anything neither has.
@@ -152,14 +167,24 @@ class Source:
         A page showing a profile's matrix renders nothing of the one that is filled in, so there the rest is unset.
         """
         unset = self.running.whole or page.shows_profile
-        unsent = {name for name in self.fields if MATRIX_PAGE_NAME[name] not in page.controls}
         shown = page.rows()
-        table = None if self.table is None else self._sendable(self.table, len(shown))
-        if self.table is not None and table is None:
+        unsent = {name for name in self.fields if MATRIX_PAGE_NAME[name] not in page.controls}
+        rows = self._staged_rows(len(shown))
+        if self.table is not None and (rows is None or self.uploads.refused):
             unsent.add(MATRIX_PIPELINES)
-        rows = self.running.rows if unset else [*self.running.rows, *shown[len(self.running.rows) :]]
-        table = table or [matrixrows.row_at(rows, at) for at in range(len(shown))]
+        rows = rows or self._running_rows([] if unset else shown)
+        table = [matrixrows.row_at(rows, at) for at in range(len(shown))]
         return Filled(self._values(unset=unset), table, frozenset(unsent))
+
+    def _staged_rows(self, count: int) -> list[Row] | None:
+        """Return the staged table as it can be posted; None when there is none or ``count`` rows cannot say it."""
+        if self.table is None or matrixrows.fit(self.table, self.in_file, count) is None:
+            return None
+        return self.uploads.rows()
+
+    def _running_rows(self, shown: list[Row]) -> list[Row]:
+        """Return the running table, with the rows the page shows past its end."""
+        return [*self.running.rows, *shown[len(self.running.rows) :]]
 
     def _values(self, *, unset: bool) -> dict[str, str]:
         values = {**dict.fromkeys(_SWITCHES if unset else (), "0"), **self.running.values, **self.fields}
@@ -169,17 +194,13 @@ class Source:
 
     def fill_rows(self, page: MatrixPage, rows: list[Row]) -> Filled | None:
         """Fill ``page`` in with ``rows`` for its table, or None when the form cannot say them."""
-        table = self._sendable(rows, len(page.rows()))
-        return None if table is None else replace(self.fill(page), rows=table)
-
-    def _sendable(self, rows: list[Row], count: int) -> list[Row] | None:
-        """Return a table as a page of ``count`` rows takes it, or None when it cannot."""
-        if matrixrows.names_any(rows, self.placeholders):
+        fitting = matrixrows.fit(rows, self.in_file, len(page.rows()))
+        if fitting is None or matrixrows.names_any(rows, self.parked):
             return None
-        return matrixrows.fit(rows, self.in_file, count)
+        return replace(self.fill(page), rows=fitting)
 
 
-def _read(xml: bytes) -> tuple[dict[str, str], list[Row]]:
+def read_matrix(xml: bytes) -> tuple[dict[str, str], list[Row]]:
     """Return the values the ``/matrix`` page has fields for, and the rows, of the config file's own matrix."""
     fields = presetconf.read_config(xml)
     values = {name: value for name, value in fields.items() if name in MATRIX_PAGE_NAME}
@@ -194,7 +215,7 @@ def running_of(xml: bytes, page: MatrixPage, playing: str) -> Running:
     over has rows the file never learned. The file's copy fills in what the page leaves out, and stands in for a page
     that shows another matrix.
     """
-    values, rows = _read(xml)
+    values, rows = read_matrix(xml)
     stored: dict[str, StoredProfile] = json.loads(presetconf.read_config(xml)[MATRIX_PROFILES])
     copy = stored.get(playing)
     if playing and page.active == playing:
@@ -203,12 +224,12 @@ def running_of(xml: bytes, page: MatrixPage, playing: str) -> Running:
         rows = [*shown, *kept["rows"][len(shown) :]]
         return Running({**values, **kept["post"], **page.post_process()}, rows, whole=True)
     if copy is not None:
-        return Running(*_read(presetconf.apply_edits(xml, {}, profile=playing)), whole=True)
+        return Running(*read_matrix(presetconf.apply_edits(xml, {}, profile=playing)), whole=True)
     return Running(values, rows, whole=False)
 
 
 def source_of(
-    xml: bytes, running: Running, edits: Mapping[str, str], verbs: Mapping[str, str], placeholders: Iterable[str]
+    xml: bytes, running: Running, edits: Mapping[str, str], verbs: Mapping[str, str], parked: Mapping[str, bytes]
 ) -> Source:
     """Return what an apply of ``edits`` over the config ``xml`` and its ``running`` matrix fills its forms from.
 
@@ -216,12 +237,14 @@ def source_of(
     """
     # through the file's own writer, which refuses what it cannot write and gives every row all of its columns
     edited = presetconf.read_config(presetconf.apply_edits(xml, {**edits, **verbs}))
+    table = matrixrows.load(edited[MATRIX_PIPELINES]) if MATRIX_PIPELINES in edits else None
     return Source(
         running=running,
-        in_file=_read(xml)[1],
+        in_file=read_matrix(xml)[1],
         fields={name: value for name, value in edits.items() if name != MATRIX_PIPELINES},
-        table=matrixrows.load(edited[MATRIX_PIPELINES]) if MATRIX_PIPELINES in edits else None,
-        placeholders=frozenset(placeholders),
+        table=table,
+        parked=parked,
+        uploads=Uploads(table or [], parked),
     )
 
 

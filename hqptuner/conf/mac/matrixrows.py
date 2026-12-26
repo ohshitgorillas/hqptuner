@@ -59,6 +59,12 @@ def _same_stage(one: str, other: str) -> bool:
     return one == other or ("/" not in bare and path.endswith(f"/{bare}"))
 
 
+def stages_beside(row: Row, others: Iterable[Row]) -> list[str]:
+    """Return the stages of ``row`` that none of ``others`` has, in order."""
+    known = [stage for other in others for stage in stages(other["process"])]
+    return [stage for stage in stages(row["process"]) if not any(_same_stage(stage, held) for held in known)]
+
+
 def _same_row(one: Row, other: Row) -> bool:
     chains = stages(one["process"]), stages(other["process"])
     return (

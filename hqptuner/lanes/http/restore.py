@@ -188,13 +188,11 @@ async def apply(
     # never reached that file — so the running values for those settings ride
     # along (store as fallback), under the staged edits, which win (presetfields)
     live = presetfields.carried_live_fields(mgr)
-    # the profile the listener is on: a write brings the daemon back on <matrix>, so that
-    # profile's matrix is what <matrix> has to become — unless a preset switch
-    # already dropped it (profiles do not follow the listener across presets)
+    # the listener's profile: a write brings the daemon back on <matrix>, which has to become
+    # that profile's, unless a preset switch dropped it (profiles do not follow across presets)
     active_profile = "" if switch is not None else _active_profile(mgr, edits)
     if on_mac:
-        placeholders = tuple(f"{mgr.cfg.hqp_home}/{member.rpartition('/')[2]}" for member in carried)
-        asked = macbatch.Asked(edits, live, FORCED_CONFIG, active_profile, placeholders)
+        asked = macbatch.Asked(edits, live, FORCED_CONFIG, active_profile, macbatch.by_path(mgr, carried))
         ran = await macbatch.MacBatch(asked, lane.passes).run()
     else:
         ran = await lane.passes(_Restore({**live, **edits, **FORCED_CONFIG}, active_profile, carried))
@@ -225,7 +223,9 @@ class _Lane:
         # next one adopted are one restore the caller has to outlast
         mark = settle.mark_connect(mgr)
         ran = FormRun(None, 0)
-        for attempt in range(1, _PERSIST_RETRIES + 2):
+        attempt, left = 0, _PERSIST_RETRIES + 1
+        while left:
+            attempt, left = attempt + 1, left - 1
             # a preset switch (or a prior attempt) just restarted the daemon and the
             # active label flips before the restart finishes — wait for the HTTP lane
             # to actually serve before writing, rather than racing it
@@ -246,11 +246,11 @@ class _Lane:
             ran = FormRun(verdict, attempt)
             if verdict.final:
                 break
+            left += verdict.advanced
         if ran.verdict is not None and ran.verdict.posted and (ran.verdict.final or self._several):
-            # the restore restarted the daemon and `verify` proves only that the
-            # 8088 lane serves the new config; the 4321 control connection is still
-            # the dead one, so wait for the reconnect before answering the user or
-            # sending the next form
+            # the restore restarted the daemon and `verify` proves only that the 8088 lane
+            # serves the new config; the 4321 control connection is still the dead one, so wait
+            # for the reconnect before answering the user or sending the next form
             await settle.await_ready(mgr, mark)
         return ran
 

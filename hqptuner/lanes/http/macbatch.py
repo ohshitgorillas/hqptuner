@@ -10,7 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, override
 
-from hqptuner.conf.mac import matrixform
+from hqptuner.conf.mac import matrixform, uploads
+from hqptuner.conf.matrixconf import MATRIX_PIPELINES
 from hqptuner.conf.matrixpayload import parse_delete
 from hqptuner.conf.matrixprofiles import MATRIX_PROFILE_DELETE, MATRIX_PROFILE_SAVE
 from hqptuner.lanes.http import macconfig
@@ -19,7 +20,7 @@ from hqptuner.lanes.http.macprofiles import DeleteForm, ProfileList, SaveForm
 from hqptuner.lanes.http.readback import FormRun, PassVerdict, Submitted, WriteForm, readback_keys
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
-    from collections.abc import Awaitable, Callable, Collection
+    from collections.abc import Awaitable, Callable, Collection, Mapping
 
     from hqptuner.core.manager import ConnectionManager
     from hqptuner.lanes import settle
@@ -31,20 +32,31 @@ if TYPE_CHECKING:  # avoid a circular import at runtime
 _VERBS = frozenset({MATRIX_PROFILE_DELETE, MATRIX_PROFILE_SAVE})
 
 
+def by_path(mgr: ConnectionManager, carried: Mapping[str, bytes]) -> dict[str, bytes]:
+    """Return the parked uploads by the path a staged row names each with, from their restore-archive members."""
+    return {f"{mgr.cfg.hqp_home}/{member.rpartition('/')[2]}": data for member, data in carried.items()}
+
+
+def shipped(mgr: ConnectionManager, edits: Mapping[str, str], carried: Mapping[str, bytes]) -> dict[str, bytes]:
+    """Return the parked uploads an applied batch of ``edits`` sent: the ones its pipeline table names."""
+    used = uploads.used_by(edits.get(MATRIX_PIPELINES, "[]"), by_path(mgr, carried))
+    return {member: data for member, data in carried.items() if by_path(mgr, {member: data}).keys() <= used}
+
+
 @dataclass(frozen=True)
 class Asked:
     """What one apply asks of a Mac daemon.
 
     ``edits`` are the staged fields, ``live`` the settings changed live and ``pinned`` the ones every config write sets.
-    ``playing`` is the matrix profile the listener is on and is to stay on, empty for none, and ``placeholders`` are the
-    paths the parked uploads go by.
+    ``playing`` is the matrix profile the listener is on and is to stay on, empty for none, and ``parked`` are the
+    uploads by the paths they go by.
     """
 
     edits: dict[str, str]
     live: dict[str, str]
     pinned: dict[str, str]
     playing: str
-    placeholders: tuple[str, ...]
+    parked: dict[str, bytes]
 
     @property
     def matrix(self) -> dict[str, str]:
@@ -95,7 +107,7 @@ class Opening(WriteForm):
         page = await mgr.require_http().matrix_page()
         running = matrixform.running_of(xml, page, asked.playing)
         self.profiles = ProfileList(page.profiles)
-        self._source = matrixform.source_of(xml, running, asked.matrix, asked.verbs, asked.placeholders)
+        self._source = matrixform.source_of(xml, running, asked.matrix, asked.verbs, asked.parked)
         self.unsaved = {} if asked.rest else await macconfig.unsaved_live(mgr, xml, asked.live)
         return Submitted({}, set(), posted=False)
 
