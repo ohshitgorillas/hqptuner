@@ -31,7 +31,7 @@ from hqptuner.conf.matrixprofiles import (
 )
 from hqptuner.conf.matrixscope import has_profile
 from hqptuner.errors import HQPTunerError
-from hqptuner.lanes import presetfields, settle
+from hqptuner.lanes import archivesource, presetfields, settle
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
     from hqptuner.core.manager import ConnectionManager
@@ -201,10 +201,10 @@ async def apply(
     nowhere, readme §1.12), and the cached state still names the OLD preset's profile — adopting it would install that
     profile into the preset just switched to.
 
-    Each pass: fetch a fresh /backup, build a restore archive whose working config is the running config with edits
-    applied (plus the forced auto-family fields), restore, and read the running config back. Converged → done. Diverged
-    but correctable → retry. Diverged on a net_device the daemon no longer offers (endpoint gone) → unfixable: surface
-    and stop, since no restart conjures absent hardware.
+    Each pass: fetch a fresh settings archive, build a restore archive whose working config is the running config with
+    edits applied (plus the forced auto-family fields), restore, and read the running config back. Converged → done.
+    Diverged but correctable → retry. Diverged on a net_device the daemon no longer offers (endpoint gone) → unfixable:
+    surface and stop, since no restart conjures absent hardware.
 
     Raises ``RestoreRefusedAfterAnswerError`` when the daemon refuses a request after answering one of this apply.
     Raises ``HttpLaneDeclinedError`` when the lane is not usable, settled before the first pass: every pass opens with
@@ -238,7 +238,7 @@ async def apply(
         # to actually serve before writing, rather than racing it
         await settle.await_http_ready(mgr)
         try:
-            backup = await http.backup()
+            backup = await archivesource.settings_archive(mgr)
             # survives a crash mid-apply; the first backup that arrives is the state before any restore
             copied = mgr.presetops.persist_backup_for_restore(backup, held=copied)
             intended = await _restore_once(mgr, backup, merged, active_profile, carried, mark=mark)
@@ -361,7 +361,7 @@ async def _restore_once(
 
 
 async def verify(mgr: ConnectionManager, intended: dict[str, str], keys: set[str]) -> dict[str, str]:
-    """Poll a fresh /backup until the running config reflects this apply's intended fields, or the deadline passes.
+    """Poll a fresh settings archive until the running config reflects this apply's intended fields, or time runs out.
 
     The fields polled for are the ones this apply wrote (``keys``), and the deadline is the alarm deadline. Returns the
     last realized config (read from the backup's base hqplayerd.xml) so the caller can diff it — the unconverged read is

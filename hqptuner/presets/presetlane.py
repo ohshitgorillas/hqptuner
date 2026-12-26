@@ -26,7 +26,7 @@ import httpx
 from hqptuner import voltrace
 from hqptuner.conf import engineconf, presetconf, presetiface, presetzip
 from hqptuner.engine.controlerrors import ControlError
-from hqptuner.lanes import settle
+from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.live import overrides
 from hqptuner.presets import fileconfig
 from hqptuner.presets.store.autopilot import AutopilotError
@@ -149,8 +149,9 @@ async def load(mgr: ConnectionManager, name: str) -> PresetActivation:
     # before the daemon has been told anything
     voltrace.observe(mgr, "preset.stored", voltrace.subset(presetconf.read_config(xml)), name=name)
     previous = mgr.presetops.store.active  # the load below overwrites the pointer
-    await settle.await_http_ready(mgr)  # the daemon restarts on every load and restore; backup() needs HTTP serving
-    backup = await mgr.require_http().backup()
+    # the daemon restarts on every load and restore; off a Mac the archive read needs HTTP serving
+    await settle.await_http_ready(mgr)
+    backup = await archivesource.settings_archive(mgr)
     mgr.presetops.persist_backup_for_load(backup, name)
     xml = presetiface.keep_interfaces(xml, engineconf.base_config_xml(backup, mgr.readings.active_config))
     archive = presetzip.restore_zip_with_working(backup, xml, mirror_name=name, mirror_xml=xml)
@@ -261,8 +262,9 @@ async def save(mgr: ConnectionManager, name: str) -> PresetSaveResult:
     A daemon, store or grounding failure before the commit raises to the caller, the way ``load`` does.
     """
     name = canonical_name(name)  # everything after keys on the trimmed name
-    await settle.await_http_ready(mgr)  # the daemon restarts on every load and restore; backup() needs HTTP serving
-    backup = await mgr.require_http().backup()
+    # the daemon restarts on every load and restore; off a Mac the archive read needs HTTP serving
+    await settle.await_http_ready(mgr)
+    backup = await archivesource.settings_archive(mgr)
     working = engineconf.base_config_xml(backup, mgr.readings.active_config)
     if not working:
         raise NoRunningConfigToSaveError()
@@ -290,7 +292,7 @@ async def autosave(mgr: ConnectionManager) -> PresetSaveResult | None:
     name = mgr.presetops.store.active
     if not name or not mgr.presetops.store.autosave:
         return None
-    backup = await mgr.require_http().backup()
+    backup = await archivesource.settings_archive(mgr)
     working = engineconf.base_config_xml(backup, mgr.readings.active_config)
     if not working:
         raise NoRunningConfigToAutosaveError()
@@ -367,7 +369,7 @@ async def migrate(mgr: ConnectionManager, active_hint: str | None) -> list[str]:
     Idempotent — existing store presets win. Seeds the active pointer from the daemon's reported active config when
     the store has none. Returns the imported names.
     """
-    snapshots = presetzip.snapshot_members(await mgr.require_http().backup())
+    snapshots = presetzip.snapshot_members(await archivesource.settings_archive(mgr))
     imported = mgr.presetops.store.import_missing(snapshots)
     if mgr.presetops.store.active is None and active_hint and mgr.presetops.store.exists(active_hint):
         mgr.presetops.store.set_active(active_hint)

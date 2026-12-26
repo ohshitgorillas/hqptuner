@@ -192,6 +192,7 @@ def _app_env(listen_port: int, control_port: int, http_port: int, metering_port:
         "HQPTUNER_HQP_USERNAME": APP_PAIR[0],
         "HQPTUNER_HQP_PASSWORD": APP_PAIR[1],
         "HQPTUNER_STATE_DIR": str(tmp),
+        "HQPTUNER_HQP_CONFIG_DIR": str(tmp / "hqplayer"),
         "HQPTUNER_POLL_INTERVAL": "0.1",
         "HQPTUNER_ALARM_THRESHOLD": "0.05",
     }

@@ -1,7 +1,7 @@
 """Write orchestration for the config-file-only engine attributes.
 
 ``engineconf`` holds the pure XML/zip editing; this module is the IO around it —
-fetch a ``/backup`` archive, edit the ``<engine>`` tag of the right members, push
+fetch the settings archive, edit the ``<engine>`` tag of the right members, push
 it through ``POST /restore``, and confirm by reading the attributes back after
 the daemon's self-restart. The connection manager owns reachability and
 polling, not this lane's retry loop.

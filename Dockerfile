@@ -36,6 +36,7 @@ WORKDIR /app
 # interfaces: the host-side scoping decision belongs to the port mapping /
 # network mode, not the bind address.
 ENV HQPTUNER_STATE_DIR=/state \
+    HQPTUNER_HQP_CONFIG_DIR=/state/hqplayer \
     HQPTUNER_LISTEN_HOST=0.0.0.0 \
     HQPTUNER_IN_IMAGE=1
 
