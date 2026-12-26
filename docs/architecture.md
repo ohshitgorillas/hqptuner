@@ -22,7 +22,9 @@ Attribute values on 4321 are sent raw, because the daemon does not decode `&quot
 
 ### 2.2 HTTP lane and the restore path (TCP 8088)
 
-Digest auth. `GET /config` is the read side for persistent settings and their constraints. Persistent **writes** ride the **restore lane**: fetch `/backup`, surgically edit the field in the config XML, push it with `POST /restore` (`scope=system`), on which the daemon self-restarts in about 5.6 s.
+Digest auth. `GET /config` is the read side for persistent settings and their constraints. Persistent **writes** ride the **restore lane**: fetch `/backup`, surgically edit the field in the config XML, push it with `POST /restore` (`scope=system`), on which the daemon self-restarts in about 5.6 s. A Mac daemon is the exception below.
+
+**On a Mac daemon a staged apply's `/config` fields and an engine apply go through `POST /config`.** It serves no `/restore`, so each pass posts the whole form (`lanes/http/macconfig.py`), filled from the local `hqplayerd.xml` with the edits applied and never from the page, whose device list leaves out a device that is not connected. The daemon writes that file, and reading it back is what confirms the apply, each field compared by what its control can say. A post rewrites the output device too, so the apply answers for the device of the backend it submits: one the daemon replaced and its page does not list is reported unavailable. A staged edit the form has no place for (matrix, post-process, `alsa_*`, `volume_fixed=2`) is reported as not landed, and the parked filter uploads stay parked. Presets and backup restore still use `/restore`. That a Mac daemon restarts on the post, and that it accepts a device value its page does not list, are not measured.
 
 **A Mac daemon's settings archive comes from its config directory.** A daemon whose GetInfo reports platform `Mac` serves no `/backup/settings.zip`, so HQPTuner builds the settings archive from `~/.hqplayer/` on its own machine, with `hqplayerd.xml` at the root and `cfgs/` as `data/cfgs/` and no other file, and HQPTuner must share that daemon's host. `HQPTUNER_HQP_CONFIG_DIR` overrides the directory. Every other platform reads `/backup/settings.zip`. `lanes/archivesource.py` is the one place that choice is made.
 
@@ -32,7 +34,7 @@ Digest auth. `GET /config` is the read side for persistent settings and their co
 
 **Every 8088 exchange is bounded.** A whole exchange, the Digest challenge round trip and the body together, ends at a total deadline of six of its request's timeouts (60 s at the default 10 s), on the app's clock (`noanswer.under_total`, carried by `HttpOptions.deadline`); httpx's own timeout restarts at every read and stays beside it. A reply is read up to a ceiling set by its path, the 401 challenge body included, and a reply over it is refused: 256 KiB for the form pages and every write answer, 32 MiB for `/backup/settings.zip` (`noanswer.reply_ceiling`). The request asks for an identity encoding and a reply in any other is refused, because a compressed body has no size until it is decoded.
 
-**There is no `POST /config`.** `/config` is GET-only. The genuine form POSTs are `POST /matrix`, `POST /matrix/{load,save,delete}` and `POST /speakers` (about 3 s engine reload each), plus `POST /config/profile/delete` for removing a preset mirror. Per-field lane assignments and the evidence base live in `docs/settings-classification.md`.
+**Off a Mac there is no `POST /config`.** HQPTuner only reads `/config` there, and on a Mac daemon it posts the whole form as above. The other genuine form POSTs are `POST /matrix`, `POST /matrix/{load,save,delete}` and `POST /speakers` (about 3 s engine reload each), plus `POST /config/profile/delete` for removing a preset mirror. Per-field lane assignments and the evidence base live in `docs/settings-classification.md`.
 
 ### 2.3 Discovery is not a lane
 
