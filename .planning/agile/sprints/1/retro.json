@@ -1,0 +1,130 @@
+{
+  "sprint": 1,
+  "evidence": {
+    "sprint": 1,
+    "outcome": "sent-back",
+    "stories": [
+      {
+        "id": "ST-1",
+        "status": "done",
+        "held": "",
+        "no_commit": false,
+        "acceptance": {
+          "lines": [
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where the daemon reports platform Mac: settings and presets load from a temporary ~/.hqplayer/ and no /backup/settings.zip request is made",
+              "ruling": "pass",
+              "showed": "I ran `scripts/gate.sh .venv/bin/pytest -m \"not live\" -q --no-cov` with the story tests named. Result: exit=0, \"4 passed\" (log /tmp/gate-pytest-5cAV03Gt.log). The tests named were test_mac_connect_imports_the_local_cfgs_preset (asserts presetops.store.exists(\"Lounge\") after connect against a control fake reporting _platform=\"Mac\", with hqp_config_dir set to a tmp_path dir holding hqplayerd.xml and cfgs/Lounge.xml) and test_mac_connect_grounds_file_config_from_the_local_hqplayerd_xml_without_requesting_the_archive (asserts file_config title == the local hqplayerd.xml title and http_daemon[\"_backup_reads\"] == 0). tests/support/fake_http.py:64-65 adds 1 to _backup_reads on every arrival at path /backup/settings.zip. The same tests also passed in the full offline run of make check (3613 passed, /tmp/gate-make-Fq16G8A0.log)."
+            },
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where the daemon reports a non-Mac platform: settings still load from /backup/settings.zip",
+              "ruling": "pass",
+              "showed": "This was the same run as line 1: exit=0, 4 passed. test_non_mac_connect_grounds_file_config_from_the_served_archive connects with _platform=\"Linux\" and asserts that file_config title == \"Served over 8088\", the title the 8088 fake serves in its archive. test_non_mac_file_config_read_requests_the_backup_archive_once asserts that fileconfig.load_file_config raises _backup_reads by exactly 1."
+            },
+            {
+              "line": "`scripts/gate.sh make check` passes",
+              "ruling": "pass",
+              "showed": "I ran `scripts/gate.sh make check` once at HEAD == built. Result: exit=0, log /tmp/gate-make-Fq16G8A0.log. The log has mypy \"Success: no issues found in 522 source files\", import-linter \"Contracts: 1 kept, 0 broken.\", pytest \"3613 passed, 184 deselected\" with coverage TOTAL 97%, and node tests \"# pass 4950\" / \"# fail 0\". Afterwards, tree-check still returns tracked [] and untracked []."
+            }
+          ],
+          "paired": true,
+          "result_text": ""
+        },
+        "commits": 4,
+        "commits_unread": "",
+        "findings": {
+          "own": {
+            "refuted": 0,
+            "fixed": 0,
+            "survived": 5,
+            "open": 0,
+            "advisory": 0
+          },
+          "other_sprints": {
+            "refuted": 0,
+            "fixed": 0,
+            "survived": 0,
+            "open": 0,
+            "advisory": 0
+          }
+        }
+      },
+      {
+        "id": "ST-2",
+        "status": "ready",
+        "held": "Planner handed back too-big (2026-12-26). Planned whole, ST-2 needs about 10 tasks, over the 8-task ceiling, and it depends on facts not yet recorded.\n\nFacts missing (need the Mac):\n- No capture of the Mac (hqplayerd 6.3.2) /config or /matrix page exists. The plan would have to guess the hardware-acceleration field names (the code knows only the XML attributes cuda, multicore, ecores, nblocks, cuda_dev, cuda_cdev in lanes/http/engineattrs.py), whether volume_fixed is still a bare checkbox, and whether the 6.0.4 form rules still hold (whole form, checkbox sends \"1\" or nothing, /matrix multipart).\n- Where a Mac POST /config or POST /matrix lands on disk is unchecked. Readbacks on a Mac read ~/.hqplayer/hqplayerd.xml through lanes/archivesource.py.\n- Fix: capture the Mac /config and /matrix HTML into tests/support/fixtures/, then make one change through the Mac web UI and diff ~/.hqplayer/hqplayerd.xml before and after.\n\nRulings needed (current POST /restore writes the forms cannot express):\n- Matrix profile save/delete: on 6.0.4 /matrix/save and /matrix/delete stay in memory only (docs/matrix-spec.md), so the restore lane writes <matrix_profile> into the XML.\n- Uploaded filters riding the restore as data/<name> members: the /matrix file input renames uploads to impulse_<pipeline>-<n>.wav and writes an absolute path.\n- The preset mirror into data/cfgs (presetlane.save/_mirror, auto-save mirror): its only form route, /config/profile/save, silently does nothing for an existing name. Skip on a Mac? Report as landed or not?\n- The settings-backup upload (api/routes/config.py restore) also POSTs /restore; outside ST-2's files.\n\nSuggested split:\n- ST-2a: staged apply's /config and /matrix fields through the forms on a Mac, read back from the local archive. Meets acceptance lines 1-3. Needs the page captures and a ruling on matrix profile verbs and uploaded filters inside an apply.\n- ST-2b: engine-attribute apply through the Mac /config page. Needs the field names from the capture.\n- ST-2c: preset load, save and auto-save on a Mac. Needs the mirror ruling.\n- ST-2d: Mac restore of an uploaded settings backup, or a ruling that it stays out of scope.\n\nNo work needed: speaker apply already goes through POST /speakers (lanes/http/speakerprocessing.py). The Linux note in docs/protocol.md 3.6 stays.",
+        "no_commit": false,
+        "acceptance": {
+          "lines": [
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where the daemon reports platform Mac: a saved change is submitted through the daemon's /config, /matrix or /speakers form and no POST /restore is made",
+              "ruling": "",
+              "showed": ""
+            },
+            {
+              "line": "`scripts/gate.sh make check` passes",
+              "ruling": "",
+              "showed": ""
+            },
+            {
+              "line": "On the Mac (hqplayerd 6.3.2), a changed setting is still set after hqplayerd reloads, with no \"Could not reach HQPlayer to restore your settings\" message",
+              "ruling": "",
+              "showed": ""
+            }
+          ],
+          "paired": false,
+          "result_text": ""
+        },
+        "commits": 0,
+        "commits_unread": "",
+        "findings": {
+          "own": {
+            "refuted": 0,
+            "fixed": 0,
+            "survived": 0,
+            "open": 0,
+            "advisory": 0
+          },
+          "other_sprints": {
+            "refuted": 0,
+            "fixed": 0,
+            "survived": 0,
+            "open": 0,
+            "advisory": 0
+          }
+        }
+      }
+    ],
+    "sprint_findings": {
+      "refuted": 0,
+      "fixed": 0,
+      "survived": 0,
+      "open": 0,
+      "advisory": 0
+    },
+    "sent_back": {
+      "went_back": ["ST-2"],
+      "held": ["ST-2"]
+    },
+    "unreadable": []
+  },
+  "went_well": [
+    "ST-1 landed with every acceptance line passing and make check green.",
+    "The planner stopped on ST-2 instead of guessing the Mac form fields."
+  ],
+  "do_better": [
+    "ST-2 went into the sprint before the Mac facts it needed existed, so the sprint could not finish.",
+    "The agent probed LAN devices without asking while looking for the Mac.",
+    "The capture steps the agent wrote saved the whole Config form. That switched the Mac's output device and blanked the network backend."
+  ],
+  "change_next": [
+    {
+      "line": "A story that needs facts from a machine the agent can't reach is not taken into a sprint until those captures are in tests/support/fixtures/.",
+      "item": "BL-3"
+    },
+    {
+      "line": "A capture procedure for the owner never saves a daemon form. Before/after diffs use a setting changed outside the form, or the procedure names every field the save rewrites.",
+      "item": "BL-4"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "order": ["ST-2", "BL-1"],
+  "order": ["ST-2", "BL-1", "BL-3", "BL-4"],
   "items": [
     {
       "id": "BL-1",
@@ -17,6 +17,24 @@
     {
       "id": "BL-2",
       "name": "Settings read and save against HQPlayer Embedded on macOS, which serves no /backup/settings.zip (404) and has blank /backup and /restore pages: read and save through the /config, /matrix and /speakers forms when the archive is missing, and keep presets somewhere else",
+      "epic": "",
+      "done_when": [],
+      "outcome": "",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-3",
+      "name": "A story that needs facts from a machine the agent can't reach is not taken into a sprint until those captures are in tests/support/fixtures/.",
+      "epic": "",
+      "done_when": [],
+      "outcome": "",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-4",
+      "name": "A capture procedure for the owner never saves a daemon form. Before/after diffs use a setting changed outside the form, or the procedure names every field the save rewrites.",
       "epic": "",
       "done_when": [],
       "outcome": "",
