@@ -1,0 +1,75 @@
+{
+  "phase": "agile/sprints/1/sprint.json",
+  "story": "agile/stories/ST-1.json",
+  "trigger": "plan",
+  "discriminator": "build-b15b0250b624c635-3e017560",
+  "round": 1,
+  "base": "b15b0250b624c635",
+  "head": "b15b0250b624c635",
+  "base_id": "b15b0250b624c6352a8890bac62ed888a0b51449",
+  "head_id": "b15b0250b624c6352a8890bac62ed888a0b51449",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "hqptuner/config.py",
+      "line": 27,
+      "severity": "medium",
+      "claim": "The plan's Mac branch decides on GetInfo platform alone and reads the local ~/.hqplayer/. It never checks that the daemon is on HQPTuner's own machine, yet hqp_host is configurable and discovery picks LAN daemons. Config.same_machine_address (config.py:256) already names the local address, and the plan does not use it.",
+      "failure_scenario": "Case 1: HQPTuner runs on a Mac that has its own hqplayerd config and connects to a second Mac daemon on the LAN. Connect grounds readings.file_config from the wrong daemon's hqplayerd.xml. presetlane.migrate then imports the wrong daemon's cfgs into HQPTuner's preset store, which persists. Save, auto-save and the settings download also serve the wrong machine's config, and nothing reports an error. Case 2: HQPTuner runs in a container or on Linux against a Mac daemon. The visible 404 is replaced by a silent empty config. Saves then refuse with the no-running-config error, which blames the daemon's empty-backup bug. The plan's Notes accept case 2 as a degrade but do not cover case 1, which damages data.",
+      "ruling": "survived",
+      "convergent": false,
+      "base_id": "b15b0250b624c6352a8890bac62ed888a0b51449",
+      "head_id": "b15b0250b624c6352a8890bac62ed888a0b51449"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "docs/official/hqplayerd-readme.txt",
+      "line": 17,
+      "severity": "medium",
+      "claim": "The plan's Context says 'readme §1: config and library sit in ~/.hqplayer/'. The readme gives two locations for each file: '~/.hqplayer/hqplayerd.xml or /etc/hqplayer/hqplayerd.xml' (line 17), and the same for library.xml (line 23) and the key and auth files (lines 7-8, 20). The plan hard-codes ~/.hqplayer only, with no /etc/hqplayer fallback and no override (it drops the env var on purpose).",
+      "failure_scenario": "Suppose the macOS HQPlayer Embedded install keeps its config in /etc/hqplayer/, or runs under another account (for example as a launchd daemon with a root home). The builder then finds no hqplayerd.xml and returns an empty archive. The System tab shows empty engine settings, and acceptance line 4 fails. No Config value can fix it short of a code change, and the plan has no task that settles the location before implementation.",
+      "ruling": "survived",
+      "convergent": false,
+      "citation_missing": true,
+      "base_id": "b15b0250b624c6352a8890bac62ed888a0b51449",
+      "head_id": "b15b0250b624c6352a8890bac62ed888a0b51449"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "hqptuner/conf/engineconf.py",
+      "line": 169,
+      "severity": "medium",
+      "claim": "docs/protocol.md:92 records that when a named profile is active, the daemon's archive has no hqplayerd.xml. Its working config is a root <Profile>.xml, and running_config_name resolves that through the active label. The plan's builder emits only the on-disk hqplayerd.xml at the root, and no task deals with the named-profile-active state. Yet the plan claims the local source 'produces the same shape and no reader changes'.",
+      "failure_scenario": "A named profile is active on the Mac daemon. Outcome A: the daemon works from cfgs/<Profile>.xml and hqplayerd.xml on disk is absent. The builder then emits no root member, base_config_xml returns b\"\", file_config is empty, and saves refuse. Outcome B: hqplayerd.xml on disk is stale. running_config_name then picks it first (rule at line 169), and HQPTuner shows and saves the wrong config. Under either outcome the archive no longer matches what the daemon would serve, and no test covers this state.",
+      "ruling": "survived",
+      "convergent": false,
+      "base_id": "b15b0250b624c6352a8890bac62ed888a0b51449",
+      "head_id": "b15b0250b624c6352a8890bac62ed888a0b51449"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "hqptuner/api/routes/config.py",
+      "line": 279,
+      "severity": "medium",
+      "claim": "Task 3 sends PresetOps.backup, the settings-download source, through the Mac builder. The builder carries only hqplayerd.xml and cfgs/*.xml, but the route's contract says every daemon member is copied byte-for-byte 'so the archive still restores anywhere'.",
+      "failure_scenario": "A Mac user downloads a settings backup. The zip has no library.xml and no other data/ members, such as uploaded convolution impulse files, which the daemon's ~4.69 MB, 23-entry archive does carry. Nothing tells the user it is partial. Restoring it on another install loses those files.",
+      "ruling": "survived",
+      "convergent": false,
+      "base_id": "b15b0250b624c6352a8890bac62ed888a0b51449",
+      "head_id": "b15b0250b624c6352a8890bac62ed888a0b51449"
+    }
+  ]
+}
