@@ -1,5 +1,5 @@
 {
-  "order": ["BL-1"],
+  "order": ["BL-1", "BL-2"],
   "items": [
     {
       "id": "BL-1",
@@ -11,6 +11,15 @@
         "Against HQPlayer 6.2, which has no such attribute, HQPTuner writes none."
       ],
       "outcome": "HQPTuner reads and sets the HQPlayer 6.3 engine setting that keeps the HF cleanup filter off DSD sources when output is SDM",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-2",
+      "name": "Settings read and save against HQPlayer Embedded on macOS, which serves no /backup/settings.zip (404) and has blank /backup and /restore pages: read and save through the /config, /matrix and /speakers forms when the archive is missing, and keep presets somewhere else",
+      "epic": "",
+      "done_when": [],
+      "outcome": "",
       "requirements": [],
       "spine_decisions": []
     }
