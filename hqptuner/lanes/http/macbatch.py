@@ -1,7 +1,8 @@
-"""One persistent apply on a Mac daemon, split over the forms that carry it: ``/config``, then ``/matrix``.
+"""One persistent apply on a Mac daemon, split over the forms that carry it: ``/config``, ``/matrix``, profile verbs.
 
 Each form gets its own passes and its own wait for the daemon, and one report answers for all of them. The matrix fields
-go second, because the ``pipelines`` setting decides how many rows the ``/matrix`` page has.
+go second, because the ``pipelines`` setting decides how many rows the ``/matrix`` page has. The profile verbs go last,
+once whatever a post restarted has settled.
 """
 
 from __future__ import annotations
@@ -10,9 +11,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, override
 
 from hqptuner.conf.mac import matrixform
+from hqptuner.conf.matrixpayload import parse_delete
 from hqptuner.conf.matrixprofiles import MATRIX_PROFILE_DELETE, MATRIX_PROFILE_SAVE
 from hqptuner.lanes.http import macconfig
 from hqptuner.lanes.http.macmatrix import MatrixForm
+from hqptuner.lanes.http.macprofiles import DeleteForm, ProfileList
 from hqptuner.lanes.http.readback import FormRun, PassVerdict, Submitted, WriteForm, readback_keys
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
@@ -74,6 +77,7 @@ class Opening(WriteForm):
         self._asked = asked
         self.unsaved: dict[str, str] = {}
         self._source: matrixform.Source | None = None
+        self.profiles = ProfileList(frozenset())
 
     @property
     def source(self) -> matrixform.Source:
@@ -90,6 +94,7 @@ class Opening(WriteForm):
         # before the first post, because a /config post ends the profile the page shows
         page = await mgr.require_http().matrix_page()
         running = matrixform.running_of(xml, page, asked.playing)
+        self.profiles = ProfileList(page.profiles)
         self._source = matrixform.source_of(xml, running, asked.matrix, asked.verbs, asked.placeholders)
         self.unsaved = {} if asked.rest else await macconfig.unsaved_live(mgr, xml, asked.live)
         return Submitted({}, set(), posted=False)
@@ -118,12 +123,9 @@ class MacBatch:
         self._dropped = False
         self._replaced: list[ReplacedDevice] = []
         self._unfixable: dict[str, UnfixableDevice] = {}
-        # a staged matrix field or verb is not landed until a form has answered for it
-        self._diff: Diff = {
-            key: {"want": value, "got": None}
-            for name, value in {**asked.matrix, **asked.verbs}.items()
-            for key in readback_keys([name])
-        }
+        self._diff: Diff = {}
+        #: The staged matrix fields and verbs no form has answered for yet.
+        self._open = {**asked.matrix, **asked.verbs}
 
     async def run(self) -> FormRun:
         """Send every form the apply needs; the verdict is None when nothing at all got through."""
@@ -133,6 +135,9 @@ class MacBatch:
         await self._send_all()
         if self._dropped and not self._posted:
             return FormRun(None, self._attempts)
+        for name, value in self._open.items():
+            for key in readback_keys([name]):
+                self._diff.setdefault(key, {"want": value, "got": None})
         verdict = PassVerdict(
             self._diff, self._unfixable, repeatable=False, posted=self._posted, replaced=self._replaced
         )
@@ -148,6 +153,15 @@ class MacBatch:
             await self._send(self._asked.config_form(config), ())
         if self._asked.matrix:
             await self._send(MatrixForm(opening.source), self._asked.matrix)
+        await self._send_verbs(opening)
+
+    async def _send_verbs(self, opening: Opening) -> None:
+        if self._posted:
+            opening.profiles.posted()
+        delete = self._asked.verbs.get(MATRIX_PROFILE_DELETE)
+        if delete is not None:
+            name, _ = parse_delete(delete)
+            await self._send(DeleteForm(opening.source, opening.profiles, name), [MATRIX_PROFILE_DELETE])
 
     async def _send(self, form: WriteForm, answers_for: Collection[str]) -> None:
         """Run one form, and take its verdict as the answer for the staged fields it ``answers_for``."""
@@ -158,8 +172,8 @@ class MacBatch:
         if ran.verdict is None:
             self._dropped = True
             return
-        for key in readback_keys(answers_for):
-            self._diff.pop(key, None)
+        for name in answers_for:
+            self._open.pop(name, None)
         self._diff |= ran.verdict.diff
         self._unfixable |= ran.verdict.unfixable
         self._replaced += ran.verdict.replaced

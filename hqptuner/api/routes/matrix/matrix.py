@@ -17,8 +17,9 @@ from hqptuner.api.deps import Cfg, HttpMgr, Mgr
 from hqptuner.api.errors import ControlFailedError, ErrorBody, InvalidInputError, refuse
 from hqptuner.conf.httpforms import FormField, MatrixRow, ProfileSelect, SpeakersForm
 from hqptuner.conf.matrixprofiles import MATRIX_PROFILES, StoredProfile
+from hqptuner.core.manager import ConnectionManager
 from hqptuner.engine.controlerrors import ControlError
-from hqptuner.lanes import matrixlane
+from hqptuner.lanes import archivesource, matrixlane
 from hqptuner.lanes.http import speakerprocessing
 from hqptuner.lanes.http.speakerprocessing import SpeakerApplyResult
 from hqptuner.lanes.matrixlane import MatrixProfileSwitch, UnknownProfileError
@@ -99,6 +100,20 @@ def _parse_file_profiles(raw: str) -> dict[str, StoredProfile]:
     return {k: v for k, v in parsed.items() if isinstance(k, str) and _is_stored_profile(v)}
 
 
+def _file_profiles(manager: ConnectionManager) -> dict[str, StoredProfile]:
+    """Return the config file's saved profiles, less the ones a Mac daemon no longer has.
+
+    A Mac daemon deletes a profile from memory and its file keeps it, so there the daemon's own list says which are
+    left. An empty list may only be a restart, so then it is the deletes that were proven that are left out.
+    """
+    readings = manager.readings
+    stored = _parse_file_profiles((readings.file_config or {}).get(MATRIX_PROFILES) or "")
+    if not archivesource.is_mac(readings.info):
+        return stored
+    kept = set(readings.matrix_profiles or stored.keys() - readings.deleted_matrix_profiles)
+    return {name: profile for name, profile in stored.items() if name in kept}
+
+
 @router.get("/matrix")
 def matrix(manager: HttpMgr) -> deps.Snapshot[MatrixReport]:
     """Return the Matrix tab's read model: the /matrix form plus the live, file-saved, and per-preset profile lists.
@@ -122,7 +137,7 @@ def matrix(manager: HttpMgr) -> deps.Snapshot[MatrixReport]:
             active=form["active"],
             live_profiles=manager.readings.matrix_profiles or [],
             live_active=(manager.readings.state or {}).get("matrix_profile", ""),
-            file_profiles=_parse_file_profiles((manager.readings.file_config or {}).get(MATRIX_PROFILES) or ""),
+            file_profiles=_file_profiles(manager),
             # each stored preset's profile names — the save/delete target pickers'
             # read model, computed from the store at request time (pure filesystem)
             preset_profiles=manager.presetops.preset_profiles(),

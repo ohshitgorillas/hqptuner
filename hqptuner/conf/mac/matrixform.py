@@ -46,12 +46,14 @@ def is_matrix_field(field: str) -> bool:
 class MatrixPage:
     """The ``/matrix`` form as the page renders it: its value controls, and the names of its file inputs.
 
-    ``active`` is the profile whose matrix the page shows, as its "Active" label names it.
+    ``active`` is the profile whose matrix the page shows, as its "Active" label names it, and ``profiles`` the saved
+    ones it lists.
     """
 
     controls: dict[str, PageControl]
     file_inputs: tuple[str, ...]
     active: str
+    profiles: frozenset[str]
 
     @property
     def shows_profile(self) -> bool:
@@ -90,7 +92,9 @@ def parse_page(html: str) -> MatrixPage:
     controls = macform.page_controls(html)
     files = tuple(name for name, control in controls.items() if control.kind == _FILE)
     values = {name: control for name, control in controls.items() if name not in files}
-    return MatrixPage(values, files, parse_matrix_form(html)["active"])
+    form = parse_matrix_form(html)
+    listed = form["profiles"]["options"] if form["profiles"] else []
+    return MatrixPage(values, files, form["active"], frozenset(option["value"] for option in listed) - {""})
 
 
 @dataclass(frozen=True)
@@ -104,9 +108,12 @@ class Filled:
     rows: list[Row]
     unsent: frozenset[str]
 
-    def body(self, page: MatrixPage) -> dict[str, str]:
-        """Return the whole form as a browser submits it; a control with no value of its own keeps what it renders."""
-        values = {MATRIX_PAGE_NAME[name]: value for name, value in self.values.items()}
+    def body(self, page: MatrixPage, profile: str = "") -> dict[str, str]:
+        """Return the whole form as a browser submits it; a control with no value of its own keeps what it renders.
+
+        ``profile`` is the name a profile verb is for.
+        """
+        values = {MATRIX_PAGE_NAME[name]: value for name, value in self.values.items()} | {"profile": profile}
         for at, row in enumerate(self.rows):
             values |= {f"{column}_{at}": row[column] for column in COLUMNS}
         return macform.body(page.controls, values)

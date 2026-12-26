@@ -1,6 +1,6 @@
 """The ``/matrix`` pages and config files a test writes out for a Mac daemon.
 
-Both are built by plain substitution into the captures: a page's pipeline table and "Active" label, and a
+Both are built by plain substitution into the captures: a page's pipeline table, profile list and "Active" label, and a
 file's ``<matrix>`` element. Nothing here is read back by the code under test's own parsers.
 """
 
@@ -12,6 +12,7 @@ from fake_mac_http import BEFORE_XML, MATRIX_PAGE
 
 Row = dict[str, str]
 
+_LISTED = re.compile(r'(<option value="">\[Default\]</option>\n).*?(</datalist>)', re.DOTALL)
 _TABLE_ROW = re.compile(r"<tr>\n<td>\d+</td>.*?</tr>\n", re.DOTALL)
 
 
@@ -82,6 +83,12 @@ def matrix_page(*rows: Row, page: str = MATRIX_PAGE, active: str = "[Default]") 
         tail = page[[m.end() for m in _TABLE_ROW.finditer(page)][-1] :]
         page = head + "".join(_page_row(i, shown) for i, shown in enumerate(rows)) + tail
     return page.replace("<b>Active: </b>[Default]", f"<b>Active: </b>{active}")
+
+
+def listing(*names: str, page: str = MATRIX_PAGE) -> str:
+    """``page`` with these profiles in its list, the unnamed default apart."""
+    options = "".join(f'<option value="{name}">{name}</option>\n' for name in names)
+    return _LISTED.sub(lambda m: m.group(1) + options + m.group(2), page)
 
 
 def ticked(name: str, page: str = MATRIX_PAGE) -> str:

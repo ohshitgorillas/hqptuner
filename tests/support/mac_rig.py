@@ -23,6 +23,7 @@ class MacRig:
     daemon: MacDaemon
     #: Start another manager on the same daemon and the same state directories, as a restarted HQPTuner.
     restart: Callable[[], Awaitable[ConnectionManager]]
+    audit_log: Path
 
 
 @dataclass(frozen=True)
@@ -82,9 +83,15 @@ def start_mac(
             serve(mac, served)
             port, _, _ = await daemon(_platform=platform, **matrix.control)
 
+            audit_log = tmp_path / "audit.jsonl"
+
             async def run() -> ConnectionManager:
                 manager = await start_manager(
-                    mac.port, hqp_control_port=port, hqp_config_dir=config_file.parent, alarm_threshold=matrix.window
+                    mac.port,
+                    hqp_control_port=port,
+                    hqp_config_dir=config_file.parent,
+                    alarm_threshold=matrix.window,
+                    debug_log=audit_log,
                 )
                 if not matrix.keeps_live:
                     # nothing live is carried, so what is posted is the file and the staged edits alone
@@ -92,7 +99,7 @@ def start_mac(
                     manager.readings.state = None if playing is None else {"matrix_profile": playing}
                 return manager
 
-            rig = MacRig(await run(), mac, run)
+            rig = MacRig(await run(), mac, run, audit_log)
             mac.since = clock.monotonic()
             return rig
 

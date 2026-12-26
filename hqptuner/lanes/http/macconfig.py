@@ -11,9 +11,7 @@ import logging
 from functools import partial
 from typing import TYPE_CHECKING, override
 
-import httpx
-
-from hqptuner.conf import engineconf, httpauth, presetzip
+from hqptuner.conf import engineconf, presetzip
 from hqptuner.conf.mac import macform, outputdevice
 from hqptuner.lanes import settle
 from hqptuner.lanes.http import devices
@@ -36,21 +34,6 @@ def running_config(backup: bytes) -> bytes:
     if not xml.strip():
         raise presetzip.NoWorkingConfigError(archive=engineconf.archive_summary(backup))
     return xml
-
-
-async def _reread_page(mgr: ConnectionManager) -> ConfigForm | None:
-    """Read the ``/config`` page once, or None while the daemon is mid-restart.
-
-    It answered this apply before the post, so a refusal here is the restart and no verdict on the password.
-    """
-    http = mgr.require_http()
-    try:
-        return await http.get_config()
-    except httpauth.AuthRefused:
-        http.retract_refusal()
-    except httpx.HTTPError as exc:
-        log.debug("the /config page did not answer after the post: %s", exc)
-    return None
 
 
 def _device_name(form: ConfigForm | None, field: str, value: str, identity: outputdevice.Identity) -> str:
@@ -158,7 +141,7 @@ class MacForm(WriteForm):
             return True
         if xml == sent.before or any(values["got"] is None for values in lost.values()):
             return False
-        return devices.unlisted(await _reread_page(mgr), lost).keys() == lost.keys()
+        return devices.unlisted(await settle.reread(mgr, mgr.require_http().get_config()), lost).keys() == lost.keys()
 
     @override
     async def judge(self, mgr: ConnectionManager, sent: Submitted, xml: bytes) -> PassVerdict:

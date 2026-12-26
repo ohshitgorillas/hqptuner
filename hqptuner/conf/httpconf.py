@@ -294,16 +294,18 @@ class HttpConfigClient:
         """GET /matrix — the form's own controls, which a whole-form write starts from."""
         return matrixform.parse_page((await self._get("/matrix")).text)
 
-    async def post_matrix(self, fields: dict[str, str], file_inputs: Sequence[str]) -> None:
+    async def post_matrix(self, fields: dict[str, str], file_inputs: Sequence[str], action: str = "") -> None:
         """POST /matrix — the complete form, multipart, which the daemon writes to its config at once.
 
+        ``action`` is a profile verb, ``save`` or ``delete``, which goes to its own route with the name in ``profile``.
         Each of the page's ``file_inputs`` goes as an empty file part. A urlencoded body, or a partial form, is ignored
         under a 200 (docs/matrix-spec.md), so only a readback proves the write.
         """
-        await self._post("/matrix", data=fields, files=[(name, ("", b"", _OCTETS)) for name in file_inputs])
+        path = f"/matrix/{action}" if action else "/matrix"
+        await self._post(path, data=fields, files=[(name, ("", b"", _OCTETS)) for name in file_inputs])
 
-    # No profile CRUD on this lane. save/delete are staged ``<matrix_profile>``
-    # config edits and load rides 4321 ``MatrixSetProfile``.
+    # Off a Mac, no profile CRUD rides this form: save/delete are staged ``<matrix_profile>``
+    # config edits on the restore lane. Load rides 4321 ``MatrixSetProfile`` everywhere.
 
     async def get_speakers(self) -> SpeakersForm:
         """GET /speakers — the multi-channel speaker-processing form (readme §1.9).
