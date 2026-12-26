@@ -13,13 +13,18 @@ from hqptuner.conf import presetconf
 from hqptuner.conf.matrixprofiles import MATRIX_PROFILE_DELETE, MATRIX_PROFILE_SAVE, MATRIX_PROFILES
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Collection
 
 # A staged edit whose readback lives under a DIFFERENT key: the profile verbs are
 # write-only commands, and what proves one landed is the profile list they edit.
 _PROVEN_BY = {MATRIX_PROFILE_SAVE: MATRIX_PROFILES, MATRIX_PROFILE_DELETE: MATRIX_PROFILES}
 
 Diff = dict[str, dict[str, str | None]]
+
+
+def readback_keys(edits: Collection[str]) -> set[str]:
+    """Return the keys that prove ``edits``: each field's own, or the one a write-only verb is proven by."""
+    return {_PROVEN_BY.get(field, field) for field in edits}
 
 
 def verified_keys(merged: dict[str, str], intended: dict[str, str]) -> set[str]:
@@ -36,7 +41,7 @@ def verified_keys(merged: dict[str, str], intended: dict[str, str]) -> set[str]:
     edits are the contract; the rest of the file is not this apply's business.
     """
     keys = {k for k in merged if k in intended}
-    return keys | {_PROVEN_BY[k] for k in merged if k in _PROVEN_BY}
+    return keys | readback_keys([k for k in merged if k in _PROVEN_BY])
 
 
 def _same_text(_field: str, want: str | None, got: str | None) -> bool:
@@ -49,12 +54,18 @@ class Submitted:
 
     ``read`` turns a config read back into the fields ``intended`` is written in. ``same`` says whether a field's wanted
     value and the one read back are the same setting.
+
+    ``unsent`` are the keys this pass had no way to send, so nothing waits for them to land, and ``once`` those another
+    pass would send no differently. ``posted`` says whether anything was sent at all.
     """
 
     intended: dict[str, str]
     keys: set[str]
     read: Callable[[bytes], dict[str, str]] = presetconf.read_config
     same: Callable[[str, str | None, str | None], bool] = _same_text
+    unsent: frozenset[str] = frozenset()
+    once: frozenset[str] = frozenset()
+    posted: bool = True
 
     def diff(self, realized: dict[str, str]) -> Diff:
         """Return the fields where the running config didn't match what the apply intended."""
@@ -63,6 +74,14 @@ class Submitted:
             for k in self.keys
             if not self.same(k, self.intended.get(k), realized.get(k))
         }
+
+    def landed(self, realized: dict[str, str]) -> bool:
+        """Whether everything this pass sent is in the config read back."""
+        return self.diff(realized).keys() <= self.unsent
+
+    def repeatable(self, diff: Diff) -> bool:
+        """Whether another pass could change any of ``diff``."""
+        return not diff.keys() <= self.unsent | self.once
 
 
 @dataclass(frozen=True)
@@ -75,12 +94,17 @@ class UnfixableDevice:
 
 @dataclass(frozen=True)
 class PassVerdict:
-    """One judged pass: what diverged, and the gone endpoints, by field, that make the divergence final."""
+    """One judged pass: what diverged, and the gone endpoints, by field, that make the divergence final.
+
+    ``repeatable`` says whether another pass could change any of it, and ``posted`` whether this one sent anything.
+    """
 
     diff: Diff
     unfixable: dict[str, UnfixableDevice]
+    repeatable: bool
+    posted: bool
 
     @property
     def final(self) -> bool:
-        """Whether another pass could not change the answer: converged, or an endpoint is gone."""
-        return not self.diff or bool(self.unfixable)
+        """Whether another pass could not change the answer: nothing left it could fix, or an endpoint is gone."""
+        return not self.repeatable or bool(self.unfixable)

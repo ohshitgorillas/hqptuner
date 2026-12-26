@@ -221,7 +221,7 @@ async def _outcome(
     """Answer for the passes that ran: the last judged one decides, and none judged means none got through."""
     if verdict is None:
         raise RestoreWriteFailedError(passes=_PERSIST_RETRIES + 1)
-    if verdict.final:
+    if verdict.final and verdict.posted:
         # the restore restarted the daemon and `verify` proves only that the
         # 8088 lane serves the new config; the 4321 control connection is still
         # the dead one, so wait for the reconnect before answering the user
@@ -255,11 +255,12 @@ async def _judge(mgr: ConnectionManager, sent: Submitted, attempt: int) -> PassV
     voltrace.observe(mgr, "apply_realized", voltrace.subset(realized))
     diff = sent.diff(realized)
     if not diff:
-        return PassVerdict(diff, {})
+        return PassVerdict(diff, {}, repeatable=False, posted=sent.posted)
     # the diff is the whole diagnosis of an unconverged apply, and the UI has room
     # for field names but not for want/got pairs — so it goes to the log too
     log.warning("apply pass %d did not converge: %s", attempt, diff)
-    return PassVerdict(diff, await _unfixable_devices(mgr, diff))
+    gone = await _unfixable_devices(mgr, diff)
+    return PassVerdict(diff, gone, repeatable=sent.repeatable(diff), posted=sent.posted)
 
 
 @dataclass(frozen=True)
@@ -288,7 +289,7 @@ def _plan(
     # already dropped it (profiles do not follow the listener across presets)
     active_profile = "" if switch is not None else _active_profile(mgr, edits)
     carried = mgr.presetops.parked_filter_members() if carried is None else carried
-    form = macconfig.MacForm(merged) if archivesource.is_mac(mgr.readings.info) else None
+    form = macconfig.MacForm(edits, merged) if archivesource.is_mac(mgr.readings.info) else None
     return _Write(merged, active_profile, carried, form)
 
 
@@ -354,7 +355,7 @@ async def verify(mgr: ConnectionManager, sent: Submitted) -> dict[str, str]:
             return None
         mgr.readings.file_config = presetconf.read_config(xml)  # fresh file truth for the lossy-form fields
         realized = sent.read(xml)
-        return None if sent.diff(realized) else realized
+        return realized if sent.landed(realized) else None
 
     # the restore just restarted the daemon: nothing has landed yet, so spend the
     # first interval waiting rather than on a read that cannot succeed

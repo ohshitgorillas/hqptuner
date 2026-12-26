@@ -110,6 +110,28 @@ def output_devices(fields: Mapping[str, str]) -> dict[str, str]:
     return {name: fields[name] for name in names if fields.get(name, "") not in _NO_DEVICE}
 
 
+def not_carried(page: Mapping[str, PageControl], edits: Mapping[str, str]) -> frozenset[str]:
+    """Return the staged edits the form on ``page`` cannot say.
+
+    Those are a field it has no control for, and ``volume_fixed`` at -6 dB, which its one box would set to
+    another level.
+    """
+    return frozenset(
+        field
+        for field, value in edits.items()
+        if field not in page or (field == VOLUME_FIXED and value == VOLUME_FIXED_LOW)
+    )
+
+
+def said_once(running: Mapping[str, str], intended: Mapping[str, str]) -> frozenset[str]:
+    """Return ``volume_fixed`` where its box cannot say which level is meant, so posting it again says nothing new.
+
+    That is so when either the file or the apply has it at -6 dB and the apply wants it on.
+    """
+    levels = (running.get(VOLUME_FIXED), intended.get(VOLUME_FIXED))
+    return frozenset({VOLUME_FIXED} if VOLUME_FIXED_LOW in levels and _is_on(levels[1]) else ())
+
+
 def _is_on(value: str | None) -> bool:
     return value is not None and value not in _OFF
 
