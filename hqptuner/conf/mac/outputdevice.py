@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from hqptuner.conf import presetconf
 from hqptuner.conf.mac.macform import COREAUDIO_DEVICE
-from hqptuner.conf.xmledit import find_element, get_attr
+from hqptuner.conf.xmledit import drop_attr, find_element, get_attr, set_attr, splice
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -22,6 +22,8 @@ _ELEMENTS: dict[str, tuple[str, tuple[str, ...]]] = {
     COREAUDIO_DEVICE: ("coreaudio", ("device", _NAME)),
     presetconf.NET_DEVICE: ("network", ("address", "device", _NAME)),
 }
+#: The page fields that name an output device.
+FIELDS = tuple(_ELEMENTS)
 
 #: One device as the config file says it: its element's identifying attributes, the ones it sets.
 Identity = dict[str, str]
@@ -37,6 +39,19 @@ def read_identity(xml: bytes, field: str) -> Identity:
     return {attribute: value for attribute, value in found.items() if value is not None}
 
 
+def write_identity(xml: bytes, field: str, identity: Mapping[str, str]) -> bytes:
+    """Return ``xml`` naming ``identity`` as the device of ``field``, an attribute it lacks taken off the element."""
+    tag, attributes = _ELEMENTS[field]
+    element = find_element(xml, tag)
+    if element is None:
+        return xml
+    opened = element.group(0)
+    for attribute in attributes:
+        value = identity.get(attribute)
+        opened = drop_attr(opened, attribute) if value is None else set_attr(opened, attribute, value)
+    return splice(xml, element.span(), opened)
+
+
 def picked_identity(field: str, value: str, label: str) -> Identity:
     """Return the identity of a device picked on the page: the option's ``value``, and its ``label`` as the name."""
     named = {_NAME: label} if label else {}
@@ -49,3 +64,11 @@ def picked_identity(field: str, value: str, label: str) -> Identity:
 def name_of(identity: Mapping[str, str]) -> str:
     """Return the device's name without the trailing spaces the daemon stores it with, empty when it has none."""
     return identity.get(_NAME, "").rstrip()
+
+
+def same_device(one: Mapping[str, str], other: Mapping[str, str]) -> bool:
+    """Whether two identities are one device: by name where both have one, else by everything but the name."""
+    names = (name_of(one), name_of(other))
+    if all(names):
+        return names[0] == names[1]
+    return {**one, _NAME: ""} == {**other, _NAME: ""}

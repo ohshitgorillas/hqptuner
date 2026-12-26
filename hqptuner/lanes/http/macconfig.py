@@ -22,6 +22,7 @@ from hqptuner.lanes.http.readback import PassVerdict, ReplacedDevice, Submitted,
 if TYPE_CHECKING:  # avoid a circular import at runtime
     from hqptuner.conf.httpforms import ConfigForm
     from hqptuner.core.manager import ConnectionManager
+    from hqptuner.lanes.http.readback import Diff
 
 log = logging.getLogger(__name__)
 
@@ -92,6 +93,7 @@ class MacForm:
         self._merged = merged
         self._held: dict[str, str] | None = None
         self._devices: dict[str, devices.WantedDevice] = {}
+        self._configured: dict[str, outputdevice.Identity] = {}
 
     async def submit(self, mgr: ConnectionManager, backup: bytes, *, mark: settle.Mark | None) -> Submitted:
         """Post the running config with the merged fields applied as the whole form; return what it should produce.
@@ -110,6 +112,7 @@ class MacForm:
         if self._held is None:
             self._held = self._to_hold(running, intended)
             self._devices = _wanted_devices(mgr.readings.config_form, xml, running, intended)
+            self._configured = {field: outputdevice.read_identity(xml, field) for field in self._devices}
         intended.update(self._held)
         kept = {name: running.get(name, "") for name in absent & {macform.VOLUME_FIXED}}
         await settle.submit_config(mgr, macform.body(page, {**intended, **kept}), mark=mark)
@@ -145,6 +148,8 @@ class MacForm:
 
         A device the page does not list, with another in its place, is set apart as replaced. One with nothing in its
         place gave the user nothing to take, and stays a divergence.
+
+        Either way the presets are told which device to go on naming (``PreferredDevices``).
         """
         realized = sent.read(xml) if xml else {}
         diff = sent.diff(realized)
@@ -153,6 +158,7 @@ class MacForm:
         replaced = [self._replaced(mgr, xml, field, realized[field]) for field in sorted(taken)]
         rest = {field: values for field, values in diff.items() if field not in taken}
         gone = {field: device for field, device in gone.items() if field not in taken}
+        self._record_devices(mgr, xml, diff, applied=not rest)
         return PassVerdict(rest, gone, repeatable=sent.repeatable(rest), posted=sent.posted, replaced=replaced)
 
     def _replaced(self, mgr: ConnectionManager, xml: bytes, field: str, value: str) -> ReplacedDevice:
@@ -162,3 +168,18 @@ class MacForm:
         device = ReplacedDevice(field, self._devices[field].name, in_use)
         log.warning("HQPlayer replaced the output device it does not list: %s", device)
         return device
+
+    def _record_devices(self, mgr: ConnectionManager, xml: bytes, diff: Diff, *, applied: bool) -> None:
+        """Record, for each device the apply holds, the one ``xml`` names now and the one a preset should name.
+
+        A device the user staged is theirs once it landed or the apply did. A failed apply that lost it leaves the
+        preset the device configured before.
+        """
+        for field, wanted in self._devices.items():
+            in_use = outputdevice.read_identity(xml, field)
+            if not in_use:
+                continue
+            landed = field not in diff
+            chosen = field in self._edits and (landed or applied)
+            kept = wanted.identity if chosen or field not in self._edits else self._configured[field]
+            mgr.presetops.devices.record(field, wanted=in_use if landed else kept, in_use=in_use, chosen=chosen)
