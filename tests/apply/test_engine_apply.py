@@ -1,6 +1,6 @@
 """Behavior of the hardware-accel engine write path (backup → edit → restore),
 verified through the manager's public API against the faithful fake daemon. The
-four engine attributes are file-only (no /config field, no live setter), so the
+engine attributes are file-only off a Mac (no /config field, no live setter), so the
 observable contract is: after an apply, a fresh read reflects the new value and
 unrelated engine settings survive."""
 

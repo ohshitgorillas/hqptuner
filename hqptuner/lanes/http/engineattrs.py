@@ -7,21 +7,27 @@ the daemon's self-restart. The connection manager owns reachability and
 polling, not this lane's retry loop.
 
 The hardware-acceleration attributes (``cuda``, ``multicore``, ``ecores``,
-``nblocks``, ``cuda_dev``, ``cuda_cdev``) have no ``/config`` form field and no
-Control API setter, so this is their only write path (manual §1.2). The restore
-restarts the daemon and interrupts playback; nothing here or above refuses
+``lpcores``, ``nblocks``, ``cuda_dev``, ``cuda_cdev``) have no Control API setter,
+so this is their only write path (manual §1.2). A Mac daemon serves no
+``/restore``, and its ``/config`` form has a field for each but the three
+``cuda`` ones, so there the whole form is posted instead (``macconfig``). Either
+write restarts the daemon and interrupts playback; nothing here or above refuses
 it for that reason — the user decides when.
 """
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from hqptuner.conf import engineconf, presetconf
-from hqptuner.lanes import presetfields, settle
+from hqptuner.lanes import archivesource, presetfields, settle
+from hqptuner.lanes.http import macconfig
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
+    from collections.abc import Callable
+
     from hqptuner.core.manager import ConnectionManager
 
 # readback window after the restore, before reporting the apply unconfirmed —
@@ -42,15 +48,15 @@ class EngineVerification:
 
 @dataclass(frozen=True)
 class EngineAttrsResult:
-    """An engine-attribute restore: its readback, the archive members edited, and the size of the backup it edited."""
+    """An engine-attribute write: its readback, the config members edited, and the size of the backup it began from."""
 
     verified: EngineVerification
     members: list[str]
     backup_bytes: int
 
 
-async def verify(mgr: ConnectionManager, overrides: dict[str, str]) -> EngineVerification:
-    """Poll a fresh backup until every override is reflected in its base config's ``<engine>`` tag, or the window ends.
+async def verify(mgr: ConnectionManager, landed: Callable[[bytes], bool]) -> EngineVerification:
+    """Poll a fresh backup until ``landed`` says its base config holds what was written, or the window ends.
 
     Returns the last-read attributes either way, so a caller can report what actually landed.
     """
@@ -59,16 +65,16 @@ async def verify(mgr: ConnectionManager, overrides: dict[str, str]) -> EngineVer
     async def probe() -> dict[str, str] | None:
         nonlocal got
         fresh = await settle.fresh_backup(mgr)
-        try:
-            xml = None if fresh is None else engineconf.base_config_xml(fresh, mgr.readings.active_config)
-        except engineconf.UnreadableArchiveError:
-            xml = None
-        if xml is None:
+        xml = b""
+        if fresh is not None:
+            with contextlib.suppress(engineconf.UnreadableArchiveError):
+                xml = engineconf.base_config_xml(fresh, mgr.readings.active_config)
+        if not xml:
             return None
         got = engineconf.read_engine_attrs(xml)
-        return got if all(got.get(key) == want for key, want in overrides.items()) else None
+        return got if landed(xml) else None
 
-    # the restore just restarted the daemon — spend the first interval waiting
+    # the write just restarted the daemon — spend the first interval waiting
     await mgr.clock.sleep(_VERIFY_INTERVAL)
     applied = await settle.poll_until(mgr, probe, interval=_VERIFY_INTERVAL, deadline=_VERIFY_WINDOW)
     return EngineVerification(applied=applied is not None, engine=got)
@@ -89,6 +95,32 @@ def _with_carried_live_fields(mgr: ConnectionManager, backup: bytes, active: str
     return engineconf.rewrite_zip(backup, {member: presetconf.apply_edits(working, stored)})
 
 
+def _holds(attrs: dict[str, str], overrides: dict[str, str]) -> bool:
+    return all(attrs.get(key) == want for key, want in overrides.items())
+
+
+async def _apply_form(mgr: ConnectionManager, backup: bytes, overrides: dict[str, str]) -> EngineAttrsResult:
+    """Post ``overrides`` on a Mac daemon's whole ``/config`` form, which reaches the running config and no preset.
+
+    The form has no field for the ``cuda`` attributes, yet the hardware card sends them on every apply: one holds when
+    the file already says it, or leaves the attribute out and the override is what the daemon then runs on.
+    """
+    cuda = {key: value for key, value in overrides.items() if key in engineconf.CUDA_DEFAULTS}
+    on_form = {key: value for key, value in overrides.items() if key not in cuda}
+    form = macconfig.MacForm(on_form, {**presetfields.carried_live_fields(mgr), **on_form})
+    mark = settle.mark_connect(mgr)
+    sent = await form.submit(mgr, backup, mark=mark)
+
+    def landed(xml: bytes) -> bool:
+        attrs = {**engineconf.CUDA_DEFAULTS, **engineconf.read_engine_attrs(xml)}
+        return not sent.diff(sent.read(xml)) and _holds(attrs, cuda)
+
+    verified = await verify(mgr, landed)
+    if sent.posted:
+        await settle.await_ready(mgr, mark)
+    return EngineAttrsResult(verified=verified, members=[archivesource.WORKING_CONFIG], backup_bytes=len(backup))
+
+
 async def apply(
     mgr: ConnectionManager,
     backup: bytes,
@@ -97,12 +129,14 @@ async def apply(
     *,
     all_presets: bool,
 ) -> EngineAttrsResult:
-    """Edit ``overrides`` into ``backup``'s ``<engine>`` tags and restore it.
+    """Edit ``overrides`` into ``backup``'s ``<engine>`` tags and restore it, or post them on a Mac daemon's form.
 
     ``all_presets`` edits every snapshot in the archive; otherwise just the base
     config plus the active preset's snapshot. Raises ``httpx.HTTPError`` if the
-    restore itself fails; the caller decides how to report that.
+    write itself fails; the caller decides how to report that.
     """
+    if archivesource.is_mac(mgr.readings.info):
+        return await _apply_form(mgr, backup, overrides)
     # under auto-save the active preset's data/cfgs mirror catches up on any
     # restore that happens anyway — swap in the store's copy before editing, so
     # the overrides land on the auto-saved state rather than a stale mirror
@@ -114,7 +148,7 @@ async def apply(
     modified = engineconf.edit_config_zip(backup, members, overrides)
     mark = settle.mark_connect(mgr)
     await settle.restore(mgr, modified, mark=mark, scope="system")
-    verified = await verify(mgr, overrides)
+    verified = await verify(mgr, lambda xml: _holds(engineconf.read_engine_attrs(xml), overrides))
     # `verify` reads the 8088 lane back and cannot speak for the 4321 control connection,
     # which is still the dead one the restart left behind. After it rather than before,
     # so verify's own window is unchanged and this only adds the lane it cannot see.
