@@ -9,10 +9,10 @@ from collections.abc import Awaitable
 
 import pytest
 from fake_mac_http import AFTER_XML, BEFORE_XML, CONFIG_PAGE
+from mac_rig import MacRig, StartMac, saved
 
 from hqptuner.core.manager import ConnectionManager
 from hqptuner.presets import presetlane
-from mac_config.conftest import MacRig, StartMac, saved
 
 SWAPPED = saved(AFTER_XML, auto_family="1")
 #: Another device of the page's list, as the daemon saves it once picked.

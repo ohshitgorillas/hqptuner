@@ -2,11 +2,11 @@
 
 import pytest
 from fake_mac_http import BEFORE_XML
+from mac_rig import StartMac, saved
 
 from hqptuner.lanes.http import restore
 from hqptuner.lanes.http.readback import Diff
 from hqptuner.lanes.http.restore import RestoreConverged, RestoreOutcome, RestoreResult, RestoreUnconverged
-from mac_config.conftest import StartMac, saved
 
 PINNED = saved(BEFORE_XML, auto_family="1")
 #: Fixed volume at -6 dB, a level the page's one box cannot say.
@@ -24,12 +24,6 @@ def _diff(result: RestoreResult) -> Diff | None:
 @pytest.mark.parametrize(
     ("staged", "before", "written", "diff"),
     [
-        (
-            {"quick_pause": "1", "matrix_enabled": "1"},
-            BEFORE_XML,
-            saved(PINNED, quick_pause="1"),
-            {"matrix_enabled": {"want": "1", "got": None}},
-        ),
         (
             {"quick_pause": "1", "alsa_bits": "24"},
             BEFORE_XML,
@@ -52,7 +46,6 @@ def _diff(result: RestoreResult) -> Diff | None:
         ({"quick_pause": "1", "volume_fixed": "2"}, LOW, saved(LOW_PINNED, quick_pause="1"), {}),
     ],
     ids=[
-        "matrix field",
         "alsa field",
         "fixed volume at -6 dB",
         "fixed volume at -3 dB over a stored -6 dB",
@@ -71,11 +64,11 @@ async def test_mac_form_absent_edits_are_the_ones_reported_after_a_single_post(
 @pytest.mark.parametrize(
     ("staged", "posts"),
     [
-        ({"matrix_enabled": "1"}, []),
+        ({"alsa_bits": "24"}, []),
         ({"volume_fixed": "2"}, []),
-        ({"matrix_enabled": "1", "quick_pause": "1"}, ["/config"]),
+        ({"alsa_bits": "24", "quick_pause": "1"}, ["/config"]),
     ],
-    ids=["matrix field alone", "fixed volume at -6 dB alone", "beside a field the form has"],
+    ids=["alsa field alone", "fixed volume at -6 dB alone", "beside a field the form has"],
 )
 async def test_mac_form_absent_edits_alone_send_no_post(
     start_mac: StartMac, staged: dict[str, str], posts: list[str]
@@ -99,7 +92,7 @@ async def test_mac_form_absent_edit_alone_is_judged_against_the_file_as_it_stand
 
 @pytest.mark.parametrize(
     ("staged", "reconnects"),
-    [({"matrix_enabled": "1"}, 0), ({"quick_pause": "1"}, 1)],
+    [({"alsa_bits": "24"}, 0), ({"quick_pause": "1"}, 1)],
     ids=["nothing posted", "posted"],
 )
 async def test_mac_form_absent_edit_alone_drops_no_connection(
@@ -126,8 +119,8 @@ async def test_mac_form_absent_fixed_volume_level_leaves_the_box_as_the_file_has
 
 async def test_mac_form_absent_edit_does_not_stop_the_retry_of_one_the_form_has(start_mac: StartMac) -> None:
     mac = await start_mac(PINNED, saved(PINNED, quick_pause="1"))
-    result = await restore.apply(mac.manager, {"quick_pause": "1", "matrix_enabled": "1"})
-    assert (_diff(result), len(mac.daemon.paths())) == ({"matrix_enabled": {"want": "1", "got": None}}, 2)
+    result = await restore.apply(mac.manager, {"quick_pause": "1", "alsa_bits": "24"})
+    assert (_diff(result), len(mac.daemon.paths())) == ({"alsa_bits": {"want": "24", "got": None}}, 2)
 
 
 #: Fixed volume on at -9 dB, a level the page does not render, and no headroom level.

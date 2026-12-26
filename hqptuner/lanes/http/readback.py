@@ -6,6 +6,7 @@ judges its passes by the file read back.
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -14,6 +15,9 @@ from hqptuner.conf.matrixprofiles import MATRIX_PROFILE_DELETE, MATRIX_PROFILE_S
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection
+
+    from hqptuner.core.manager import ConnectionManager
+    from hqptuner.lanes.settle import Mark
 
 # A staged edit whose readback lives under a DIFFERENT key: the profile verbs are
 # write-only commands, and what proves one landed is the profile list they edit.
@@ -81,6 +85,11 @@ class Submitted:
         """Whether everything this pass sent is in the config read back."""
         return self.diff(realized).keys() <= self.unsent
 
+    def verdict(self, xml: bytes) -> PassVerdict:
+        """Judge the pass by the config last read back, empty when none was, with every endpoint taken as offered."""
+        diff = self.diff(self.read(xml) if xml else {})
+        return PassVerdict(diff, {}, repeatable=self.repeatable(diff), posted=self.posted)
+
     def repeatable(self, diff: Diff) -> bool:
         """Whether another pass could change any of ``diff``."""
         return not diff.keys() <= self.unsent | self.once
@@ -122,3 +131,27 @@ class PassVerdict:
     def final(self) -> bool:
         """Whether another pass could not change the answer: nothing left it could fix, or an endpoint is gone."""
         return not self.repeatable or bool(self.unfixable)
+
+
+@dataclass(frozen=True)
+class FormRun:
+    """Every pass of one form: the verdict on the last one judged, None when none got through, and how many it took."""
+
+    verdict: PassVerdict | None
+    attempts: int
+
+
+class WriteForm(ABC):
+    """One route a persistent apply writes through, driven pass by pass until it lands or gives up (``restore``)."""
+
+    @abstractmethod
+    async def submit(self, mgr: ConnectionManager, backup: bytes, *, mark: Mark | None) -> Submitted:
+        """Send one pass built on ``backup``, the settings archive as it stands, and say what it should produce."""
+
+    @abstractmethod
+    async def settled(self, mgr: ConnectionManager, sent: Submitted, xml: bytes) -> bool:
+        """Whether a config read back is as far as this pass gets."""
+
+    @abstractmethod
+    async def judge(self, mgr: ConnectionManager, sent: Submitted, xml: bytes) -> PassVerdict:
+        """Say how the config last read back, empty when none was, differs from what the pass sent."""

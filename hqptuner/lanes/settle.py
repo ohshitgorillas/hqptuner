@@ -29,7 +29,7 @@ from hqptuner.engine.controlerrors import ControlError
 from hqptuner.lanes import archivesource
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Sequence
 
     from hqptuner.core.manager import ConnectionManager
 
@@ -70,6 +70,18 @@ async def submit_config(mgr: ConnectionManager, fields: dict[str, str], *, mark:
     ``mark`` is the caller's ``mark_connect``, exactly as ``restore`` takes it.
     """
     await mgr.require_http().post_config(fields)
+    if mark is not None:
+        await mgr.restarting()
+
+
+async def submit_matrix(
+    mgr: ConnectionManager, fields: dict[str, str], file_inputs: Sequence[str], *, mark: Mark | None
+) -> None:
+    """POST a whole ``/matrix`` form, then start reconnecting the control lane the engine reload it causes killed.
+
+    ``mark`` is the caller's ``mark_connect``, exactly as ``restore`` takes it.
+    """
+    await mgr.require_http().post_matrix(fields, file_inputs)
     if mark is not None:
         await mgr.restarting()
 

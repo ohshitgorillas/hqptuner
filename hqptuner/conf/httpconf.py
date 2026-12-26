@@ -8,7 +8,7 @@ with the daemon's checkbox and range-validation contracts.
 
 import asyncio
 import contextlib
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 import httpx
@@ -17,8 +17,13 @@ from bs4 import BeautifulSoup, Tag
 from hqptuner.conf.formparse import attr, parse_config_form, parse_matrix_form, parse_speakers_form
 from hqptuner.conf.httpauth import AuthRefused, raise_for_status, url_host
 from hqptuner.conf.httpforms import ConfigForm, MatrixForm, SpeakersForm
+from hqptuner.conf.mac import matrixform
 from hqptuner.conf.mac.macform import PageControl, page_controls
 from hqptuner.conf.noanswer import IDENTITY_ONLY, PAGE_CEILING, WaitFor, http_deadline, reply_ceiling, under_total
+
+#: One file part of a multipart post: the input's name, then the file's name, bytes and type.
+FilePart = tuple[str, tuple[str, bytes, str]]
+_OCTETS = "application/octet-stream"
 
 # readme §1.9.1: level is dBFS, distance is cm. Ranges from the live form inputs.
 _SPK_LEVEL = (-60.0, 0.0)
@@ -246,7 +251,7 @@ class HttpConfigClient:
         path: str,
         *,
         data: dict[str, str] | None = None,
-        files: dict[str, tuple[str, bytes, str]] | None = None,
+        files: Sequence[FilePart] | None = None,
     ) -> None:
         """POST, raising on any non-2xx.
 
@@ -285,9 +290,20 @@ class HttpConfigClient:
         """
         return parse_matrix_form((await self._get("/matrix")).text)
 
+    async def matrix_page(self) -> matrixform.MatrixPage:
+        """GET /matrix — the form's own controls, which a whole-form write starts from."""
+        return matrixform.parse_page((await self._get("/matrix")).text)
+
+    async def post_matrix(self, fields: dict[str, str], file_inputs: Sequence[str]) -> None:
+        """POST /matrix — the complete form, multipart, which the daemon writes to its config at once.
+
+        Each of the page's ``file_inputs`` goes as an empty file part. A urlencoded body, or a partial form, is ignored
+        under a 200 (docs/matrix-spec.md), so only a readback proves the write.
+        """
+        await self._post("/matrix", data=fields, files=[(name, ("", b"", _OCTETS)) for name in file_inputs])
+
     # No profile CRUD on this lane. save/delete are staged ``<matrix_profile>``
-    # config edits and load rides 4321 ``MatrixSetProfile``. Nothing here
-    # writes /matrix.
+    # config edits and load rides 4321 ``MatrixSetProfile``.
 
     async def get_speakers(self) -> SpeakersForm:
         """GET /speakers — the multi-channel speaker-processing form (readme §1.9).
@@ -356,7 +372,7 @@ class HttpConfigClient:
         await self._post(
             "/restore",
             data={"scope": scope},
-            files={"cfgfile": ("settings.zip", cfgfile, "application/zip")},
+            files=[("cfgfile", ("settings.zip", cfgfile, "application/zip"))],
         )
 
     async def backup(self) -> bytes:

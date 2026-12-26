@@ -7,11 +7,11 @@ from typing import Any
 import pytest
 from conftest import DaemonFactory, StartManager
 from fake_mac_http import BEFORE_XML
+from mac_rig import StartMac, saved
 
 from hqptuner.conf.presetzip import NoWorkingConfigError
 from hqptuner.lanes.http import restore
 from hqptuner.lanes.http.restore import RestoreOutcome
-from mac_config.conftest import StartMac, saved
 
 #: What ``hqplayerd-mac-6.3.2-before.xml`` says in the page's fields, with ``quick_pause`` staged on. ``auto_family``
 #: is on because every config write pins it. The boxes that are off are not here: a browser leaves them out.

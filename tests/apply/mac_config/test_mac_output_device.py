@@ -10,10 +10,10 @@ import dataclasses
 
 import pytest
 from fake_mac_http import AFTER_XML, BEFORE_XML, CONFIG_PAGE
+from mac_rig import StartMac, saved
 
 from hqptuner.lanes.http import restore
 from hqptuner.lanes.http.restore import RestoreOutcome, RestoreResult, RestoreUnavailable, RestoreUnconverged
-from mac_config.conftest import StartMac, saved
 
 #: The captured page once the configured device is connected again.
 PAGE_LISTING_114 = CONFIG_PAGE.replace('<option value="110">', '<option value="114">DAC</option><option value="110">')
@@ -186,7 +186,7 @@ async def test_mac_output_device_is_judged_once_the_restarting_daemon_serves_its
     ("staged", "written", "diff"),
     [
         ({"short_buffer": "1"}, SWAPPED, {"short_buffer": {"want": "1", "got": "0"}}),
-        ({"quick_pause": "1", "matrix_enabled": "1"}, SWAPPED, {"matrix_enabled": {"want": "1", "got": None}}),
+        ({"quick_pause": "1", "alsa_bits": "24"}, SWAPPED, {"alsa_bits": {"want": "24", "got": None}}),
     ],
     ids=["a field that did not land", "a field the form lacks"],
 )

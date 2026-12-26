@@ -3,9 +3,9 @@ wire protocol, over the in-process network).
 
 The Control API fake itself is `fake_control`; the port-8088 HTTP fake is
 `fake_http`. The fixture families over them live in the plugin modules
-registered below: the daemons themselves in `fixtures_daemons`, the
-`TestClient`s over the REST app in `fixtures_clients`. What stays here is the
-autouse guards, the helpers test modules import by name (`spawn_threaded_daemon`,
+registered below: the daemons themselves in `fixtures_daemons`, the Mac one in
+`mac_rig`, the `TestClient`s over the REST app in `fixtures_clients`. What stays
+here is the autouse guards, the helpers test modules import by name (`spawn_threaded_daemon`,
 the type aliases) — `live_app`/`closed_port`/`wait_for_api`/`advance_app`/
 `app_manager`/`settle_app`/`settled`/`advanced` (the plain functions, not the
 fixture below) live in `apps` now, imported from there directly by every test
@@ -38,7 +38,7 @@ from hqptuner.core.manager import ConnectionManager
 if TYPE_CHECKING:
     import asyncio
 
-pytest_plugins = ["fixtures_daemons", "fixtures_clients", "socket_guard"]
+pytest_plugins = ["fixtures_daemons", "fixtures_clients", "mac_rig", "socket_guard"]
 
 #: The one ``HQPTUNER_*`` name the shell keeps: it points at the host's own
 #: chromium binary, which is a fact about the machine the browser suite runs on

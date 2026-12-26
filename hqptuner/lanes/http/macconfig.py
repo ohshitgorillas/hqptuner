@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import httpx
 
@@ -17,7 +17,7 @@ from hqptuner.conf import engineconf, httpauth, presetzip
 from hqptuner.conf.mac import macform, outputdevice
 from hqptuner.lanes import settle
 from hqptuner.lanes.http import devices
-from hqptuner.lanes.http.readback import PassVerdict, ReplacedDevice, Submitted, readback_keys, verified_keys
+from hqptuner.lanes.http.readback import PassVerdict, ReplacedDevice, Submitted, WriteForm, readback_keys, verified_keys
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
     from hqptuner.conf.httpforms import ConfigForm
@@ -27,7 +27,7 @@ if TYPE_CHECKING:  # avoid a circular import at runtime
 log = logging.getLogger(__name__)
 
 
-def _running_config(backup: bytes) -> bytes:
+def running_config(backup: bytes) -> bytes:
     """Return the archive's working config; ``NoWorkingConfigError`` when it is missing or empty.
 
     An empty file would leave every field to the page's own value, which would replace the user's.
@@ -76,7 +76,18 @@ def _wanted_devices(
     return wanted
 
 
-class MacForm:
+async def unsaved_live(mgr: ConnectionManager, xml: bytes, live: dict[str, str]) -> dict[str, str]:
+    """Return the settings changed live that the ``/config`` page carries and the running config ``xml`` lacks."""
+    page = await mgr.require_http().config_page()
+    running = macform.read_fields(xml)
+    return {
+        name: value
+        for name, value in live.items()
+        if name in page and not macform.same(page, name, value, running.get(name))
+    }
+
+
+class MacForm(WriteForm):
     """One apply's writes through the form, every pass holding to what the file named before the first post.
 
     A whole-form post rewrites the output device whether or not it was staged, and a fixed volume at -6 dB, which the
@@ -96,12 +107,13 @@ class MacForm:
         self._configured: dict[str, outputdevice.Identity] = {}
         self._preferred: dict[str, outputdevice.Identity] = {}
 
+    @override
     async def submit(self, mgr: ConnectionManager, backup: bytes, *, mark: settle.Mark | None) -> Submitted:
         """Post the running config with the merged fields applied as the whole form; return what it should produce.
 
         Nothing is posted when the form can say none of the staged edits: the restart would buy nothing.
         """
-        xml = _running_config(backup)
+        xml = running_config(backup)
         running = macform.read_fields(xml)
         intended = macform.edited_fields(xml, self._merged)
         page = await mgr.require_http().config_page()
@@ -131,6 +143,7 @@ class MacForm:
             held[macform.VOLUME_FIXED] = macform.VOLUME_FIXED_LOW
         return held
 
+    @override
     async def settled(self, mgr: ConnectionManager, sent: Submitted, xml: bytes) -> bool:
         """Whether a config read back is as far as this pass gets: all of it landed, but for devices that cannot.
 
@@ -147,6 +160,7 @@ class MacForm:
             return False
         return devices.unlisted(await _reread_page(mgr), lost).keys() == lost.keys()
 
+    @override
     async def judge(self, mgr: ConnectionManager, sent: Submitted, xml: bytes) -> PassVerdict:
         """Say how ``xml``, the config last read back, differs from what the pass sent; empty when none was read.
 

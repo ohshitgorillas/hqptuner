@@ -2,8 +2,7 @@
 
 from conftest import minimal_wave
 from fake_mac_http import BEFORE_XML
-
-from mac_config.conftest import StartMac, saved
+from mac_rig import StartMac, saved
 
 
 async def test_mac_parked_filter_is_still_parked_after_an_applied_config_change(start_mac: StartMac) -> None:

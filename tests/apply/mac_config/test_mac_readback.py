@@ -2,10 +2,10 @@
 
 import pytest
 from fake_mac_http import BEFORE_XML
+from mac_rig import StartMac, saved
 
 from hqptuner.lanes.http import restore
 from hqptuner.lanes.http.restore import RestoreOutcome, RestoreUnconverged
-from mac_config.conftest import StartMac, saved
 
 PINNED = saved(BEFORE_XML, auto_family="1")
 

@@ -1,14 +1,16 @@
 """Fake Mac hqplayerd 8088 daemon, serving the pages captured from 6.3.2 (docs/protocol.md §3.6).
 
-It answers from tables: the pages are the captures as they are, and each ``POST /config`` replaces the local
-``hqplayerd.xml`` with the next of the files the test supplied, the last one standing for every later post. What a
-post made of the file is the test's to say, never derived from the body here. A Mac daemon serves neither
-``/backup/settings.zip`` nor ``/restore``, so both answer 404.
+It answers from tables: the pages are the captures as they are, or the ones a test wrote out, and each ``POST /config``
+replaces the local ``hqplayerd.xml`` with the next of the files the test supplied, the last one standing for every later
+post. A post to ``/matrix`` or one of its profile routes leaves the next ``Left`` the test supplied, the last one
+standing likewise. What a post made of the file is the test's to say, never derived from the body here. A Mac daemon
+serves neither ``/backup/settings.zip`` nor ``/restore``, so both answer 404.
 """
 
 import contextlib
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -18,15 +20,41 @@ import fake_http
 _FIXTURES = Path(__file__).parent / "fixtures"
 #: The captured page: its device list lacks the configured ``coreaudio`` device, and its ``net_device`` list is empty.
 CONFIG_PAGE = (_FIXTURES / "config-form-mac-6.3.2.html").read_text()
+#: The captured ``/matrix`` page: two rows, no matrix configured, the two stock profiles listed.
+MATRIX_PAGE = (_FIXTURES / "matrix-mac-6.3.2.html").read_text()
 #: The config file before and after the captured browser save, which switched the output device and blanked the
 #: network one.
 BEFORE_XML = (_FIXTURES / "hqplayerd-mac-6.3.2-before.xml").read_bytes()
 AFTER_XML = (_FIXTURES / "hqplayerd-mac-6.3.2-after.xml").read_bytes()
 
+MATRIX_ROUTES = ("/matrix", "/matrix/save", "/matrix/delete")
+
+#: A page, or the pages served in turn: seconds since the post that left them (since the start for the first ones) ->
+#: the page from then on. An empty page is a daemon that does not serve it.
+Pages = str | Mapping[float, str]
+
+
+@dataclass(frozen=True)
+class Left:
+    """What one post to a matrix route leaves behind: the config file and the ``/matrix`` page, None for as it was."""
+
+    xml: bytes | None = None
+    page: Pages | None = None
+
+
+@dataclass(frozen=True)
+class Post:
+    """One post as it arrived: its fields, and the ``(filename, bytes)`` parts of each file input."""
+
+    path: str
+    fields: dict[str, str]
+    files: dict[str, list[tuple[str, bytes]]] = field(default_factory=dict)
+    multipart: bool = False
+
 
 @dataclass
 class MacDaemon:
-    """One fake's pages, the files its ``/config`` posts write, and every post it was sent."""
+    """One fake's pages, the files its posts write, and every post it was sent."""
 
     config_file: Path
     writes: Sequence[bytes]
@@ -36,33 +64,80 @@ class MacDaemon:
     #: The statuses the ``/config`` page is refused with, one a read, once something was posted: a restarting daemon.
     refusals: list[int] = field(default_factory=list)
     port: int = 0
-    #: Every POST in arrival order: its path and its urlencoded fields, blank ones included.
-    posts: list[tuple[str, dict[str, str]]] = field(default_factory=list)
+    #: Every POST in arrival order.
+    posts: list[Post] = field(default_factory=list)
+    #: What each post to a matrix route leaves behind, in order.
+    leaves: Sequence[Left] = (Left(),)
+    matrix_page: Pages = MATRIX_PAGE
+    #: The ``/matrix`` page a ``/config`` post leaves behind; None for the same page.
+    matrix_after_config: Pages | None = None
+    now: Callable[[], float] = lambda: 0.0
+    since: float = 0.0
 
     def paths(self) -> list[str]:
-        return [path for path, _ in self.posts]
+        return [post.path for post in self.posts]
+
+    def sent(self, path: str) -> list[Post]:
+        return [post for post in self.posts if post.path == path]
 
     def bodies(self) -> list[dict[str, str]]:
-        return [body for path, body in self.posts if path == "/config"]
+        return [post.fields for post in self.sent("/config")]
 
     def answer(self, path: str) -> tuple[int, str]:
         if path == "/config" and self.bodies() and self.refusals:
             return self.refusals.pop(0), ""
         pages = {
             "/config": self.config_page if self.page_after is None or not self.bodies() else self.page_after,
-            "/matrix": (_FIXTURES / "matrix-mac-6.3.2.html").read_text(),
+            "/matrix": self._matrix(),
             "/speakers": (_FIXTURES / "speakers-6.0.4.html").read_text(),
         }
-        return (200, pages[path]) if path in pages else (404, "")
+        if path not in pages:
+            return 404, ""
+        return (200, pages[path]) if pages[path] else (503, "")
 
-    def take(self, path: str, raw: bytes) -> int:
-        """Record one post, write the file it leaves behind, and return the status it is answered with."""
-        if path != "/config":
-            self.posts.append((path, {}))
+    def _matrix(self) -> str:
+        if isinstance(self.matrix_page, str):
+            return self.matrix_page
+        passed = self.now() - self.since
+        return self.matrix_page[max(after for after in self.matrix_page if after <= passed)]
+
+    def _turn(self, page: Pages | None) -> None:
+        if page is not None:
+            self.matrix_page, self.since = page, self.now()
+
+    def take(self, path: str, raw: bytes, content_type: str) -> int:
+        """Record one post, leave behind what the test says it does, and return the status it is answered with."""
+        self.posts.append(_read(path, raw, content_type))
+        if path == "/config":
+            self.config_file.write_bytes(self.writes[min(len(self.bodies()), len(self.writes)) - 1])
+            self._turn(self.matrix_after_config)
+        elif path in MATRIX_ROUTES:
+            count = sum(post.path in MATRIX_ROUTES for post in self.posts)
+            left = self.leaves[min(count, len(self.leaves)) - 1]
+            if left.xml is not None:
+                self.config_file.write_bytes(left.xml)
+            self._turn(left.page)
+        else:
             return 404
-        self.posts.append((path, dict(parse_qsl(raw.decode(), keep_blank_values=True))))
-        self.config_file.write_bytes(self.writes[min(len(self.bodies()), len(self.writes)) - 1])
         return 200
+
+
+def _read(path: str, raw: bytes, content_type: str) -> Post:
+    """Read a post's body; a multipart part with a type of its own is a file, any other is a text field."""
+    if not content_type.startswith("multipart/form-data"):
+        return Post(path, dict(parse_qsl(raw.decode("latin-1"), keep_blank_values=True)))
+    message = BytesParser().parsebytes(b"Content-Type: " + content_type.encode() + b"\r\n\r\n" + raw)
+    post = Post(path, {}, multipart=True)
+    for part in message.walk():
+        name = part.get_param("name", header="content-disposition")
+        content = part.get_payload(decode=True)
+        if not isinstance(name, str) or not isinstance(content, bytes):
+            continue
+        if part["Content-Type"] is None:
+            post.fields[name] = content.decode()
+        else:
+            post.files.setdefault(name, []).append((part.get_filename(""), content))
+    return post
 
 
 def _handler(mac: MacDaemon) -> type[BaseHTTPRequestHandler]:
@@ -72,7 +147,7 @@ def _handler(mac: MacDaemon) -> type[BaseHTTPRequestHandler]:
 
         def do_POST(self) -> None:
             raw = self.rfile.read(int(self.headers.get("Content-Length", "0")))
-            self._answer(mac.take(self.path, raw), "<html></html>")
+            self._answer(mac.take(self.path, raw, self.headers.get("Content-Type", "")), "<html></html>")
 
         def _answer(self, status: int, body: str) -> None:
             self.send_response(status)

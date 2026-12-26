@@ -8,9 +8,9 @@ import dataclasses
 
 import pytest
 from fake_mac_http import AFTER_XML, BEFORE_XML
+from mac_rig import StartMac, saved
 
 from hqptuner.conf.presetzip import NoWorkingConfigError
-from mac_config.conftest import StartMac, saved
 
 #: The hardware card's six settings with ``multicore`` changed: everything else at the daemon's defaults.
 CARD = {"cuda": "0", "multicore": "1", "ecores": "default", "nblocks": "0", "cuda_dev": "-1", "cuda_cdev": "-1"}
