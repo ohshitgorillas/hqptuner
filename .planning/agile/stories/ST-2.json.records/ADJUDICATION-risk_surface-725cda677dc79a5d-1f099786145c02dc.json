@@ -1,0 +1,36 @@
+{
+  "phase": "agile/sprints/2/sprint.json",
+  "story": "agile/stories/ST-2.json",
+  "trigger": "risk_surface",
+  "discriminator": "725cda677dc79a5d-1f099786145c02dc",
+  "round": 1,
+  "base": "725cda677dc79a5d1162be679693ed8884e67ee8",
+  "head": "1f099786145c02dcc8d29d3b6fc809d3e18f309f",
+  "base_id": "725cda677dc79a5d1162be679693ed8884e67ee8",
+  "head_id": "1f099786145c02dcc8d29d3b6fc809d3e18f309f",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-6"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-6",
+      "file": "hqptuner/lanes/http/macconfig.py",
+      "line": 71,
+      "severity": "medium",
+      "claim": "When a staged volume_fixed=2 cannot be sent, submit() still posts the fixed_volume_enabled=0 the browser stages in the same edit. applyFixedVolumeCoupling (hqptuner/static/store/actions.js:134) adds that field to every non-zero 'Auto headroom' pick. The half that switches the user's fixed volume off therefore lands, and the half that replaces it does not. `kept` restores only volume_fixed to the running state, not its coupled partner. The coupling also means the UI batch is never volume_fixed alone, so the `absent >= self._edits.keys()` no-post guard misses the case it was written for: the plan says to send no POST when the form can carry nothing useful.",
+      "failure_scenario": "Mac daemon, hqplayerd.xml has an active <fixed volume=\"-20\"/> and volume_fixed=\"0\". The user picks Auto headroom -6 dB, so the UI stages {volume_fixed: \"2\", fixed_volume_enabled: \"0\"}. not_carried() returns {volume_fixed} only, so a /config POST goes out with neither the fixed_volume_enabled box nor the volume_fixed box. The daemon saves with both fixed modes off. The -20 dB lock is gone and output follows the ordinary startup volume (-3 in the captured file), which can be much louder. The report's diff names only volume_fixed, because fixed_volume_enabled landed as staged, so nothing says the fixed volume was removed. Second case: fixed volume is already off. The same UI pick still sends a whole-form POST, with playback interruption and output-device exposure, although fixed_volume_enabled=0 is already satisfied and the only real change cannot be carried. The tests stage volume_fixed=2 alone or with quick_pause, never with the coupled field the browser always sends.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "ffd6eacf47e42f3f",
+      "base_id": "725cda677dc79a5d1162be679693ed8884e67ee8",
+      "head_id": "1f099786145c02dcc8d29d3b6fc809d3e18f309f"
+    }
+  ]
+}

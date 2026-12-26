@@ -1,0 +1,36 @@
+{
+  "phase": "agile/sprints/2/sprint.json",
+  "story": "agile/stories/ST-2.json",
+  "trigger": "risk_surface",
+  "discriminator": "1f099786145c02dc-f8db1f099e033084",
+  "round": 1,
+  "base": "1f099786145c02dcc8d29d3b6fc809d3e18f309f",
+  "head": "f8db1f099e0330848d8eefaec061483d5ec970de",
+  "base_id": "1f099786145c02dcc8d29d3b6fc809d3e18f309f",
+  "head_id": "f8db1f099e0330848d8eefaec061483d5ec970de",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-6"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-6",
+      "file": "hqptuner/presets/store/preferreddevices.py",
+      "line": 96,
+      "severity": "medium",
+      "claim": "PreferredDevices.record is called once per pass but assumes one call per apply. If an apply starts on a replacement that is itself replaced, and it needs a second pass, the record of the user's preferred device is overwritten with the first replacement. Later auto-saves and saves then write that replacement into the preset. This breaks requirement B (\"Later auto-saves must not either, while the daemon still runs on the replacement\"). Found by reading the code; nothing was run. Separately: finding 1 of the earlier review is closed by ffd6eacf. not_carried now holds back fixed_volume_enabled (and a staged fixed_volume) together with volume_fixed=2, submit posts their running values, both are in the reported diff, and a batch of only those two posts nothing. I found nothing broken by that commit.",
+      "failure_scenario": "Mac daemon, auto-save on. An earlier apply lost Shanling (114) to iPhone Microphone (110), so the record is {preferred 114, in_use 110}. The iPhone then disappears too, and the user applies a change such as short_buffer that does not land on the first pass, while the daemon replaces 110 with 83. Pass 1: MacForm.judge calls record(wanted=110, in_use=83, chosen=False). entry.in_use is 110, so the record correctly becomes {114, 83}. The remaining field is repeatable and the replaced device is removed from `unfixable`, so PassVerdict.final is false and restore.apply runs pass 2 (_PERSIST_RETRIES = 2). MacForm still holds the wanted identity from before pass 1 (110), so pass 2 calls record(wanted=110, in_use=83). Now entry.in_use is 83, not 110, so line 96 drops the entry and line 99 stores {preferred 110, in_use 83}. Shanling is lost. The next auto-save or Save writes device 110 \"iPhone Microphone\" into the active preset, whether pass 2 converged or the apply failed. The same happens when a staged pick is lost in a failing apply, because `kept` is then the configured 110. test_mac_preset_device_stays_the_preferred_one_through_the_next_apply covers the double replacement only with a one-pass apply, so it does not catch this.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "177739ecdbccc172",
+      "base_id": "1f099786145c02dcc8d29d3b6fc809d3e18f309f",
+      "head_id": "f8db1f099e0330848d8eefaec061483d5ec970de"
+    }
+  ]
+}
