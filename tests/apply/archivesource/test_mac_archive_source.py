@@ -7,12 +7,16 @@ The directory reaches each test through ``Config`` (docs/testing.md rule 16), an
 """
 
 import io
+import logging
+import os
 import zipfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 from conftest import DaemonFactory, StartManager
+from narrow import FixtureError
 
 from hqptuner.core.manager import ConnectionManager
 from hqptuner.lanes import archivesource
@@ -135,4 +139,53 @@ def test_mac_archive_leaves_out_every_other_file_in_the_directory(config_dir: Pa
     (config_dir / "hqplayerd.key").write_bytes(b"secret")
     (config_dir / "library.xml").write_bytes(b"<library/>")
     (config_dir / "cfgs" / "notes.txt").write_bytes(b"not a snapshot")
+    assert _members(archivesource.build_archive(config_dir)) == ["data/cfgs/Lounge.xml", "hqplayerd.xml"]
+
+
+# --- a directory missing or unreadable -------------------------------------------
+
+
+async def test_mac_connect_with_the_config_dir_missing_still_connects(
+    start_manager: StartManager, http_daemon: dict[str, Any], daemon: DaemonFactory, tmp_path: Path
+) -> None:
+    manager = await _connected(start_manager, http_daemon, daemon, tmp_path / "missing", "Mac")
+    assert manager.connected.is_set()
+
+
+async def test_mac_connect_with_the_config_dir_missing_reads_as_the_daemons_empty_archive(
+    start_manager: StartManager, http_daemon: dict[str, Any], daemon: DaemonFactory, tmp_path: Path
+) -> None:
+    http_daemon["_empty"] = True  # the archive a daemon serves with no working config
+    served_empty = await _connected(start_manager, http_daemon, daemon, tmp_path / "missing", "Linux")
+    mac = await _connected(start_manager, http_daemon, daemon, tmp_path / "missing", "Mac")
+    assert mac.readings.file_config == served_empty.readings.file_config
+
+
+@pytest.fixture
+def unreadable_working_config(config_dir: Path) -> Iterator[Path]:
+    """The config directory with an ``hqplayerd.xml`` nobody may read."""
+    working = config_dir / "hqplayerd.xml"
+    working.chmod(0)
+    try:
+        if os.access(working, os.R_OK):
+            raise FixtureError(reason="this process reads a file whose read bits are clear")
+        yield working
+    finally:
+        working.chmod(0o600)
+
+
+def test_mac_archive_leaves_out_an_unreadable_hqplayerd_xml(unreadable_working_config: Path) -> None:
+    assert _members(archivesource.build_archive(unreadable_working_config.parent)) == ["data/cfgs/Lounge.xml"]
+
+
+def test_mac_archive_warns_naming_an_unreadable_hqplayerd_xml(
+    unreadable_working_config: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        archivesource.build_archive(unreadable_working_config.parent)
+    assert str(unreadable_working_config) in caplog.text
+
+
+def test_mac_archive_skips_a_cfgs_entry_that_is_not_a_regular_file(config_dir: Path) -> None:
+    (config_dir / "cfgs" / "folder.xml").mkdir()
     assert _members(archivesource.build_archive(config_dir)) == ["data/cfgs/Lounge.xml", "hqplayerd.xml"]
