@@ -2,8 +2,8 @@
   "number": 1,
   "epic": "",
   "stories": ["ST-1", "ST-2"],
-  "status": "planned",
+  "status": "building",
   "review": "",
-  "branch": "",
+  "branch": "cadence/sprint-1",
   "done_when": []
 }
