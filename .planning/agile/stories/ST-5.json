@@ -1,0 +1,24 @@
+{
+  "id": "ST-5",
+  "delivers": "On a Mac daemon, restoring an uploaded settings backup applies its hqplayerd.xml through the Mac /config and /matrix forms instead of POST /restore.",
+  "acceptance": [
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a Mac, POST /api/restore with a settings backup sends the backup's /config values as POST /config and its matrix as POST /matrix, and makes no POST /restore",
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a non-Mac daemon, POST /api/restore still sends POST /restore",
+    "On the Mac (hqplayerd 6.3.2), in one sitting: a /config change, a /matrix change, a preset saved over an existing name and a backup restore are each still set after hqplayerd reloads, with no \"Could not reach HQPlayer to restore your settings\" message",
+    "`scripts/gate.sh make check` passes"
+  ],
+  "files": ["hqptuner/api/routes/config.py", "hqptuner/lanes/http/restore.py", "tests/api/"],
+  "builds_on": ["ST-2", "ST-3", "ST-4"],
+  "epic": "",
+  "size": "M",
+  "item": "BL-2",
+  "plan": "",
+  "result": "",
+  "status": "ready",
+  "range": [],
+  "no_commit": false,
+  "held": "",
+  "went_back": [],
+  "planned": false,
+  "requirements": []
+}

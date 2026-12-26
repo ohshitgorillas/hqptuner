@@ -1,0 +1,33 @@
+{
+  "id": "ST-6",
+  "delivers": "HQPTuner shows HQPlayer 6.3's engine setting sdm_nocleanup (skip the source cleanup filter for DSD sources) with its value from HQPlayer, a change reaches HQPlayer, presets carry it, and against HQPlayer 6.2, which has no such attribute, HQPTuner writes none. Label and tooltip are owner-approved copy.",
+  "acceptance": [
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where a daemon config with sdm_nocleanup=\"1\" shows the setting on, and a change to it is written as engine sdm_nocleanup",
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where a preset saved with sdm_nocleanup set restores it",
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where a daemon config without the sdm_nocleanup attribute (HQPlayer 6.2) is saved with no sdm_nocleanup attribute",
+    "`scripts/gate.sh npm test` passes a test where the Conversion tab shows the setting with its owner-approved label",
+    "`scripts/gate.sh make check` passes"
+  ],
+  "files": [
+    "hqptuner/data/settings.json",
+    "hqptuner/static/store/schema/dsp.js",
+    "hqptuner/static/components/tabs/ConversionCards.js",
+    "hqptuner/conf/presetconf.py",
+    "hqptuner/conf/presetzip.py",
+    "tests/apply/",
+    "tests/js/components/tabs/"
+  ],
+  "builds_on": [],
+  "epic": "",
+  "size": "M",
+  "item": "BL-1",
+  "plan": "",
+  "result": "",
+  "status": "ready",
+  "range": [],
+  "no_commit": false,
+  "held": "",
+  "went_back": [],
+  "planned": false,
+  "requirements": []
+}

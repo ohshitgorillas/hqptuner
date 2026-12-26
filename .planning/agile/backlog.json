@@ -1,5 +1,5 @@
 {
-  "order": ["ST-2", "BL-1", "BL-3", "BL-4"],
+  "order": ["ST-2", "ST-3", "ST-4", "ST-5", "ST-6", "BL-3", "BL-4"],
   "items": [
     {
       "id": "BL-1",

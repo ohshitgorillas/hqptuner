@@ -1,0 +1,29 @@
+{
+  "id": "ST-4",
+  "delivers": "On a Mac daemon, preset load, save and auto-save work without POST /restore: load applies through the Mac forms, and the mirror into the daemon's profile list posts /config/profile/save, preceded by /config/profile/delete when the name already exists.",
+  "acceptance": [
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a Mac, saving a preset under a new name posts /config/profile/save and no POST /restore",
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a Mac, saving over an existing preset name posts /config/profile/delete then /config/profile/save",
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a Mac, loading a preset applies through POST /config with no POST /restore",
+    "`scripts/gate.sh make check` passes"
+  ],
+  "files": [
+    "hqptuner/presets/presetlane.py",
+    "hqptuner/presets/store/presets.py",
+    "hqptuner/lanes/http/forms.py",
+    "tests/presets/"
+  ],
+  "builds_on": ["ST-2"],
+  "epic": "",
+  "size": "M",
+  "item": "BL-2",
+  "plan": "",
+  "result": "",
+  "status": "ready",
+  "range": [],
+  "no_commit": false,
+  "held": "",
+  "went_back": [],
+  "planned": false,
+  "requirements": []
+}

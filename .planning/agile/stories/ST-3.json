@@ -1,0 +1,31 @@
+{
+  "id": "ST-3",
+  "delivers": "On a Mac daemon, a staged apply of /matrix fields goes through the multipart /matrix form; matrix profile save and delete go through /matrix/save and /matrix/delete, and uploaded filters go through the form's filter file input under the name the daemon assigns; no POST /restore is made.",
+  "acceptance": [
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where the daemon reports platform Mac and serves tests/support/fixtures/matrix-mac-6.3.2.html: a staged matrix change is sent as a multipart POST /matrix and no POST /restore is made",
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a Mac, a matrix profile save posts /matrix/save and a delete posts /matrix/delete, with no POST /restore",
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a Mac, an uploaded filter is sent in the filter_<n> file field of the /matrix form, with no POST /restore",
+    "`scripts/gate.sh make check` passes"
+  ],
+  "files": [
+    "hqptuner/lanes/http/forms.py",
+    "hqptuner/conf/httpforms.py",
+    "hqptuner/lanes/http/restore.py",
+    "hqptuner/api/routes/pending.py",
+    "docs/protocol.md",
+    "tests/matrix/"
+  ],
+  "builds_on": ["ST-2"],
+  "epic": "",
+  "size": "M",
+  "item": "BL-2",
+  "plan": "",
+  "result": "",
+  "status": "ready",
+  "range": [],
+  "no_commit": false,
+  "held": "",
+  "went_back": [],
+  "planned": false,
+  "requirements": []
+}

@@ -1,17 +1,18 @@
 {
   "id": "ST-2",
-  "delivers": "On a Mac daemon, saves go through hqplayerd's own /config, /matrix and /speakers forms, which write the settings and reload the daemon, instead of POST /restore. Owner: the Mac's hqplayerd 6.3.2 /config page carries the hardware acceleration settings; the Linux page still does not, so docs/protocol.md's Linux note stands and Linux saves keep POST /restore.",
+  "delivers": "On a Mac daemon, a staged apply of /config fields, engine attributes included (multicore, ecores, nblocks, lpcores), is submitted as the whole Mac /config form with every field filled from the local hqplayerd.xml, including the configured coreaudio device ID, and read back from that XML; no POST /restore is made. docs/protocol.md records that the Mac form carries no network backend address field.",
   "acceptance": [
-    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where the daemon reports platform Mac: a saved change is submitted through the daemon's /config, /matrix or /speakers form and no POST /restore is made",
-    "`scripts/gate.sh make check` passes",
-    "On the Mac (hqplayerd 6.3.2), a changed setting is still set after hqplayerd reloads, with no \"Could not reach HQPlayer to restore your settings\" message"
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where the daemon reports platform Mac and serves tests/support/fixtures/config-form-mac-6.3.2.html: a staged change is sent as one POST /config carrying every field of that form, with values from hqplayerd-mac-6.3.2-before.xml, and no POST /restore is made",
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where a Mac apply changes quick_pause: the posted form holds coreaudio_device=114, the configured device, not the first listed option",
+    "`scripts/gate.sh make check` passes"
   ],
   "files": [
     "hqptuner/conf/httpconf.py",
+    "hqptuner/conf/httpforms.py",
     "hqptuner/lanes/settle.py",
+    "hqptuner/lanes/http/forms.py",
     "hqptuner/lanes/http/restore.py",
     "hqptuner/lanes/http/engineattrs.py",
-    "hqptuner/presets/presetlane.py",
     "docs/protocol.md",
     "tests/apply/"
   ],
@@ -24,7 +25,7 @@
   "status": "ready",
   "range": [],
   "no_commit": false,
-  "held": "Planner handed back too-big (2026-12-26). Planned whole, ST-2 needs about 10 tasks, over the 8-task ceiling, and it depends on facts not yet recorded.\n\nFacts missing (need the Mac):\n- No capture of the Mac (hqplayerd 6.3.2) /config or /matrix page exists. The plan would have to guess the hardware-acceleration field names (the code knows only the XML attributes cuda, multicore, ecores, nblocks, cuda_dev, cuda_cdev in lanes/http/engineattrs.py), whether volume_fixed is still a bare checkbox, and whether the 6.0.4 form rules still hold (whole form, checkbox sends \"1\" or nothing, /matrix multipart).\n- Where a Mac POST /config or POST /matrix lands on disk is unchecked. Readbacks on a Mac read ~/.hqplayer/hqplayerd.xml through lanes/archivesource.py.\n- Fix: capture the Mac /config and /matrix HTML into tests/support/fixtures/, then make one change through the Mac web UI and diff ~/.hqplayer/hqplayerd.xml before and after.\n\nRulings needed (current POST /restore writes the forms cannot express):\n- Matrix profile save/delete: on 6.0.4 /matrix/save and /matrix/delete stay in memory only (docs/matrix-spec.md), so the restore lane writes <matrix_profile> into the XML.\n- Uploaded filters riding the restore as data/<name> members: the /matrix file input renames uploads to impulse_<pipeline>-<n>.wav and writes an absolute path.\n- The preset mirror into data/cfgs (presetlane.save/_mirror, auto-save mirror): its only form route, /config/profile/save, silently does nothing for an existing name. Skip on a Mac? Report as landed or not?\n- The settings-backup upload (api/routes/config.py restore) also POSTs /restore; outside ST-2's files.\n\nSuggested split:\n- ST-2a: staged apply's /config and /matrix fields through the forms on a Mac, read back from the local archive. Meets acceptance lines 1-3. Needs the page captures and a ruling on matrix profile verbs and uploaded filters inside an apply.\n- ST-2b: engine-attribute apply through the Mac /config page. Needs the field names from the capture.\n- ST-2c: preset load, save and auto-save on a Mac. Needs the mirror ruling.\n- ST-2d: Mac restore of an uploaded settings backup, or a ruling that it stays out of scope.\n\nNo work needed: speaker apply already goes through POST /speakers (lanes/http/speakerprocessing.py). The Linux note in docs/protocol.md 3.6 stays.",
+  "held": "",
   "went_back": [],
   "planned": false,
   "requirements": []
