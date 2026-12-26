@@ -33,6 +33,7 @@ ENGINE_DOMAINS: dict[str, tuple[str, ...]] = {
     "cuda": ("0", "1", "convolution"),
     "multicore": ("auto", "0", "1"),
     "ecores": ("default", "pool", "filter"),
+    "lpcores": ("0", "1"),
 }
 
 # Integer-valued engine attributes (validated as ints, not against a value set).
