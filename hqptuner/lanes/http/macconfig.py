@@ -94,6 +94,7 @@ class MacForm:
         self._held: dict[str, str] | None = None
         self._devices: dict[str, devices.WantedDevice] = {}
         self._configured: dict[str, outputdevice.Identity] = {}
+        self._preferred: dict[str, outputdevice.Identity] = {}
 
     async def submit(self, mgr: ConnectionManager, backup: bytes, *, mark: settle.Mark | None) -> Submitted:
         """Post the running config with the merged fields applied as the whole form; return what it should produce.
@@ -113,6 +114,9 @@ class MacForm:
             self._held = self._to_hold(running, intended)
             self._devices = _wanted_devices(mgr.readings.config_form, xml, running, intended)
             self._configured = {field: outputdevice.read_identity(xml, field) for field in self._devices}
+            self._preferred = {
+                field: mgr.presetops.devices.preferred(field, identity) for field, identity in self._configured.items()
+            }
         intended.update(self._held)
         kept = {name: running.get(name, "") for name in absent & macform.FIXED_LEVELS}
         await settle.submit_config(mgr, macform.body(page, {**intended, **kept}), mark=mark)
@@ -172,14 +176,17 @@ class MacForm:
     def _record_devices(self, mgr: ConnectionManager, xml: bytes, diff: Diff, *, applied: bool) -> None:
         """Record, for each device the apply holds, the one ``xml`` names now and the one a preset should name.
 
-        A device the user staged is theirs once it landed or the apply did. A failed apply that lost it leaves the
-        preset the device configured before.
+        A device the user staged is theirs once it landed or the apply did. Otherwise the preset keeps the device
+        preferred before the apply, looked up before the first post: a pass overwrites the record, and the next one
+        has to come to the same answer.
         """
         for field, wanted in self._devices.items():
             in_use = outputdevice.read_identity(xml, field)
             if not in_use:
                 continue
             landed = field not in diff
-            chosen = field in self._edits and (landed or applied)
-            kept = wanted.identity if chosen or field not in self._edits else self._configured[field]
-            mgr.presetops.devices.record(field, wanted=in_use if landed else kept, in_use=in_use, chosen=chosen)
+            if field in self._edits and (landed or applied):
+                preferred = in_use if landed else wanted.identity
+            else:
+                preferred = self._preferred[field] or (in_use if landed else self._configured[field])
+            mgr.presetops.devices.record(field, preferred=preferred, in_use=in_use)

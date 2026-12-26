@@ -85,19 +85,17 @@ class PreferredDevices:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             atomicwrite.write(self._path, text.encode(), mode=atomicwrite.SHARED_MODE)
 
-    def record(self, field: str, *, wanted: Identity, in_use: Identity, chosen: bool) -> None:
-        """Record what an apply made of one device: ``wanted`` is the one to keep, ``in_use`` the one the file names.
-
-        ``chosen`` says the user picked ``wanted`` in that apply, which ends any earlier replacement. When nobody
-        picked it and it is itself a replacement, the device preferred before it still is.
-        """
+    def preferred(self, field: str, running: Identity) -> Identity:
+        """Return the device preferred over ``running``, the one in use for ``field``; empty when it replaced none."""
         with self._lock:
             entry = self._read().get(field)
-            if entry is not None and (chosen or not outputdevice.same_device(entry.in_use, wanted)):
-                entry = None
-            if not outputdevice.same_device(wanted, in_use):
-                entry = _Replacement(wanted if entry is None else entry.preferred, in_use)
-            self._write(field, entry)
+        return entry.preferred if entry is not None and outputdevice.same_device(entry.in_use, running) else {}
+
+    def record(self, field: str, *, preferred: Identity, in_use: Identity) -> None:
+        """Record that ``in_use`` plays instead of ``preferred``, or end the field's record when they are one device."""
+        same = outputdevice.same_device(preferred, in_use)
+        with self._lock:
+            self._write(field, None if same else _Replacement(preferred, in_use))
 
     def restored(self, xml: bytes) -> bytes:
         """Return the running config ``xml`` naming each preferred device where it holds that device's replacement.

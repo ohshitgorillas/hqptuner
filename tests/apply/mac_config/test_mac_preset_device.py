@@ -22,6 +22,9 @@ SHANLING = ("114", "Shanling M8 ")
 IPHONE = ("110", "iPhone Microphone")
 TEAMS = ("69", "Microsoft Teams Audio")
 PAGE_WITHOUT_69 = CONFIG_PAGE.replace('<option value="69">Microsoft Teams Audio</option>', "")
+PAGE_WITHOUT_110 = CONFIG_PAGE.replace('<option value="110">iPhone Microphone</option>', "")
+#: The replacement replaced in its turn.
+SPEAKERS = saved(SWAPPED, device="83", dev_name="MacBook Pro Speakers")
 
 
 def on_network(xml: bytes) -> bytes:
@@ -95,16 +98,26 @@ async def test_mac_preset_device_stays_the_preferred_one_in_a_preset_saved_by_na
 
 @pytest.mark.parametrize(
     "later",
-    [SWAPPED, saved(SWAPPED, device="83", dev_name="MacBook Pro Speakers"), saved(SWAPPED, device="121")],
+    [SWAPPED, SPEAKERS, saved(SWAPPED, device="121")],
     ids=["the replacement kept", "the replacement replaced", "the replacement under another id"],
 )
 async def test_mac_preset_device_stays_the_preferred_one_through_the_next_apply(
     start_mac: StartMac, later: bytes
 ) -> None:
-    page = CONFIG_PAGE.replace('<option value="110">iPhone Microphone</option>', "")
-    mac = await autosaving(start_mac(SWAPPED, later, page_after=page))
+    mac = await autosaving(start_mac(SWAPPED, later, page_after=PAGE_WITHOUT_110))
     await apply(mac, quick_pause="1")
     await apply(mac, quick_pause="1")
+    assert device(mac.manager) == SHANLING
+
+
+@pytest.mark.parametrize("last", [SPEAKERS, SWAPPED], ids=["replaced on every pass", "replaced on the first pass only"])
+async def test_mac_preset_device_stays_the_preferred_one_when_its_replacement_is_lost_in_an_apply_of_several_passes(
+    start_mac: StartMac, last: bytes
+) -> None:
+    # the short buffer never lands, which is what makes the second apply take more than one pass
+    mac = await autosaving(start_mac(SWAPPED, SPEAKERS, last, page_after=PAGE_WITHOUT_110))
+    await apply(mac, quick_pause="1")
+    await apply(mac, short_buffer="1")
     assert device(mac.manager) == SHANLING
 
 
