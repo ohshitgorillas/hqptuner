@@ -107,6 +107,8 @@ class Opening(WriteForm):
         page = await mgr.require_http().matrix_page()
         running = matrixform.running_of(xml, page, asked.playing)
         self.profiles = ProfileList(page.profiles)
+        # a restart registers the file's profiles again, so one listed now is no longer deleted
+        mgr.readings.deleted_matrix_profiles -= page.profiles
         self._source = matrixform.source_of(xml, running, asked.matrix, asked.verbs, asked.parked)
         self.unsaved = await macconfig.unsaved_live(mgr, xml, asked.live)
         return Submitted({}, set(), posted=False)

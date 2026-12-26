@@ -67,9 +67,10 @@ class Readings:
     # Saved matrix profile names from the live 4321 lane (MatrixListProfiles —
     # unauthenticated, no reload). The active one is State.matrix_profile.
     matrix_profiles: list[str] | None = None
-    # Profiles a Mac daemon has proven deleted, less any saved again since. It
-    # drops them from memory and its config file goes on holding them, so the
-    # file alone would show each one still there.
+    # Profiles a Mac daemon has proven deleted, less any saved again since or
+    # listed again when a later matrix apply opens, as after a restart. The
+    # daemon drops them from memory and its config file goes on holding them, so
+    # the file alone would show each one still there.
     deleted_matrix_profiles: set[str] = field(default_factory=set)
     loaded_at: float | None = None
     # Running config read from the config FILE (the /backup archive's working
