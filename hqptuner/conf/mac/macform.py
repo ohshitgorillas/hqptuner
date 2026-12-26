@@ -8,6 +8,7 @@ feed presets and ``GET /api/config`` on every platform.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -34,6 +35,11 @@ _FORM_ONLY: dict[str, tuple[str, str]] = {
     "coreaudio_anydsd": ("coreaudio", "any_dsd"),
 }
 _CHECKBOX = "checkbox"
+_NUMBER = "number"
+_DECIMAL = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)")
+VOLUME_FIXED = "volume_fixed"
+#: ``volume_fixed`` at -6 dB. The page's one box says on or off, so this level is written by no form.
+VOLUME_FIXED_LOW = "2"
 #: Values a config XML holds for a box that is off; an absent attribute is off too.
 _OFF = frozenset({"", "0"})
 
@@ -88,6 +94,33 @@ def edited_fields(xml: bytes, edits: Mapping[str, str]) -> dict[str, str]:
     return {**read_fields(presetconf.apply_edits(xml, shared)), **form_only}
 
 
+def _is_on(value: str | None) -> bool:
+    return value is not None and value not in _OFF
+
+
+def _same_number(want: str | None, got: str | None) -> bool:
+    if want is None or got is None:
+        return False
+    return bool(_DECIMAL.fullmatch(want) and _DECIMAL.fullmatch(got)) and float(want) == float(got)
+
+
+def same(page: Mapping[str, PageControl], field: str, want: str | None, got: str | None) -> bool:
+    """Whether a value read back says what was wanted, in the terms of the field's control on ``page``.
+
+    The daemon writes the file, so equal settings can be spelled differently: a box is on or off, whatever the on value
+    is, and a number is its value. ``volume_fixed`` is on at one of two levels, ``2`` and everything else that is on.
+    """
+    control = page.get(field)
+    if want == got:
+        return True
+    if control is None:
+        return False
+    if control.kind == _CHECKBOX:
+        same_level = field != VOLUME_FIXED or VOLUME_FIXED_LOW not in (want, got)
+        return _is_on(want) == _is_on(got) and same_level
+    return control.kind == _NUMBER and _same_number(want, got)
+
+
 def body(page: Mapping[str, PageControl], values: Mapping[str, str]) -> dict[str, str]:
     """Return the whole form as a browser submits it, each control set to its entry in ``values``.
 
@@ -99,6 +132,6 @@ def body(page: Mapping[str, PageControl], values: Mapping[str, str]) -> dict[str
         value = values.get(name)
         if control.kind != _CHECKBOX:
             sent[name] = control.sends if value is None else value
-        elif control.checked if value is None else value not in _OFF:
+        elif control.checked if value is None else _is_on(value):
             sent[name] = control.sends
     return sent

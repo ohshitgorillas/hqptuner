@@ -39,23 +39,29 @@ def verified_keys(merged: dict[str, str], intended: dict[str, str]) -> set[str]:
     return keys | {_PROVEN_BY[k] for k in merged if k in _PROVEN_BY}
 
 
+def _same_text(_field: str, want: str | None, got: str | None) -> bool:
+    return want == got
+
+
 @dataclass(frozen=True)
 class Submitted:
     """One pass's config: ``intended`` is every field it should produce, ``keys`` the ones the apply answers for.
 
-    ``read`` turns a config read back into the fields ``intended`` is written in.
+    ``read`` turns a config read back into the fields ``intended`` is written in. ``same`` says whether a field's wanted
+    value and the one read back are the same setting.
     """
 
     intended: dict[str, str]
     keys: set[str]
     read: Callable[[bytes], dict[str, str]] = presetconf.read_config
+    same: Callable[[str, str | None, str | None], bool] = _same_text
 
     def diff(self, realized: dict[str, str]) -> Diff:
         """Return the fields where the running config didn't match what the apply intended."""
         return {
             k: {"want": self.intended.get(k), "got": realized.get(k)}
             for k in self.keys
-            if realized.get(k) != self.intended.get(k)
+            if not self.same(k, self.intended.get(k), realized.get(k))
         }
 
 

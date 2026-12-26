@@ -7,6 +7,7 @@ writes the file, and reading it back is what proves the post: a refusal answers 
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from hqptuner.conf import engineconf, presetzip
@@ -36,4 +37,4 @@ async def submit(
     intended = macform.edited_fields(_running_config(backup), merged)
     page = await mgr.require_http().config_page()
     await settle.submit_config(mgr, macform.body(page, intended), mark=mark)
-    return Submitted(intended, verified_keys(merged, intended), macform.read_fields)
+    return Submitted(intended, verified_keys(merged, intended), macform.read_fields, partial(macform.same, page))
