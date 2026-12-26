@@ -52,6 +52,14 @@ def with_matrix(*rows: Row, xml: bytes = BEFORE_XML, plugins: str = "", **attrs:
     return xml.replace(b"</engine>", f"{opened}{_pipelines(rows)}{chain}</matrix></engine>".encode())
 
 
+def with_profile(name: str, *rows: Row, xml: bytes = BEFORE_XML, plugins: str = "") -> bytes:
+    """``xml`` with one more ``<matrix_profile>`` of that name."""
+    chain = f"<post_process>{plugins}</post_process>" if plugins else ""
+    return xml.replace(
+        b"</engine>", f'<matrix_profile name="{name}">{_pipelines(rows)}{chain}</matrix_profile></engine>'.encode()
+    )
+
+
 def _page_row(index: int, shown: Row) -> str:
     return (
         f"<tr>\n<td>{index + 1}</td>\n"

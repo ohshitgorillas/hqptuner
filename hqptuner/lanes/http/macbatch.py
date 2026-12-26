@@ -33,12 +33,14 @@ class Asked:
     """What one apply asks of a Mac daemon.
 
     ``edits`` are the staged fields, ``live`` the settings changed live and ``pinned`` the ones every config write sets.
-    ``placeholders`` are the paths the parked uploads go by.
+    ``playing`` is the matrix profile the listener is on and is to stay on, empty for none, and ``placeholders`` are the
+    paths the parked uploads go by.
     """
 
     edits: dict[str, str]
     live: dict[str, str]
     pinned: dict[str, str]
+    playing: str
     placeholders: tuple[str, ...]
 
     @property
@@ -62,7 +64,7 @@ class Asked:
 
 
 class Opening(WriteForm):
-    """What a matrix apply reads before its first post: the running config, and the live settings missing from it.
+    """What a matrix apply reads before its first post: the running config, its matrix, and what was changed live.
 
     A form that posts nothing, so the reads get the same passes as any write.
     """
@@ -85,7 +87,10 @@ class Opening(WriteForm):
         """Read what the apply starts from; an edit that cannot be written is refused here, before anything is sent."""
         xml = macconfig.running_config(backup)
         asked = self._asked
-        self._source = matrixform.source_of(xml, asked.matrix, asked.verbs, asked.placeholders)
+        # before the first post, because a /config post ends the profile the page shows
+        page = await mgr.require_http().matrix_page()
+        running = matrixform.running_of(xml, page, asked.playing)
+        self._source = matrixform.source_of(xml, running, asked.matrix, asked.verbs, asked.placeholders)
         self.unsaved = {} if asked.rest else await macconfig.unsaved_live(mgr, xml, asked.live)
         return Submitted({}, set(), posted=False)
 

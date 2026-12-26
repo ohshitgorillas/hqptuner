@@ -69,6 +69,18 @@ def _same_row(one: Row, other: Row) -> bool:
     )
 
 
+def with_paths(shown: Sequence[Row], stored: Sequence[Row]) -> list[Row]:
+    """Return the rows a page shows, each filter by the path the same row of ``stored`` has it at, where it has one."""
+    return [{**row, "process": _with_paths(row, stored[at : at + 1])} for at, row in enumerate(shown)]
+
+
+def _with_paths(row: Row, stored: Sequence[Row]) -> str:
+    known = [stage for other in stored for stage in stages(other["process"])]
+    return ",".join(
+        next((path for path in known if _same_stage(stage, path)), stage) for stage in stages(row["process"])
+    )
+
+
 def same_rows(want: Sequence[Row], got: Sequence[Row], count: int) -> bool:
     """Whether the first ``count`` rows of two tables do the same."""
     return all(_same_row(row_at(want, at), row_at(got, at)) for at in range(count))

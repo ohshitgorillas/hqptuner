@@ -188,15 +188,15 @@ async def apply(
     # never reached that file — so the running values for those settings ride
     # along (store as fallback), under the staged edits, which win (presetfields)
     live = presetfields.carried_live_fields(mgr)
+    # the profile the listener is on: a write brings the daemon back on <matrix>, so that
+    # profile's matrix is what <matrix> has to become — unless a preset switch
+    # already dropped it (profiles do not follow the listener across presets)
+    active_profile = "" if switch is not None else _active_profile(mgr, edits)
     if on_mac:
         placeholders = tuple(f"{mgr.cfg.hqp_home}/{member.rpartition('/')[2]}" for member in carried)
-        asked = macbatch.Asked(edits, live, FORCED_CONFIG, placeholders)
+        asked = macbatch.Asked(edits, live, FORCED_CONFIG, active_profile, placeholders)
         ran = await macbatch.MacBatch(asked, lane.passes).run()
     else:
-        # the profile the listener is on: the restart comes up on <matrix>, so that
-        # profile's matrix is what <matrix> has to become — unless a preset switch
-        # already dropped it (profiles do not follow the listener across presets)
-        active_profile = "" if switch is not None else _active_profile(mgr, edits)
         ran = await lane.passes(_Restore({**live, **edits, **FORCED_CONFIG}, active_profile, carried))
     return _outcome(mgr, ran)
 

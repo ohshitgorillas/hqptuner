@@ -45,7 +45,8 @@ _FORM_ONLY: dict[str, tuple[str, str]] = {
     "coreaudio_dop": ("coreaudio", "pack_sdm"),
     "coreaudio_anydsd": ("coreaudio", "any_dsd"),
 }
-_CHECKBOX = "checkbox"
+CHECKBOX = "checkbox"
+SELECT = "select"
 _NUMBER = "number"
 _DECIMAL = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)")
 VOLUME_FIXED = "volume_fixed"
@@ -63,7 +64,8 @@ class PageControl:
 
     ``sends`` is a checkbox's ``value`` attribute, and any other control's rendered value. A select with nothing marked
     selected renders an empty one, never its first option: a browser sends that option, which switches the output device
-    whenever the configured one is not listed. ``offers`` are the values of a select's options.
+    whenever the configured one is not listed. ``checked`` is a box ticked, or a select with an option marked, and
+    ``offers`` are the values of a select's options.
     """
 
     kind: str
@@ -88,7 +90,7 @@ def _control(el: Tag) -> PageControl:
         chosen = el.find("option", selected=True)
         sends = (attr(chosen, "value") or "") if isinstance(chosen, Tag) else ""
         offers = frozenset(attr(option, "value") or "" for option in el.find_all("option"))
-        return PageControl("select", sends, checked=False, offers=offers)
+        return PageControl(SELECT, sends, checked=isinstance(chosen, Tag), offers=offers)
     return PageControl(attr(el, "type") or "text", attr(el, "value") or "", checked=el.has_attr("checked"))
 
 
@@ -162,7 +164,7 @@ def same(page: Mapping[str, PageControl], field: str, want: str | None, got: str
         return True
     if control is None:
         return False
-    if control.kind == _CHECKBOX:
+    if control.kind == CHECKBOX:
         same_level = field != VOLUME_FIXED or VOLUME_FIXED_LOW not in (want, got)
         return _is_on(want) == _is_on(got) and same_level
     return control.kind == _NUMBER and same_number(want, got)
@@ -177,7 +179,7 @@ def body(page: Mapping[str, PageControl], values: Mapping[str, str]) -> dict[str
     sent: dict[str, str] = {}
     for name, control in page.items():
         value = values.get(name)
-        if control.kind != _CHECKBOX:
+        if control.kind != CHECKBOX:
             sent[name] = control.sends if value is None else value
         elif control.checked if value is None else _is_on(value):
             sent[name] = control.sends
