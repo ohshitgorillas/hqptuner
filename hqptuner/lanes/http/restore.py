@@ -14,6 +14,7 @@ that particular apply, so sequential applies clobber each other. See
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from dataclasses import dataclass, field
 from enum import Enum
@@ -23,14 +24,20 @@ import httpx
 
 from hqptuner import voltrace
 from hqptuner.conf import engineconf, httpauth, presetconf, presetzip
-from hqptuner.conf.mac import macform
 from hqptuner.conf.matrixpayload import parse_delete
 from hqptuner.conf.matrixprofiles import MATRIX_PROFILE_DELETE
 from hqptuner.conf.matrixscope import has_profile
 from hqptuner.errors import HQPTunerError
 from hqptuner.lanes import archivesource, presetfields, settle
-from hqptuner.lanes.http import macconfig
-from hqptuner.lanes.http.readback import Diff, PassVerdict, Submitted, UnfixableDevice, verified_keys
+from hqptuner.lanes.http import devices, macconfig
+from hqptuner.lanes.http.readback import (
+    Diff,
+    PassVerdict,
+    ReplacedDevice,
+    Submitted,
+    UnfixableDevice,
+    verified_keys,
+)
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
     from hqptuner.core.manager import ConnectionManager
@@ -97,10 +104,14 @@ class RestoreDeclined:
 
 @dataclass(frozen=True)
 class RestoreConverged:
-    """A running config that reflects every field this apply wrote, after ``attempts`` passes. Fields are wire keys."""
+    """A running config that reflects every field this apply wrote, after ``attempts`` passes. Fields are wire keys.
+
+    ``replaced`` are the output devices a Mac daemon put another in place of, because its page does not list them.
+    """
 
     attempts: int
     active: str | None
+    replaced: list[ReplacedDevice] = field(default_factory=list)
     applied: Literal[True] = field(default=True, init=False)
 
     @property
@@ -150,7 +161,8 @@ async def apply(
     nowhere, readme §1.12), and the cached state still names the OLD preset's profile — adopting it would install that
     profile into the preset just switched to.
 
-    On a Mac daemon, which serves no ``/restore``, each pass posts the whole ``/config`` form instead (``macconfig``).
+    On a Mac daemon, which serves no ``/restore``, each pass posts the whole ``/config`` form instead (``macconfig``),
+    and an output device its page does not list is applied as the one HQPlayer put in its place.
 
     Each pass: fetch a fresh settings archive, build a restore archive whose working config is the running config with
     edits applied (plus the forced auto-family fields), restore, and read the running config back. Converged → done.
@@ -209,7 +221,7 @@ async def apply(
             log.warning("restore pass %d dropped mid-write: %s", attempt, exc)
             await mgr.clock.sleep(RECONNECT_FAST)
             continue
-        verdict, attempts = await _judge(mgr, sent, attempt), attempt
+        verdict, attempts = await _judge(mgr, sent, write.form, attempt), attempt
         if verdict.final:
             break
     return await _outcome(mgr, mark, verdict, attempts)
@@ -227,7 +239,7 @@ async def _outcome(
         # the dead one, so wait for the reconnect before answering the user
         await settle.await_ready(mgr, mark)
     if not verdict.diff:
-        return RestoreConverged(attempts, mgr.readings.active_config)
+        return RestoreConverged(attempts, mgr.readings.active_config, verdict.replaced)
     if not verdict.unfixable:
         return RestoreUnconverged(verdict.diff)
     return RestoreUnavailable(verdict.diff, verdict.unfixable)
@@ -245,22 +257,26 @@ def _active_profile(mgr: ConnectionManager, edits: dict[str, str]) -> str:
     return "" if parse_delete(edits[MATRIX_PROFILE_DELETE])[0] == name else name
 
 
-async def _judge(mgr: ConnectionManager, sent: Submitted, attempt: int) -> PassVerdict:
+async def _judge(mgr: ConnectionManager, sent: Submitted, form: macconfig.MacForm | None, attempt: int) -> PassVerdict:
     """Read the running config back after one pass and say how it differs from what the pass intended."""
     # both sides of the persistent apply, recorded whether or not it converged: a
     # pass that converges on every key it verified can still have carried the wrong
     # startup volume, and the prose warning below only fires when it does not
     voltrace.observe(mgr, "apply_intended", voltrace.subset(sent.intended))
-    realized = await verify(mgr, sent)
+    xml = await verify(mgr, sent, form)
+    realized = sent.read(xml) if xml else {}
     voltrace.observe(mgr, "apply_realized", voltrace.subset(realized))
-    diff = sent.diff(realized)
-    if not diff:
-        return PassVerdict(diff, {}, repeatable=False, posted=sent.posted)
-    # the diff is the whole diagnosis of an unconverged apply, and the UI has room
-    # for field names but not for want/got pairs — so it goes to the log too
-    log.warning("apply pass %d did not converge: %s", attempt, diff)
-    gone = await _unfixable_devices(mgr, diff)
-    return PassVerdict(diff, gone, repeatable=sent.repeatable(diff), posted=sent.posted)
+    if form is None:
+        diff = sent.diff(realized)
+        gone = await devices.unfixable(mgr, diff)
+        verdict = PassVerdict(diff, gone, repeatable=sent.repeatable(diff), posted=sent.posted)
+    else:
+        verdict = await form.judge(mgr, sent, xml)
+    if verdict.diff:
+        # the diff is the whole diagnosis of an unconverged apply, and the UI has room
+        # for field names but not for want/got pairs — so it goes to the log too
+        log.warning("apply pass %d did not converge: %s", attempt, verdict.diff)
+    return verdict
 
 
 @dataclass(frozen=True)
@@ -335,60 +351,31 @@ async def _restore_once(
     return presetconf.read_config(intended_xml)
 
 
-async def verify(mgr: ConnectionManager, sent: Submitted) -> dict[str, str]:
+async def verify(mgr: ConnectionManager, sent: Submitted, form: macconfig.MacForm | None) -> bytes:
     """Poll a fresh settings archive until the running config reflects this apply's intended fields, or time runs out.
 
-    The fields polled for are the ones this apply wrote (``sent.keys``), and the deadline is the alarm deadline.
-    Returns the last realized config (read from the backup's base hqplayerd.xml) so the caller can diff it — the
-    unconverged read is the diff, so it is kept even when the poll gives up.
+    The fields polled for are the ones this apply wrote (``sent.keys``), and the deadline is the alarm deadline. On a
+    Mac ``form`` answers instead, which stops short of an output device that cannot land.
+    Returns the last realized config (the backup's base hqplayerd.xml, empty when none was read) so the caller can diff
+    it: the unconverged read is the diff, so it is kept even when the poll gives up.
     """
-    realized: dict[str, str] = {}
+    realized = b""
 
-    async def probe() -> dict[str, str] | None:
+    async def probe() -> bool:
         nonlocal realized
         fresh = await settle.fresh_backup(mgr)
-        try:
-            xml = None if fresh is None else engineconf.base_config_xml(fresh, mgr.readings.active_config)
-        except engineconf.UnreadableArchiveError:
-            xml = None
-        if xml is None:
-            return None
+        xml = b""
+        if fresh is not None:
+            with contextlib.suppress(engineconf.UnreadableArchiveError):
+                xml = engineconf.base_config_xml(fresh, mgr.readings.active_config)
+        if not xml:
+            return False
         mgr.readings.file_config = presetconf.read_config(xml)  # fresh file truth for the lossy-form fields
-        realized = sent.read(xml)
-        return realized if sent.landed(realized) else None
+        realized = xml
+        return sent.landed(sent.read(xml)) if form is None else await form.settled(mgr, sent, xml)
 
     # the restore just restarted the daemon: nothing has landed yet, so spend the
     # first interval waiting rather than on a read that cannot succeed
     await mgr.clock.sleep(RECONNECT_FAST)
-    return await settle.poll_until(mgr, probe, interval=RECONNECT_FAST) or realized
-
-
-def _device_options(mgr: ConnectionManager, name: str) -> set[str] | None:
-    """Endpoint values the daemon offers for a device field, off the /config form snapshot; None when there is none.
-
-    An absent form is treated as 'no evidence', never as 'gone'.
-    """
-    form = mgr.readings.config_form
-    if form is None:
-        return None
-    control = next((f for f in form["fields"] if f.get("name") == name), None)
-    return {o["value"] for o in (control or {}).get("options", [])}
-
-
-async def _unfixable_devices(mgr: ConnectionManager, diff: Diff) -> dict[str, UnfixableDevice]:
-    """Report the output devices in ``diff`` that are no longer in the daemon's endpoint list, by field.
-
-    The target endpoint is gone, and no restart brings it back. Everything else is correctable by retry. The
-    endpoint list is re-read first: the write restarted the daemon, so the snapshot predates it, and the refresh
-    keeps whatever it last had when the daemon does not answer.
-    """
-    devices = [name for name in (presetconf.NET_DEVICE, macform.COREAUDIO_DEVICE) if name in diff]
-    if not devices:
-        return {}
-    await mgr.refresh_http_forms()
-    gone: dict[str, UnfixableDevice] = {}
-    for name in devices:
-        want, options = diff[name]["want"], _device_options(mgr, name)
-        if options is not None and want not in options:
-            gone[name] = UnfixableDevice(want, sorted(o for o in options if o))
-    return gone
+    await settle.poll_until(mgr, probe, interval=RECONNECT_FAST)
+    return realized

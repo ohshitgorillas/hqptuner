@@ -6,7 +6,7 @@ judges its passes by the file read back.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from hqptuner.conf import presetconf
@@ -56,7 +56,8 @@ class Submitted:
     value and the one read back are the same setting.
 
     ``unsent`` are the keys this pass had no way to send, so nothing waits for them to land, and ``once`` those another
-    pass would send no differently. ``posted`` says whether anything was sent at all.
+    pass would send no differently. ``posted`` says whether anything was sent at all, and ``before`` is the config file
+    this pass was built on, where the lane has to tell a file the daemon has rewritten from one it has not.
     """
 
     intended: dict[str, str]
@@ -66,6 +67,7 @@ class Submitted:
     unsent: frozenset[str] = frozenset()
     once: frozenset[str] = frozenset()
     posted: bool = True
+    before: bytes = b""
 
     def diff(self, realized: dict[str, str]) -> Diff:
         """Return the fields where the running config didn't match what the apply intended."""
@@ -93,8 +95,19 @@ class UnfixableDevice:
 
 
 @dataclass(frozen=True)
+class ReplacedDevice:
+    """An output device HQPlayer put another in place of, by name: the one ``wanted`` and the one ``in_use``."""
+
+    field: str
+    wanted: str
+    in_use: str
+
+
+@dataclass(frozen=True)
 class PassVerdict:
     """One judged pass: what diverged, and the gone endpoints, by field, that make the divergence final.
+
+    ``replaced`` are the output devices HQPlayer replaced, which ``diff`` leaves out: nothing is left to do for them.
 
     ``repeatable`` says whether another pass could change any of it, and ``posted`` whether this one sent anything.
     """
@@ -103,6 +116,7 @@ class PassVerdict:
     unfixable: dict[str, UnfixableDevice]
     repeatable: bool
     posted: bool
+    replaced: list[ReplacedDevice] = field(default_factory=list)
 
     @property
     def final(self) -> bool:

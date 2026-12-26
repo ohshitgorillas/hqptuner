@@ -7,16 +7,23 @@ writes the file, and reading it back is what proves the post: a refusal answers 
 
 from __future__ import annotations
 
+import logging
 from functools import partial
 from typing import TYPE_CHECKING
 
-from hqptuner.conf import engineconf, presetzip
-from hqptuner.conf.mac import macform
+import httpx
+
+from hqptuner.conf import engineconf, httpauth, presetzip
+from hqptuner.conf.mac import macform, outputdevice
 from hqptuner.lanes import settle
-from hqptuner.lanes.http.readback import Submitted, readback_keys, verified_keys
+from hqptuner.lanes.http import devices
+from hqptuner.lanes.http.readback import PassVerdict, ReplacedDevice, Submitted, readback_keys, verified_keys
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
+    from hqptuner.conf.httpforms import ConfigForm
     from hqptuner.core.manager import ConnectionManager
+
+log = logging.getLogger(__name__)
 
 
 def _running_config(backup: bytes) -> bytes:
@@ -30,12 +37,53 @@ def _running_config(backup: bytes) -> bytes:
     return xml
 
 
+async def _reread_page(mgr: ConnectionManager) -> ConfigForm | None:
+    """Read the ``/config`` page once, or None while the daemon is mid-restart.
+
+    It answered this apply before the post, so a refusal here is the restart and no verdict on the password.
+    """
+    http = mgr.require_http()
+    try:
+        return await http.get_config()
+    except httpauth.AuthRefused:
+        http.retract_refusal()
+    except httpx.HTTPError as exc:
+        log.debug("the /config page did not answer after the post: %s", exc)
+    return None
+
+
+def _device_name(form: ConfigForm | None, field: str, value: str, identity: outputdevice.Identity) -> str:
+    """Return what a device is called: its name in the config file, else its label on the page, else its value."""
+    return outputdevice.name_of(identity) or (devices.labels(form, field) or {}).get(value) or value
+
+
+def _wanted_devices(
+    form: ConfigForm | None, xml: bytes, running: dict[str, str], intended: dict[str, str]
+) -> dict[str, devices.WantedDevice]:
+    """Return the output devices ``intended`` plays through, each with the identity and name known before the post.
+
+    ``form`` is the page as last polled, the only place a device picked and gone since still has its label.
+    """
+    wanted: dict[str, devices.WantedDevice] = {}
+    for field, value in macform.output_devices(intended).items():
+        label = (devices.labels(form, field) or {}).get(value, "")
+        configured = value == running.get(field)
+        identity = (
+            outputdevice.read_identity(xml, field) if configured else outputdevice.picked_identity(field, value, label)
+        )
+        wanted[field] = devices.WantedDevice(identity, _device_name(form, field, value, identity))
+    return wanted
+
+
 class MacForm:
     """One apply's writes through the form, every pass holding to what the file named before the first post.
 
     A whole-form post rewrites the output device whether or not it was staged, and a fixed volume at -6 dB, which the
     page's one box cannot say. The apply answers for both. Read afresh on a retry they would be the daemon's
     replacement.
+
+    The daemon does not accept a device its page does not list, and puts another in its place. That device cannot land,
+    so the apply takes the one HQPlayer chose and names both.
     """
 
     def __init__(self, edits: dict[str, str], merged: dict[str, str]) -> None:
@@ -43,6 +91,7 @@ class MacForm:
         self._edits = edits
         self._merged = merged
         self._held: dict[str, str] | None = None
+        self._devices: dict[str, devices.WantedDevice] = {}
 
     async def submit(self, mgr: ConnectionManager, backup: bytes, *, mark: settle.Mark | None) -> Submitted:
         """Post the running config with the merged fields applied as the whole form; return what it should produce.
@@ -60,12 +109,13 @@ class MacForm:
             return Submitted(intended, set(unsent), macform.read_fields, same, unsent, posted=False)
         if self._held is None:
             self._held = self._to_hold(running, intended)
+            self._devices = _wanted_devices(mgr.readings.config_form, xml, running, intended)
         intended.update(self._held)
         kept = {name: running.get(name, "") for name in absent & {macform.VOLUME_FIXED}}
         await settle.submit_config(mgr, macform.body(page, {**intended, **kept}), mark=mark)
         keys = verified_keys(self._merged, intended) | unsent | self._held.keys()
         once = macform.said_once(running, intended)
-        return Submitted(intended, keys, macform.read_fields, same, unsent, once)
+        return Submitted(intended, keys, macform.read_fields, same, unsent, once, before=xml)
 
     def _to_hold(self, running: dict[str, str], intended: dict[str, str]) -> dict[str, str]:
         """Return the fields the apply answers for beside its own: the output device, and an unstaged -6 dB level."""
@@ -73,3 +123,42 @@ class MacForm:
         if macform.VOLUME_FIXED not in self._edits and running.get(macform.VOLUME_FIXED) == macform.VOLUME_FIXED_LOW:
             held[macform.VOLUME_FIXED] = macform.VOLUME_FIXED_LOW
         return held
+
+    async def settled(self, mgr: ConnectionManager, sent: Submitted, xml: bytes) -> bool:
+        """Whether a config read back is as far as this pass gets: all of it landed, but for devices that cannot.
+
+        A lost device settles only in a file the daemon has rewritten since the post, and only when the page, re-read,
+        does not list it. Until then the file may still say what it said before.
+        """
+        diff = sent.diff(sent.read(xml))
+        lost = {field: values for field, values in diff.items() if field in self._devices}
+        if not diff.keys() <= sent.unsent | lost.keys():
+            return False
+        if not lost:
+            return True
+        if xml == sent.before or any(values["got"] is None for values in lost.values()):
+            return False
+        return devices.unlisted(await _reread_page(mgr), lost).keys() == lost.keys()
+
+    async def judge(self, mgr: ConnectionManager, sent: Submitted, xml: bytes) -> PassVerdict:
+        """Say how ``xml``, the config last read back, differs from what the pass sent; empty when none was read.
+
+        A device the page does not list, with another in its place, is set apart as replaced. One with nothing in its
+        place gave the user nothing to take, and stays a divergence.
+        """
+        realized = sent.read(xml) if xml else {}
+        diff = sent.diff(realized)
+        gone = await devices.unfixable(mgr, diff)
+        taken = macform.output_devices(realized).keys() & self._devices.keys() & gone.keys()
+        replaced = [self._replaced(mgr, xml, field, realized[field]) for field in sorted(taken)]
+        rest = {field: values for field, values in diff.items() if field not in taken}
+        gone = {field: device for field, device in gone.items() if field not in taken}
+        return PassVerdict(rest, gone, repeatable=sent.repeatable(rest), posted=sent.posted, replaced=replaced)
+
+    def _replaced(self, mgr: ConnectionManager, xml: bytes, field: str, value: str) -> ReplacedDevice:
+        """Name the device wanted for ``field`` and the one ``xml`` holds in its place."""
+        identity = outputdevice.read_identity(xml, field)
+        in_use = _device_name(mgr.readings.config_form, field, value, identity)
+        device = ReplacedDevice(field, self._devices[field].name, in_use)
+        log.warning("HQPlayer replaced the output device it does not list: %s", device)
+        return device

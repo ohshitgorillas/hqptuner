@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import contextlib
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING
 
 from hqptuner.conf import engineconf, presetconf
@@ -26,9 +27,10 @@ from hqptuner.lanes import archivesource, presetfields, settle
 from hqptuner.lanes.http import macconfig
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
-    from collections.abc import Callable
+    from collections.abc import Awaitable, Callable
 
     from hqptuner.core.manager import ConnectionManager
+    from hqptuner.lanes.http.readback import ReplacedDevice
 
 # readback window after the restore, before reporting the apply unconfirmed —
 # the restore restarts the daemon, so the window has to outlast that restart.
@@ -48,36 +50,43 @@ class EngineVerification:
 
 @dataclass(frozen=True)
 class EngineAttrsResult:
-    """An engine-attribute write: its readback, the config members edited, and the size of the backup it began from."""
+    """An engine-attribute write: its readback, the config members edited, and the size of the backup it began from.
+
+    ``replaced`` are the output devices a Mac daemon put another in place of, because its page does not list them.
+    """
 
     verified: EngineVerification
     members: list[str]
     backup_bytes: int
+    replaced: list[ReplacedDevice]
 
 
-async def verify(mgr: ConnectionManager, landed: Callable[[bytes], bool]) -> EngineVerification:
+async def verify(
+    mgr: ConnectionManager, landed: Callable[[bytes], bool], settled: Callable[[bytes], Awaitable[bool]] | None = None
+) -> bytes:
     """Poll a fresh backup until ``landed`` says its base config holds what was written, or the window ends.
 
-    Returns the last-read attributes either way, so a caller can report what actually landed.
+    ``settled`` is a Mac form's own answer for the rest of what it posted, asked once ``landed`` says yes.
+    Returns the last-read base config either way, so a caller can report what actually landed; empty when none was read.
     """
-    got: dict[str, str] = {}
+    last = b""
 
-    async def probe() -> dict[str, str] | None:
-        nonlocal got
+    async def probe() -> bool:
+        nonlocal last
         fresh = await settle.fresh_backup(mgr)
         xml = b""
         if fresh is not None:
             with contextlib.suppress(engineconf.UnreadableArchiveError):
                 xml = engineconf.base_config_xml(fresh, mgr.readings.active_config)
         if not xml:
-            return None
-        got = engineconf.read_engine_attrs(xml)
-        return got if landed(xml) else None
+            return False
+        last = xml
+        return landed(xml) and (settled is None or await settled(xml))
 
     # the write just restarted the daemon — spend the first interval waiting
     await mgr.clock.sleep(_VERIFY_INTERVAL)
-    applied = await settle.poll_until(mgr, probe, interval=_VERIFY_INTERVAL, deadline=_VERIFY_WINDOW)
-    return EngineVerification(applied=applied is not None, engine=got)
+    await settle.poll_until(mgr, probe, interval=_VERIFY_INTERVAL, deadline=_VERIFY_WINDOW)
+    return last
 
 
 def _with_carried_live_fields(mgr: ConnectionManager, backup: bytes, active: str | None) -> bytes:
@@ -93,6 +102,11 @@ def _with_carried_live_fields(mgr: ConnectionManager, backup: bytes, active: str
     if not stored or not working or member is None:
         return backup
     return engineconf.rewrite_zip(backup, {member: presetconf.apply_edits(working, stored)})
+
+
+def _engine_of(xml: bytes) -> dict[str, str]:
+    """Return the ``<engine>`` attributes of a config read back; none when nothing was read."""
+    return engineconf.read_engine_attrs(xml) if xml else {}
 
 
 def _holds(attrs: dict[str, str], overrides: dict[str, str]) -> bool:
@@ -111,14 +125,19 @@ async def _apply_form(mgr: ConnectionManager, backup: bytes, overrides: dict[str
     mark = settle.mark_connect(mgr)
     sent = await form.submit(mgr, backup, mark=mark)
 
-    def landed(xml: bytes) -> bool:
-        attrs = {**engineconf.CUDA_DEFAULTS, **engineconf.read_engine_attrs(xml)}
-        return not sent.diff(sent.read(xml)) and _holds(attrs, cuda)
+    def cuda_holds(xml: bytes) -> bool:
+        return _holds({**engineconf.CUDA_DEFAULTS, **_engine_of(xml)}, cuda)
 
-    verified = await verify(mgr, landed)
+    xml = await verify(mgr, cuda_holds, partial(form.settled, mgr, sent))
+    verdict = await form.judge(mgr, sent, xml)
     if sent.posted:
         await settle.await_ready(mgr, mark)
-    return EngineAttrsResult(verified=verified, members=[archivesource.WORKING_CONFIG], backup_bytes=len(backup))
+    return EngineAttrsResult(
+        verified=EngineVerification(applied=not verdict.diff and cuda_holds(xml), engine=_engine_of(xml)),
+        members=[archivesource.WORKING_CONFIG],
+        backup_bytes=len(backup),
+        replaced=verdict.replaced,
+    )
 
 
 async def apply(
@@ -148,9 +167,14 @@ async def apply(
     modified = engineconf.edit_config_zip(backup, members, overrides)
     mark = settle.mark_connect(mgr)
     await settle.restore(mgr, modified, mark=mark, scope="system")
-    verified = await verify(mgr, lambda xml: _holds(engineconf.read_engine_attrs(xml), overrides))
+
+    def landed(xml: bytes) -> bool:
+        return _holds(_engine_of(xml), overrides)
+
+    xml = await verify(mgr, landed)
     # `verify` reads the 8088 lane back and cannot speak for the 4321 control connection,
     # which is still the dead one the restart left behind. After it rather than before,
     # so verify's own window is unchanged and this only adds the lane it cannot see.
     await settle.await_ready(mgr, mark)
-    return EngineAttrsResult(verified=verified, members=members, backup_bytes=len(backup))
+    verified = EngineVerification(applied=landed(xml), engine=_engine_of(xml))
+    return EngineAttrsResult(verified=verified, members=members, backup_bytes=len(backup), replaced=[])

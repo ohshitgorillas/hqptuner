@@ -743,11 +743,18 @@
             "title": "Members",
             "type": "array"
           },
+          "replaced": {
+            "items": {
+              "$ref": "#/components/schemas/ReplacedDevice"
+            },
+            "title": "Replaced",
+            "type": "array"
+          },
           "verified": {
             "$ref": "#/components/schemas/EngineVerification"
           }
         },
-        "required": ["verified", "members", "backup_bytes"],
+        "required": ["verified", "members", "backup_bytes", "replaced"],
         "title": "EngineApplyResult",
         "type": "object"
       },
@@ -2374,6 +2381,26 @@
         "title": "ProfileSelect",
         "type": "object"
       },
+      "ReplacedDevice": {
+        "description": "An output device HQPlayer put another in place of, by name: the one ``wanted`` and the one ``in_use``.",
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "in_use": {
+            "title": "In Use",
+            "type": "string"
+          },
+          "wanted": {
+            "title": "Wanted",
+            "type": "string"
+          }
+        },
+        "required": ["field", "wanted", "in_use"],
+        "title": "ReplacedDevice",
+        "type": "object"
+      },
       "RescanAnswer": {
         "description": "A device rescan as the page reads it: ``warning`` says, only when it happened, that live settings were lost.",
         "properties": {
@@ -2413,7 +2440,7 @@
         "type": "object"
       },
       "RestoreConverged": {
-        "description": "A running config that reflects every field this apply wrote, after ``attempts`` passes. Fields are wire keys.",
+        "description": "A running config that reflects every field this apply wrote, after ``attempts`` passes. Fields are wire keys.\n\n``replaced`` are the output devices a Mac daemon put another in place of, because its page does not list them.",
         "properties": {
           "active": {
             "anyOf": [
@@ -2435,6 +2462,13 @@
           "attempts": {
             "title": "Attempts",
             "type": "integer"
+          },
+          "replaced": {
+            "items": {
+              "$ref": "#/components/schemas/ReplacedDevice"
+            },
+            "title": "Replaced",
+            "type": "array"
           }
         },
         "required": ["attempts", "active"],

@@ -12,6 +12,7 @@ import { api } from "../../lib/api.js";
 import { failText } from "../../lib/errtext.js";
 import { expireIf } from "../../lib/expiry.js";
 import { keepEdits } from "../../lib/keepedits.js";
+import { replacedText } from "../../store/apply-summary.js";
 import { metadata } from "../../store/signals.js";
 import { duringEngineWrite } from "../../store/enginewrite.js";
 import { notesVisible } from "../../store/ui/prefs.js";
@@ -208,7 +209,10 @@ async function apply() {
     // apply went out makes it a statement about a value that was never sent.
     // The re-snapshot above still happens: those values did reach the daemon.
     if (applied) {
-      if (edits === sent) say("Applied.", "ok");
+      const { replaced } = r.report;
+      if (edits !== sent) return;
+      if (replaced?.length) say(`Applied. ${replacedText(replaced)}`, "warn");
+      else say("Applied.", "ok");
     } else say("Submitted — not confirmed.", "warn");
   } catch (err) {
     say(failText("Applying the hardware settings failed: ", err), "err");

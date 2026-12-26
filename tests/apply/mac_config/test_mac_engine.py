@@ -4,6 +4,7 @@ The form has none for ``cuda``, ``cuda_dev`` and ``cuda_cdev``, which the hardwa
 """
 
 import contextlib
+import dataclasses
 
 import pytest
 from fake_mac_http import AFTER_XML, BEFORE_XML
@@ -14,6 +15,11 @@ from mac_config.conftest import StartMac, saved
 #: The hardware card's six settings with ``multicore`` changed: everything else at the daemon's defaults.
 CARD = {"cuda": "0", "multicore": "1", "ecores": "default", "nblocks": "0", "cuda_dev": "-1", "cuda_cdev": "-1"}
 CARD_SAVED = saved(BEFORE_XML, multicore="1")
+
+
+def on_network(xml: bytes) -> bytes:
+    """``xml`` playing through the network backend, whose device the captured save left blank."""
+    return xml.replace(b'<output type="coreaudio"/>', b'<output type="network"/>')
 
 
 async def test_mac_engine_apply_posts_the_config_form_once_and_no_restore(start_mac: StartMac) -> None:
@@ -54,7 +60,9 @@ async def test_mac_engine_apply_posts_each_attribute_the_form_has(start_mac: Sta
             CARD_SAVED.replace(b"<engine ", b'<engine cuda="1" '),
             True,
         ),
-        (CARD, BEFORE_XML, saved(AFTER_XML, multicore="1"), False),
+        (CARD, BEFORE_XML, saved(AFTER_XML, multicore="1"), True),
+        (CARD, BEFORE_XML, AFTER_XML, False),
+        (CARD, on_network(BEFORE_XML), on_network(saved(AFTER_XML, multicore="1")), False),
     ],
     ids=[
         "the card, saved",
@@ -63,13 +71,34 @@ async def test_mac_engine_apply_posts_each_attribute_the_form_has(start_mac: Sta
         "a cuda device chosen",
         "cuda as the file has it",
         "the output device replaced",
+        "the output device replaced and the card not saved",
+        "the output device left blank",
     ],
 )
-async def test_mac_engine_apply_is_confirmed_only_by_a_file_holding_every_override_and_the_output_device(
+async def test_mac_engine_apply_is_confirmed_only_by_a_file_holding_every_override_and_an_output_device(
     start_mac: StartMac, overrides: dict[str, str], before: bytes, written: bytes, *, applied: bool
 ) -> None:
     mac = await start_mac(written, before=before)
     assert (await mac.manager.applyops.apply_engine(overrides)).verified.applied is applied
+
+
+@pytest.mark.parametrize(
+    ("written", "named"),
+    [
+        (CARD_SAVED, []),
+        (
+            saved(AFTER_XML, multicore="1"),
+            [{"field": "coreaudio_device", "wanted": "Shanling M8", "in_use": "iPhone Microphone"}],
+        ),
+    ],
+    ids=["kept", "replaced"],
+)
+async def test_mac_engine_apply_names_the_output_device_replaced_and_the_one_in_use(
+    start_mac: StartMac, written: bytes, named: list[dict[str, str]]
+) -> None:
+    mac = await start_mac(written)
+    result = await mac.manager.applyops.apply_engine(CARD)
+    assert dataclasses.asdict(result).get("replaced") == named
 
 
 async def test_mac_engine_apply_reports_the_attributes_read_back(start_mac: StartMac) -> None:

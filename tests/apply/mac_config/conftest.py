@@ -19,10 +19,12 @@ class MacRig:
 
     manager: ConnectionManager
     daemon: MacDaemon
+    #: Start another manager on the same daemon and the same state directories, as a restarted HQPTuner.
+    restart: Callable[[], Awaitable[ConnectionManager]]
 
 
 #: Start a rig: ``writes`` are the files its ``/config`` posts leave behind in order, ``before`` the file the daemon
-#: runs on (None for a directory without one), ``page`` its ``/config`` page.
+#: runs on (None for a directory without one), ``page`` its ``/config`` page and ``page_after`` that page after a post.
 StartMac = Callable[..., Awaitable[MacRig]]
 
 
@@ -41,18 +43,26 @@ def start_mac(start_manager: StartManager, daemon: DaemonFactory, tmp_path: Path
     with contextlib.ExitStack() as served:
 
         async def start(
-            *writes: bytes, before: bytes | None = BEFORE_XML, page: str = CONFIG_PAGE, platform: str = "Mac"
+            *writes: bytes,
+            before: bytes | None = BEFORE_XML,
+            page: str = CONFIG_PAGE,
+            page_after: str | None = None,
+            platform: str = "Mac",
         ) -> MacRig:
             config_file = tmp_path / "hqplayer" / "hqplayerd.xml"
             config_file.parent.mkdir()
             if before is not None:
                 config_file.write_bytes(before)
             answers: Sequence[bytes] = writes or (BEFORE_XML,)
-            mac = serve(MacDaemon(config_file, answers, page), served)
+            mac = serve(MacDaemon(config_file, answers, page, page_after), served)
             port, _, _ = await daemon(_platform=platform)
-            manager = await start_manager(mac.port, hqp_control_port=port, hqp_config_dir=config_file.parent)
-            # nothing live is carried, so what is posted is the file and the staged edits alone
-            manager.readings.state = None
-            return MacRig(manager, mac)
+
+            async def run() -> ConnectionManager:
+                manager = await start_manager(mac.port, hqp_control_port=port, hqp_config_dir=config_file.parent)
+                # nothing live is carried, so what is posted is the file and the staged edits alone
+                manager.readings.state = None
+                return manager
+
+            return MacRig(await run(), mac, run)
 
         yield start

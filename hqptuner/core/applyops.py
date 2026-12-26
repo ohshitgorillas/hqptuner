@@ -19,6 +19,7 @@ from hqptuner.engine.controlerrors import ControlError
 from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.http import engineattrs, restore
 from hqptuner.lanes.http.engineattrs import EngineVerification
+from hqptuner.lanes.http.readback import ReplacedDevice
 from hqptuner.lanes.http.restore import RestoreDeclined, RestoreResult
 from hqptuner.lanes.live import lane
 from hqptuner.lanes.writer import LiveWriteOk, LiveWriteResult, apply_live
@@ -97,6 +98,7 @@ class EngineApplyResult:
     verified: EngineVerification
     members: list[str]
     backup_bytes: int
+    replaced: list[ReplacedDevice]
 
 
 @dataclass(frozen=True)
@@ -202,4 +204,9 @@ class ApplyOps:
         await settle.resync_engine_state(mgr)
         if result.verified.engine:
             mgr.readings.engine = result.verified.engine
-        return EngineApplyResult(verified=result.verified, members=result.members, backup_bytes=result.backup_bytes)
+        return EngineApplyResult(
+            verified=result.verified,
+            members=result.members,
+            backup_bytes=result.backup_bytes,
+            replaced=result.replaced,
+        )
