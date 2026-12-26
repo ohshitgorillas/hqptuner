@@ -1,0 +1,97 @@
+{
+  "phase": "agile/sprints/2/sprint.json",
+  "story": "agile/stories/ST-3.json",
+  "trigger": "plan",
+  "discriminator": "build-eadd5f1f5ac277a5-0beea9c3",
+  "round": 1,
+  "base": "eadd5f1f5ac277a5",
+  "head": "eadd5f1f5ac277a5",
+  "base_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+  "head_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-JqHcUP/ST-3-plan.md",
+      "line": 81,
+      "severity": "high",
+      "claim": "Task 4's delete proof uses the config file as the reference for whether the page's profile list has loaded. By the plan's own premise the file does not follow profile deletes, so after one file-held profile is deleted, every later delete, rename or overwrite-save can never be proven. The rule also passes wrongly when no other file profile exists.",
+      "failure_scenario": "The Mac capture hqplayerd-mac-6.3.2-before.xml holds two profiles, 'Default' and 'Mch-to-Stereo mixdown'. The user deletes 'Default': it is proven, the daemon drops it from memory, and the file keeps it. In the same daemon run the user deletes 'Mch-to-Stereo mixdown' or any other profile. The page now lacks 'Default', which the file still holds, so 'a page that also lacks another profile the file holds proves nothing yet; keep polling' holds until the daemon restarts. The delete lands but is polled to the deadline on every pass and reported as failed under matrix_profiles. A rename or overwrite-save is worse. Task 5 sends the save only after the delete is proven, so the old profile is deleted in the daemon and the new one is never posted. Opposite case: if the target is the only profile in the file, the empty list right after a restart counts as proof. A refused delete is then reported applied, and an overwrite-save is posted before the registry loads, does nothing on the existing name, and is called landed once the old profile reappears in the list. This rests on the 6.0.4 behavior the plan assumes (docs/matrix-spec.md, 'saved matrix profiles do not persist'), which is not measured on a Mac. The reference should be the list read before the batch's first post, less what this batch deletes, not the file.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "20faf936586c334e",
+      "citation_missing": true,
+      "base_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+      "head_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-JqHcUP/ST-3-plan.md",
+      "line": 73,
+      "severity": "high",
+      "claim": "Task 3 fills the form from the playing profile's rows in the file whenever the file has that name, and uses the page only when the name is absent. Task 5's overwrite-save changes the profile in daemon memory only, so the file's copy is stale and the next matrix apply posts the old rows over what is playing.",
+      "failure_scenario": "Profile 'X' is in hqplayerd.xml. The user overwrites 'X' with a new EQ through Task 5 (/matrix/delete, then /matrix/save). The daemon's memory has the new rows and the file still has the old ones, which is the plan's stated 6.0.4 premise. With 'X' playing, the user changes only the crossfeed and applies. has_profile(file, 'X') is true, so the form is filled with the old rows and the old post-processing. The new EQ is silently replaced by the old one, and the readback matches what was posted, so it reports applied. This breaks the plan's own line 'A staged matrix change made while a matrix profile is playing keeps that profile's rows and post-processing' and docs/architecture.md section 4.5. The /matrix page read before the first post renders the playing matrix in both cases. No Verify case covers a file copy that differs from the page.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "20faf936586c334e",
+      "citation_missing": true,
+      "base_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+      "head_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-JqHcUP/ST-3-plan.md",
+      "line": 97,
+      "severity": "medium",
+      "claim": "Task 6 proves an upload by finding stages in the row read back that were not in the posted row. When the user replaces an earlier upload in the same row, the old file's own stage meets that test, so a refused or not-yet-written post is judged landed and the upload is released.",
+      "failure_scenario": "Row 1's process in hqplayerd.xml is '<home>/impulse_0-0.wav' from an earlier upload. The user removes that stage, uploads new.wav in its place and applies. The posted row leaves the placeholder out, so its process is empty and new.wav is in filter_0. If the daemon ignores the post (it answers 200 to a refusal, as the plan's Context says) or the file is read before it is rewritten, the row still reads '<home>/impulse_0-0.wav'. That is exactly one new stage for one file sent, no other posted stage uses the name, and the chain equals the staged chain. The apply is reported applied, new.wav is deleted from the park and the old filter keeps playing. Daemon names are per row and index (impulse_<row>-<n>), so a replacement normally gets the same name. The plan has no check for a name the row already held before the post, and no Verify case for it.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "20faf936586c334e",
+      "citation_missing": true,
+      "base_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+      "head_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-JqHcUP/ST-3-plan.md",
+      "line": 57,
+      "severity": "medium",
+      "claim": "Task 1 posts no /config when only matrix fields are staged, which drops the live-changed settings every other apply carries. The plan's Notes admit those changes may be lost, but no task handles or reports it.",
+      "failure_scenario": "On a Mac the user switches the filter or shaper live, which never reaches hqplayerd.xml, then applies one matrix edit. _plan in hqptuner/lanes/http/restore.py merges presetfields.carried_live_fields(mgr) into every apply precisely because a live edit is not in the file. Under Task 1 those fields belong to /config, 'the rest' counts as empty, and only /matrix is posted. docs/matrix-spec.md records that POST /matrix triggers an internal config reload on 6.0.4. If that reload returns to the file's values, the filter the user was hearing reverts and the apply still reports applied. That the reload reverts live settings is not measured, as the plan says. Posting /config first when a carried live value differs from the file would keep them and still send only /matrix in the plain case.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "20faf936586c334e",
+      "citation_missing": true,
+      "base_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+      "head_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-JqHcUP/ST-3-plan.md",
+      "line": 81,
+      "severity": "medium",
+      "claim": "A delete proven only by the /matrix page is reported applied while the app's own picker still lists the profile, because the picker unions the file's profiles with the daemon's. No task or note covers this.",
+      "failure_scenario": "The user deletes the file-held profile 'Mch-to-Stereo mixdown' on a Mac. The page drops it, the apply is reported applied and the staged delete is cleared. The file still holds the element, by the plan's premise. savedProfiles in hqptuner/static/store/matrix/profiles.js builds its names from file_profiles plus the daemon's list, and only a staged delete removes a name, so the deleted profile reappears in the picker at once. It is then no longer a live profile, so loading it takes the staging path with the file's rows. An overwrite-save has the same split: profileRows returns the file's old rows for the saved name. The plan's Notes mention only that a deleted profile may come back after a restart. This rests on the same unmeasured 6.0.4 behavior.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "20faf936586c334e",
+      "citation_missing": true,
+      "base_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+      "head_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f"
+    }
+  ]
+}

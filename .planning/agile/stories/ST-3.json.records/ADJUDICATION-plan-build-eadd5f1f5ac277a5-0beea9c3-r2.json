@@ -1,0 +1,97 @@
+{
+  "phase": "agile/sprints/2/sprint.json",
+  "story": "agile/stories/ST-3.json",
+  "trigger": "plan",
+  "discriminator": "build-eadd5f1f5ac277a5-0beea9c3",
+  "round": 2,
+  "base": "eadd5f1f5ac277a5",
+  "head": "eadd5f1f5ac277a5",
+  "base_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+  "head_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-JqHcUP/ST-3-plan.md",
+      "line": 82,
+      "severity": "high",
+      "claim": "Finding 1 is still open for renames, and the change can now lose the profile. Task 4 says to settle the list before each verb post. Once the batch has posted, the list settles only when the page lists every profile the file holds, or the same names as before the first post. After this batch's own delete of a file-held profile, neither can be true: the file still holds the deleted name (docs/matrix-spec.md, probe table under 'saved matrix profiles do not persist'), and the page has one name fewer than before. Task 5's save is the next verb post and depends on that settled list. The plan does not exempt the batch's own deletes.",
+      "failure_scenario": "The file and page both hold Default and A. The user renames A to B, so the batch is delete A, then save B. The delete lands and the page lists only Default. Before the save, the rule waits for a page listing {Default, A}, by either condition, which never comes. At the deadline it says 'send no verb and report it', so B is never saved and A is already gone from the daemon. A retry hits the same wait. An overwrite of a file-held profile has the same problem on 'a retry whose delete already landed sends only the save', and on the first pass if the list is settled again before its save. The settle rule has to leave out names this batch has already deleted, or settle once and carry the result forward.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "20faf936586c334e",
+      "citation_missing": true,
+      "base_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+      "head_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-JqHcUP/ST-3-plan.md",
+      "line": 82,
+      "severity": "medium",
+      "claim": "The change broke this: 'When the batch has posted nothing yet, the page read before the first post is the settled list' trusts a page that may itself come from just after a restart. The daemon fills its profile registry seconds after HTTP is back (docs/matrix-spec.md, 'Daemon registers profiles only at process start'). The new rules 'a name the settled list lacks needs no delete post and counts as deleted' and 'the file is not evidence' (Task 5, line 90) turn that empty list into a success. The earlier plan also counted a name as existing when the file listed it. settle.await_ready and await_http_ready wait for the control and HTTP lanes, not for the registry.",
+      "failure_scenario": "The daemon has just restarted, from an earlier /config apply or by itself, and /matrix answers with an empty datalist. (a) The user applies a delete of A: nothing is posted, it is reported applied, and A is listed again seconds later. (b) The user saves over existing A: the list seems to lack A, so no delete is sent and /matrix/save is a silent no-op on the existing name. The page then lists A, so the save is reported applied while the old rows remain. If the batch also has a matrix post, an empty list afterwards matches 'the same names as before the first post' and passes as settled.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "20faf936586c334e",
+      "citation_missing": true,
+      "base_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+      "head_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-JqHcUP/ST-3-plan.md",
+      "line": 74,
+      "severity": "medium",
+      "claim": "The fix for finding 2 closes the stale-rows case but breaks another: the playing profile's rows now come only from the /matrix page as read before the first post, and that page has only as many rows as the old `pipelines` setting. When the batch also raises `pipelines`, the profile's further rows are dropped. The earlier plan filled them from the file's copy of the profile, which holds the full row set. The plan does not say what fills page rows that appear only after /config, and the 'must be true' list says the playing profile's rows are kept.",
+      "failure_scenario": "'Mch-to-Stereo mixdown' is playing with pipelines=2. In tests/support/fixtures/hqplayerd-mac-6.3.2-before.xml its rows 3-8 carry the centre, LFE and surround mixdown (gains -12.6, -13.8, -2.6 into channels 0 and 1). The user stages pipelines=8 and a crossfeed change. The first page has two rows and the page after /config has eight. Rows 3-8 have no source in the held page, so they go out as whatever the new page or the default rows hold, not the profile's. The playing mixdown loses those channels. The plan's own Notes tell users to raise this setting.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "20faf936586c334e",
+      "citation_missing": true,
+      "base_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+      "head_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-JqHcUP/ST-3-plan.md",
+      "line": 58,
+      "severity": "medium",
+      "claim": "Finding 4 is closed for batches with matrix edits but still open for batches holding only a profile save or delete. The /config post for settings changed live applies only 'when a batch with matrix edits has nothing else in the rest', and Task 4 says 'a batch holding only the delete posts nothing else'. But /matrix/save and /matrix/delete reload the engine too: hqptuner/lanes/matrixlane.py lines 13-14 say the form lane 'costs a ~3 s engine reload per op'. The plan's stated reason for carrying live values, that the reload may return to the file, applies equally here. Today restore._plan carries them for every batch, verbs included.",
+      "failure_scenario": "The user changes a filter live, so it is not in the file, then applies only a profile save or delete on a Mac. No /config is posted, /matrix/save or /matrix/delete reloads the engine, and the engine may come back on the file's old filter. The apply is reported as applied and nothing names the lost change. Whether the reload really returns to the file is not measured, which is the same assumption the plan already acts on for /matrix.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "20faf936586c334e",
+      "citation_missing": true,
+      "base_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+      "head_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-JqHcUP/ST-3-plan.md",
+      "line": 82,
+      "severity": "low",
+      "claim": "Finding 5 is still open when the deleted profile was the last one the daemon listed. The filter on `file_profiles` applies only 'once the daemon lists any profile', and 'while its list is empty, give the file's as now'.",
+      "failure_scenario": "The file holds one profile, A, and the daemon lists only A. The user deletes it and the delete is proven by three reads. MatrixListProfiles is now empty, so GET /api/matrix returns the file's A again. savedProfiles in hqptuner/static/store/matrix/profiles.js joins it into the picker, so the deleted profile shows again until another profile is saved.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "20faf936586c334e",
+      "citation_missing": true,
+      "base_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f",
+      "head_id": "eadd5f1f5ac277a5501ebda65ef772db7e1a416f"
+    }
+  ]
+}
