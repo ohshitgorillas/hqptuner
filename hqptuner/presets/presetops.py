@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 from hqptuner import atomicwrite
 from hqptuner.conf import engineconf, matrixpayload, matrixprofiles, presetconf, presetzip, xmledit
 from hqptuner.errors import HQPTunerError
-from hqptuner.lanes import settle
+from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.http.restore import RestoreOutcome, RestoreResult
 from hqptuner.presets import presetlane
 from hqptuner.presets.store.autopilot import AutopilotStore
@@ -365,7 +365,7 @@ class PresetOps:
 
     async def backup(self) -> bytes:
         """Return the daemon's current settings archive (a zip) for download."""
-        return await self._mgr.require_http().backup()
+        return await archivesource.settings_archive(self._mgr)
 
     # --- preset lane (presetlane) — thin delegators over the store + restore ---
 

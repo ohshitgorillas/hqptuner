@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING
 import httpx
 
 from hqptuner.engine.controlerrors import ControlError
+from hqptuner.lanes import archivesource
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
     from collections.abc import Awaitable, Callable
@@ -193,11 +194,11 @@ async def poll_until[T](
 
 
 async def fresh_backup(mgr: ConnectionManager) -> bytes | None:
-    """Return a ``/backup`` archive, or ``None`` while the daemon is mid-restart.
+    """Return the settings archive (``lanes/archivesource``), or ``None`` while the daemon is mid-restart.
 
     A restarting daemon answers /backup with something that is not a zip yet —
     reading a config out of it would report garbage as realized state, so the
     zip magic is checked before anything parses the bytes.
     """
-    data = await mgr.require_http().backup()
+    data = await archivesource.settings_archive(mgr)
     return data if data[:4] == ZIP_MAGIC else None
