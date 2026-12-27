@@ -5,8 +5,7 @@ is driven only through ``POST /restore`` onto ``[default]`` with a ``data/cfgs``
 mirror — never ``profile/load``, and off a Mac never ``profile/save``, which are
 unreliable (docs/protocol.md §3.6). ``profile/delete`` removes a mirror (restore
 is additive and cannot delete a member). A Mac daemon serves no ``/restore``, so
-there a save's mirror goes through ``profile/delete`` and ``profile/save``
-(``lanes/http/profilelist.py``).
+there both go another way (``presets/maclane.py``).
 
 Every function takes the ``ConnectionManager`` and reaches the daemon through its
 public accessors, exactly like the other lanes. It lives under ``presets`` rather
@@ -29,9 +28,9 @@ from hqptuner import voltrace
 from hqptuner.conf import engineconf, presetconf, presetiface, presetzip
 from hqptuner.engine.controlerrors import ControlError
 from hqptuner.lanes import archivesource, settle
-from hqptuner.lanes.http import profilelist
+from hqptuner.lanes.http.restore import RestoreOutcome
 from hqptuner.lanes.live import overrides
-from hqptuner.presets import fileconfig
+from hqptuner.presets import fileconfig, maclane
 from hqptuner.presets.store.autopilot import AutopilotError
 from hqptuner.presets.store.matrixmode import MatrixModeSchemaError
 from hqptuner.presets.store.presets import canonical_name
@@ -143,7 +142,8 @@ async def load(mgr: ConnectionManager, name: str) -> PresetActivation:
     """Load a stored preset.
 
     Restores its config as the ``[default]`` working config (the reliable primitive) and marks it active, mirroring
-    it into the daemon's ``data/cfgs`` so the native UI stays populated. Never ``profile/load``.
+    it into the daemon's ``data/cfgs`` so the native UI stays populated. Never ``profile/load``. On a Mac daemon a load
+    that did not land leaves no preset active, and answers so.
     """
     name = canonical_name(name)  # the store keys on the trimmed name; so must the mirror, the pointer and the audit
     xml = mgr.presetops.store.read(name)
@@ -152,14 +152,19 @@ async def load(mgr: ConnectionManager, name: str) -> PresetActivation:
     # before the daemon has been told anything
     voltrace.observe(mgr, "preset.stored", voltrace.subset(presetconf.read_config(xml)), name=name)
     previous = mgr.presetops.store.active  # the load below overwrites the pointer
-    # the daemon restarts on every load and restore; off a Mac the archive read needs HTTP serving
-    await settle.await_http_ready(mgr)
-    backup = await archivesource.settings_archive(mgr)
-    mgr.presetops.persist_backup_for_load(backup, name)
-    xml = presetiface.keep_interfaces(xml, engineconf.base_config_xml(backup, mgr.readings.active_config))
-    archive = presetzip.restore_zip_with_working(backup, xml, mirror_name=name, mirror_xml=xml)
-    mark = settle.mark_connect(mgr)
-    await settle.restore(mgr, archive, mark=mark, scope="system")
+    mark = None
+    if archivesource.is_mac(mgr.readings.info):
+        if (await maclane.send(mgr, name, xml)).outcome is not RestoreOutcome.APPLIED:
+            return PresetActivation("")
+    else:
+        # the daemon restarts on every load and restore, and the archive read needs HTTP serving
+        await settle.await_http_ready(mgr)
+        backup = await archivesource.settings_archive(mgr)
+        mgr.presetops.persist_backup_for_load(backup, name)
+        xml = presetiface.keep_interfaces(xml, engineconf.base_config_xml(backup, mgr.readings.active_config))
+        archive = presetzip.restore_zip_with_working(backup, xml, mirror_name=name, mirror_xml=xml)
+        mark = settle.mark_connect(mgr)
+        await settle.restore(mgr, archive, mark=mark, scope="system")
     mgr.presetops.store.set_active(name)
     mgr.audit.preset_load(name, previous)
     await settle.await_ready(mgr, mark)
@@ -333,14 +338,6 @@ def _record_autopilot(mgr: ConnectionManager, name: str) -> None:
         log.warning("auto-pilot state not recorded for preset %r: %s", name, exc)
 
 
-async def _mirror_running(mgr: ConnectionManager, name: str) -> MirrorOutcome:
-    """Have a Mac daemon save its running config under ``name`` in its own profile list."""
-    if await profilelist.replace(mgr, name):
-        return MirrorOutcome.LANDED
-    log.warning("HQPlayer's own profile list was not updated for preset %r", name)
-    return MirrorOutcome.NOT_LANDED
-
-
 async def _mirror(mgr: ConnectionManager, name: str, working: bytes, backup: bytes) -> MirrorOutcome:
     """Plant ``data/cfgs/<name>.xml`` on the daemon so hqplayerd's native profile list mirrors our store.
 
@@ -354,7 +351,7 @@ async def _mirror(mgr: ConnectionManager, name: str, working: bytes, backup: byt
     nothing is uploaded.
     """
     if archivesource.is_mac(mgr.readings.info):
-        return await _mirror_running(mgr, name)
+        return MirrorOutcome.LANDED if await maclane.mirror(mgr, name) else MirrorOutcome.NOT_LANDED
     archive = presetzip.restore_zip_with_working(backup, working, mirror_name=name, mirror_xml=working)
 
     mark = settle.mark_connect(mgr)

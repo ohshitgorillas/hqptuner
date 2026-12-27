@@ -159,6 +159,20 @@ class ApplyOps:
         """
         mgr = self._mgr
         switched = await presetlane.switch(mgr, switch_to) if switch_to is not None else None
+        if switch_to and switched is not None and not switched.name:
+            # the preset did not load, so the running config is not the one the staged edits were made on
+            return ApplyReport([], None, PresetAftermath({}), switched)
+        return await self._apply_staged(live_edits, http_fields, switch_to, switched)
+
+    async def _apply_staged(
+        self,
+        live_edits: dict[str, dict[str, str]],
+        http_fields: dict[str, str],
+        switch_to: str | None,
+        switched: PresetActivation | None,
+    ) -> ApplyReport:
+        """Send the staged edits over the config that runs now, ``switched`` being what the switch before them did."""
+        mgr = self._mgr
         # A fully routable batch routes live through the Control API and never
         # restarts — a staged mode goes first as its own batch
         # (lane.mode_then_split); one restore-lane field sends the whole

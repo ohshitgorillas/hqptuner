@@ -182,7 +182,7 @@ async def apply(
     if declined is not None:
         raise declined
     on_mac = archivesource.is_mac(mgr.readings.info)
-    lane = _Lane(mgr, copied=bool(switch), several=on_mac)
+    lane = Lane(mgr, copied=bool(switch), several=on_mac)
     carried = mgr.presetops.parked_filter_members() if carried is None else carried
     # the restore restarts the daemon onto the config it carries, and a live edit
     # never reached that file — so the running values for those settings ride
@@ -196,10 +196,10 @@ async def apply(
         ran = await macbatch.MacBatch(asked, lane.passes).run()
     else:
         ran = await lane.passes(_Restore({**live, **edits, **FORCED_CONFIG}, active_profile, carried))
-    return _outcome(mgr, ran)
+    return outcome_of(mgr, ran)
 
 
-class _Lane:
+class Lane:
     """What every pass of one apply shares, whichever form it sends: the safety copy, and what the daemon answered."""
 
     def __init__(self, mgr: ConnectionManager, *, copied: bool, several: bool) -> None:
@@ -281,7 +281,7 @@ class _Lane:
             raise declined from exc
 
 
-def _outcome(mgr: ConnectionManager, ran: FormRun) -> RestoreResult:
+def outcome_of(mgr: ConnectionManager, ran: FormRun) -> RestoreResult:
     """Answer for the passes that ran: the last judged one decides, and none judged means none got through."""
     verdict = ran.verdict
     if verdict is None:

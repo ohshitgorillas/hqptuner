@@ -17,10 +17,12 @@ from bs4 import BeautifulSoup, Tag
 from hqptuner.conf import presetconf
 from hqptuner.conf.fixedvol import FIXED_ENABLED, FIXED_LEVEL
 from hqptuner.conf.formparse import attr
+from hqptuner.conf.matrixconf import MATRIX_PIPELINES
+from hqptuner.conf.matrixprofiles import MATRIX_PROFILES
 from hqptuner.conf.xmledit import find_element, get_attr
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Collection, Mapping
 
 COREAUDIO_DEVICE = "coreaudio_device"
 #: Backend -> the fields naming the device it plays to.
@@ -29,6 +31,8 @@ _BACKEND_DEVICES = {
     "network": (presetconf.NET_DEVICE,),
     "combo": (COREAUDIO_DEVICE, presetconf.NET_DEVICE),
 }
+#: The fields of the local backends of other platforms. No Mac page has them, and nothing plays through them there.
+_OTHER_BACKENDS = ("alsa_", "asio_", "wasapi_")
 #: What an unset device reads as: ``net_device`` joins an empty address and an empty device with its slash.
 _NO_DEVICE = frozenset({"", "/"})
 
@@ -116,6 +120,32 @@ def output_devices(fields: Mapping[str, str]) -> dict[str, str]:
     """Return the configured device of each backend ``fields`` plays through; the other backend's is left out."""
     names = _BACKEND_DEVICES.get(fields.get("backend", ""), ())
     return {name: fields[name] for name in names if fields.get(name, "") not in _NO_DEVICE}
+
+
+def whole_config(xml: bytes, boxes: Collection[str]) -> dict[str, str]:
+    """Return what the ``/config`` form is to say for ``xml`` to become the running config, whatever ran before.
+
+    ``boxes`` are the page's checkboxes: one ``xml`` leaves out is off, and one no field is known for keeps what the
+    page renders. The ``/matrix`` page's fields are not part of it, nor is the list of saved matrix profiles.
+    """
+    known = presetconf.FIELD_MAP.keys() | _FORM_ONLY.keys()
+    elsewhere = presetconf.MATRIX_PAGE_NAME.keys() | {MATRIX_PIPELINES, MATRIX_PROFILES}
+    said = {
+        name: value
+        for name, value in read_fields(xml).items()
+        if name not in elsewhere and not name.startswith(_OTHER_BACKENDS)
+    }
+    return {**dict.fromkeys(known.intersection(boxes), "0"), **said}
+
+
+def idle_fields(fields: Mapping[str, str]) -> frozenset[str]:
+    """Return the fields nothing audible depends on while the rest of ``fields`` is as it is.
+
+    Those are the device of a backend it does not play through, which the daemon drops where its page does not list it,
+    and the level of a fixed volume that is off, which the config file holds in a comment.
+    """
+    idle = {COREAUDIO_DEVICE, presetconf.NET_DEVICE} - output_devices(fields).keys()
+    return frozenset(idle if _is_on(fields.get(FIXED_ENABLED)) else {*idle, FIXED_LEVEL})
 
 
 def not_carried(page: Mapping[str, PageControl], edits: Mapping[str, str]) -> frozenset[str]:

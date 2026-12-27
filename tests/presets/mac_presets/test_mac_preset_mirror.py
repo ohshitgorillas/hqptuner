@@ -6,17 +6,13 @@
 import pytest
 from fake_mac_http import BEFORE_XML
 from mac_pages import listing
-from mac_rig import MacRig, StartMac
+from mac_preset_rig import posted
+from mac_rig import StartMac
 
 from hqptuner.presets.presetlane import MirrorOutcome
 
 SAVE = ("/config/profile/save", {"profile_name": "Lounge"})
 DELETE = ("/config/profile/delete", {"profile": "Lounge"})
-
-
-def posted(mac: MacRig) -> list[tuple[str, dict[str, str]]]:
-    """Every post the daemon was sent, with its fields."""
-    return [(post.path, post.fields) for post in mac.daemon.posts]
 
 
 @pytest.mark.parametrize(

@@ -18,6 +18,8 @@ from hqptuner.lanes.http import devices
 from hqptuner.lanes.http.readback import PassVerdict, ReplacedDevice, Submitted, WriteForm, readback_keys, verified_keys
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
+    from collections.abc import Callable
+
     from hqptuner.conf.httpforms import ConfigForm
     from hqptuner.core.manager import ConnectionManager
     from hqptuner.lanes.http.readback import Diff
@@ -81,8 +83,14 @@ class MacForm(WriteForm):
     so the apply takes the one HQPlayer chose and names both.
     """
 
-    def __init__(self, edits: dict[str, str], merged: dict[str, str]) -> None:
-        """Take the staged edits, and the fields every pass writes over the running config, the edits among them."""
+    def __init__(
+        self, edits: dict[str, str], merged: dict[str, str], posting: Callable[[], None] = lambda: None
+    ) -> None:
+        """Take the staged edits, and the fields every pass writes over the running config, the edits among them.
+
+        ``posting`` is called right before each post.
+        """
+        self._posting = posting
         self._edits = edits
         self._merged = merged
         self._held: dict[str, str] | None = None
@@ -114,6 +122,7 @@ class MacForm(WriteForm):
             }
         intended.update(self._held)
         kept = {name: running.get(name, "") for name in absent & macform.FIXED_LEVELS}
+        self._posting()
         await settle.submit_config(mgr, macform.body(page, {**intended, **kept}), mark=mark)
         keys = verified_keys(self._merged, intended) | unsent | self._held.keys()
         once = macform.said_once(running, intended)
