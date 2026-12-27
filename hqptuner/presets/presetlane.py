@@ -2,10 +2,9 @@
 
 Presets live in a store HQPTuner owns (``store.presets``); the daemon
 is driven only through ``POST /restore`` onto ``[default]`` with a ``data/cfgs``
-mirror — never ``profile/load``, and off a Mac never ``profile/save``, which are
-unreliable (docs/protocol.md §3.6). ``profile/delete`` removes a mirror (restore
-is additive and cannot delete a member). A Mac daemon serves no ``/restore``, so
-there both go another way (``presets/maclane.py``).
+mirror — never ``profile/load``/``profile/save``, which are unreliable
+(docs/protocol.md §3.6). ``profile/delete`` removes a mirror, which a restore
+cannot. A Mac daemon serves no ``/restore``: its half is ``presets/maclane.py``.
 
 Every function takes the ``ConnectionManager`` and reaches the daemon through its
 public accessors, exactly like the other lanes. It lives under ``presets`` rather
@@ -28,9 +27,9 @@ from hqptuner import voltrace
 from hqptuner.conf import engineconf, presetconf, presetiface, presetzip
 from hqptuner.engine.controlerrors import ControlError
 from hqptuner.lanes import archivesource, settle
-from hqptuner.lanes.http.restore import RestoreOutcome
 from hqptuner.lanes.live import overrides
 from hqptuner.presets import fileconfig, maclane
+from hqptuner.presets.maclane import PresetLoad
 from hqptuner.presets.store.autopilot import AutopilotError
 from hqptuner.presets.store.matrixmode import MatrixModeSchemaError
 from hqptuner.presets.store.presets import canonical_name
@@ -81,7 +80,7 @@ class PresetListing:
 
 @dataclass(frozen=True)
 class PresetActivation:
-    """A preset load, unload or switch: the preset now active ("" for the unnamed default)."""
+    """A preset switch or unload: the preset now active ("" for the unnamed default)."""
 
     name: str
 
@@ -138,12 +137,12 @@ async def read(mgr: ConnectionManager, name: str) -> dict[str, str]:
     return presetconf.read_config(mgr.presetops.store.read(name))
 
 
-async def load(mgr: ConnectionManager, name: str) -> PresetActivation:
+async def load(mgr: ConnectionManager, name: str) -> PresetLoad:
     """Load a stored preset.
 
     Restores its config as the ``[default]`` working config (the reliable primitive) and marks it active, mirroring
     it into the daemon's ``data/cfgs`` so the native UI stays populated. Never ``profile/load``. On a Mac daemon a load
-    that did not land leaves no preset active, and answers so.
+    that did not land leaves no preset active, and the answer says what is missing.
     """
     name = canonical_name(name)  # the store keys on the trimmed name; so must the mirror, the pointer and the audit
     xml = mgr.presetops.store.read(name)
@@ -152,10 +151,11 @@ async def load(mgr: ConnectionManager, name: str) -> PresetActivation:
     # before the daemon has been told anything
     voltrace.observe(mgr, "preset.stored", voltrace.subset(presetconf.read_config(xml)), name=name)
     previous = mgr.presetops.store.active  # the load below overwrites the pointer
-    mark = None
+    loaded, mark = PresetLoad(name), None
     if archivesource.is_mac(mgr.readings.info):
-        if (await maclane.send(mgr, name, xml)).outcome is not RestoreOutcome.APPLIED:
-            return PresetActivation("")
+        loaded = await maclane.send(mgr, name, xml)
+        if not loaded.name:
+            return loaded
     else:
         # the daemon restarts on every load and restore, and the archive read needs HTTP serving
         await settle.await_http_ready(mgr)
@@ -181,7 +181,7 @@ async def load(mgr: ConnectionManager, name: str) -> PresetActivation:
     voltrace.observe(mgr, "post_restart_file", voltrace.subset(mgr.readings.file_config), name=name)
     await mgr.refresh_http_forms()
     _restore_autopilot(mgr, name)
-    return PresetActivation(name)
+    return loaded
 
 
 def switch_autopilot(mgr: ConnectionManager, source: str, *, enabled: bool) -> None:
@@ -233,14 +233,14 @@ def _restore_autopilot(mgr: ConnectionManager, name: str) -> None:
         log.warning("auto-pilot state not restored for preset %r: %s", name, exc)
 
 
-async def switch(mgr: ConnectionManager, name: str) -> PresetActivation:
+async def switch(mgr: ConnectionManager, name: str) -> PresetLoad:
     """Make ``name`` the active preset as the first step of an apply.
 
     A named preset loads (restore + mirror); the empty name is the picker's "(no preset)" and only drops the
     bookmark. Never hqplayerd's ``profile/load``.
     """
     if not name:
-        return unload(mgr)
+        return PresetLoad(unload(mgr).name)
     return await load(mgr, name)
 
 

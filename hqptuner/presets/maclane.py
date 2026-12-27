@@ -7,17 +7,28 @@ the daemon itself (``lanes/http/profilelist.py``). ``presetlane`` runs both wher
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.http import macload, profilelist
-from hqptuner.lanes.http.restore import RestoreOutcome
+from hqptuner.lanes.http.restore import RestoreOutcome, RestoreResult
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
     from hqptuner.core.manager import ConnectionManager
-    from hqptuner.lanes.http.restore import RestoreResult
 
 log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class PresetLoad:
+    """A preset load's answer: the preset now active, empty for none, and what a Mac daemon's forms made of it.
+
+    ``persistent`` is None on every other platform, where a load that fails raises.
+    """
+
+    name: str
+    persistent: RestoreResult | None = None
 
 
 async def mirror(mgr: ConnectionManager, name: str) -> bool:
@@ -28,11 +39,11 @@ async def mirror(mgr: ConnectionManager, name: str) -> bool:
     return landed
 
 
-async def send(mgr: ConnectionManager, name: str, xml: bytes) -> RestoreResult:
-    """Make the stored preset ``xml`` the running config, and say whether it landed.
+async def send(mgr: ConnectionManager, name: str, xml: bytes) -> PresetLoad:
+    """Make the stored preset ``xml`` the running config; the answer names it only when it landed.
 
     From the first post until the file read back holds the preset, the running config is a mix of two, and an auto-save
-    would write that into whichever preset is active. So none is, and the caller names one only once this landed. A
+    would write that into whichever preset is active. So none is, and the caller makes one so once this landed. A
     load that fails before any post leaves the one before it active.
     """
     store = mgr.presetops.store
@@ -48,4 +59,5 @@ async def send(mgr: ConnectionManager, name: str, xml: bytes) -> RestoreResult:
         # the posts restarted the daemon all the same, so what was read before them is the previous engine's
         await settle.resync_engine_state(mgr)
         await mgr.refresh_http_forms()
-    return result
+        return PresetLoad("", result)
+    return PresetLoad(name, result)

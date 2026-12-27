@@ -30,7 +30,7 @@
         "type": "object"
       },
       "ApplyReport": {
-        "description": "A staged apply's answer; the fields are the wire keys.\n\n``live`` holds the live setters' results, ``persistent`` the persistent lane's, ``aftermath`` the restore's\neffect on stored presets, and ``switched`` the preset switch that runs before both lanes.",
+        "description": "A staged apply's answer; the fields are the wire keys.\n\n``live`` holds the live setters' results, ``persistent`` the persistent lane's, ``aftermath`` the restore's\neffect on stored presets, and ``switched`` the preset switch that runs before both lanes. On a Mac daemon\n``persistent`` answers for the switch as well: alone where no staged edit followed it, or where it did not land and\nnothing followed it, and else with the output devices it was given others for.",
         "properties": {
           "aftermath": {
             "$ref": "#/components/schemas/PresetAftermath"
@@ -2214,7 +2214,7 @@
         "type": "object"
       },
       "PresetActivation": {
-        "description": "A preset load, unload or switch: the preset now active (\"\" for the unnamed default).",
+        "description": "A preset switch or unload: the preset now active (\"\" for the unnamed default).",
         "properties": {
           "name": {
             "title": "Name",
@@ -2269,6 +2269,38 @@
         },
         "required": ["name"],
         "title": "PresetDeleted",
+        "type": "object"
+      },
+      "PresetLoad": {
+        "description": "A preset load's answer: the preset now active, empty for none, and what a Mac daemon's forms made of it.\n\n``persistent`` is None on every other platform, where a load that fails raises.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "persistent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestoreDeclined"
+              },
+              {
+                "$ref": "#/components/schemas/RestoreConverged"
+              },
+              {
+                "$ref": "#/components/schemas/RestoreUnconverged"
+              },
+              {
+                "$ref": "#/components/schemas/RestoreUnavailable"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persistent"
+          }
+        },
+        "required": ["name"],
+        "title": "PresetLoad",
         "type": "object"
       },
       "PresetOption": {
@@ -4796,7 +4828,7 @@
     },
     "/api/profile/{action}": {
       "post": {
-        "description": "Load, save, or delete a named preset, dispatching on the path segment.\n\n404 on an action outside those three or a name the store does not hold, 422 on an empty name.",
+        "description": "Load, save, or delete a named preset, dispatching on the path segment.\n\nA load on a Mac daemon that did not land answers no active preset, with the settings it left behind beside it.\n404 on an action outside those three or a name the store does not hold, 422 on an empty name.",
         "operationId": "profile_api_profile__action__post",
         "parameters": [
           {
@@ -4826,7 +4858,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/PresetActivation"
+                      "$ref": "#/components/schemas/PresetLoad"
                     },
                     {
                       "$ref": "#/components/schemas/SavedPreset"

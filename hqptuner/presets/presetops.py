@@ -23,6 +23,7 @@ from hqptuner.errors import HQPTunerError
 from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.http.restore import RestoreOutcome, RestoreResult
 from hqptuner.presets import presetlane
+from hqptuner.presets.maclane import PresetLoad
 from hqptuner.presets.store.autopilot import AutopilotStore
 from hqptuner.presets.store.filterpark import PARK_DIR, FilterPark
 from hqptuner.presets.store.matrixmode import MatrixModeStore
@@ -376,7 +377,7 @@ class PresetOps:
         """Return the stored preset options plus the active name, shaped for the frontend's preset field."""
         return presetlane.listing(self._mgr)
 
-    async def load_preset(self, name: str) -> presetlane.PresetActivation:
+    async def load_preset(self, name: str) -> PresetLoad:
         """Restore the stored preset ``name`` onto the daemon's working config and mark it active."""
         return await presetlane.load(self._mgr, name)
 

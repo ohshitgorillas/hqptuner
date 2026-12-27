@@ -10,7 +10,7 @@ routes call ``lanes.matrixlane`` and ``lanes.http.speakerprocessing`` directly.
 """
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from hqptuner import voltrace
@@ -57,13 +57,30 @@ class ApplyReport:
     """A staged apply's answer; the fields are the wire keys.
 
     ``live`` holds the live setters' results, ``persistent`` the persistent lane's, ``aftermath`` the restore's
-    effect on stored presets, and ``switched`` the preset switch that runs before both lanes.
+    effect on stored presets, and ``switched`` the preset switch that runs before both lanes. On a Mac daemon
+    ``persistent`` answers for the switch as well: alone where no staged edit followed it, or where it did not land and
+    nothing followed it, and else with the output devices it was given others for.
     """
 
     live: list[LiveWriteResult]
     persistent: RestoreResult | None
     aftermath: PresetAftermath
     switched: PresetActivation | None
+
+
+def _with_load(
+    persistent: RestoreResult | None, load: RestoreResult | None, fields: dict[str, str]
+) -> RestoreResult | None:
+    """Return the persistent lane's answer for the staged ``fields``, with what the ``load`` before them left to say.
+
+    That is the output devices it was given others for, but for one the staged edits picked anew.
+    """
+    if persistent is None:
+        return load
+    if not isinstance(persistent, RestoreConverged) or not isinstance(load, RestoreConverged):
+        return persistent
+    kept = [device for device in load.replaced if device.field not in fields]
+    return replace(persistent, replaced=[*kept, *persistent.replaced])
 
 
 async def _persistent_apply(
@@ -158,20 +175,25 @@ class ApplyOps:
         never survives — and self-corrects fixable divergence.
         """
         mgr = self._mgr
-        switched = await presetlane.switch(mgr, switch_to) if switch_to is not None else None
-        if switch_to and switched is not None and not switched.name:
+        if switch_to is None:
+            return await self._apply_staged(live_edits, http_fields, None)
+        load = await presetlane.switch(mgr, switch_to)
+        switched = PresetActivation(load.name)
+        if switch_to and not load.name:
             # the preset did not load, so the running config is not the one the staged edits were made on
-            return ApplyReport([], None, PresetAftermath({}), switched)
-        return await self._apply_staged(live_edits, http_fields, switch_to, switched)
+            return ApplyReport([], load.persistent, PresetAftermath({}), switched)
+        report = await self._apply_staged(live_edits, http_fields, switch_to)
+        return replace(
+            report, persistent=_with_load(report.persistent, load.persistent, http_fields), switched=switched
+        )
 
     async def _apply_staged(
         self,
         live_edits: dict[str, dict[str, str]],
         http_fields: dict[str, str],
         switch_to: str | None,
-        switched: PresetActivation | None,
     ) -> ApplyReport:
-        """Send the staged edits over the config that runs now, ``switched`` being what the switch before them did."""
+        """Send the staged edits over the config that runs now, ``switch_to`` being the switch made before them."""
         mgr = self._mgr
         # A fully routable batch routes live through the Control API and never
         # restarts — a staged mode goes first as its own batch
@@ -202,7 +224,7 @@ class ApplyOps:
         # have not touched yet. This one reads on a live-only apply too —
         # the apply that can move the volume without the config file hearing of it.
         voltrace.observe(mgr, "post_apply", {**voltrace.subset(mgr.readings.file_config), **voltrace.live_volume(mgr)})
-        return ApplyReport(live, persistent, aftermath, switched)
+        return ApplyReport(live, persistent, aftermath, None)
 
     async def apply_engine(self, overrides: dict[str, str], *, all_presets: bool = False) -> EngineApplyResult:
         """Apply hardware-acceleration engine attributes via the config-file-only lane (`http.engineattrs`).
