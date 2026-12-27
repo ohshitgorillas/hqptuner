@@ -10,9 +10,13 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from hqptuner.conf import presetconf
+from hqptuner.conf.mac import ownelements
 from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.http import macload, profilelist
+from hqptuner.lanes.http.macconfig import running_config
 from hqptuner.lanes.http.restore import RestoreOutcome, RestoreResult
+from hqptuner.lanes.live import overrides
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
     from hqptuner.core.manager import ConnectionManager
@@ -29,6 +33,24 @@ class PresetLoad:
 
     name: str
     persistent: RestoreResult | None = None
+
+
+def audible(mgr: ConnectionManager, name: str, working: bytes) -> bytes:
+    """Return the running config ``working`` as preset ``name`` stores it.
+
+    A daemon that could not find the output device runs on another, and that one stays out of the preset
+    (``store.preferreddevices``). A preset stored before keeps its own matrix profiles, which no load brings to the
+    daemon, and its own speaker settings while the ones its load left are still running (``store.leftspeakers``). The
+    profiles go in last, so that the running post-processing is not filled into them.
+    """
+    ops = mgr.presetops
+    xml = presetconf.apply_edits(ops.devices.restored(working), overrides.live_overrides(mgr))
+    if not ops.store.exists(name):
+        return xml
+    own = ops.store.read(name)
+    if ops.speakers.still_left(name, working):
+        xml = ownelements.with_own_speakers(xml, own)
+    return ownelements.with_own_profiles(xml, own)
 
 
 async def mirror(mgr: ConnectionManager, name: str) -> bool:
@@ -60,4 +82,6 @@ async def send(mgr: ConnectionManager, name: str, xml: bytes) -> PresetLoad:
         await settle.resync_engine_state(mgr)
         await mgr.refresh_http_forms()
         return PresetLoad("", result)
+    # before the preset is active, so that no auto-save can take the speaker settings left running for its own
+    mgr.presetops.speakers.record(name, running_config(await archivesource.settings_archive(mgr)))
     return PresetLoad(name, result)

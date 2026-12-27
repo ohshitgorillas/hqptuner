@@ -258,14 +258,10 @@ def unload(mgr: ConnectionManager) -> PresetActivation:
     return PresetActivation("")
 
 
-def _audible(mgr: ConnectionManager, working: bytes) -> bytes:
-    """Return the running config as a preset stores it: with what the engine is set to live, and the preferred device.
-
-    A Mac daemon that could not find the output device runs on another, and that one stays out of the preset
-    (``store.preferreddevices``).
-    """
+def _audible(mgr: ConnectionManager, name: str, working: bytes) -> bytes:
+    """Return the running config as preset ``name`` stores it: with what the engine is set to live."""
     if archivesource.is_mac(mgr.readings.info):
-        working = mgr.presetops.devices.restored(working)
+        return maclane.audible(mgr, name, working)
     return presetconf.apply_edits(working, overrides.live_overrides(mgr))
 
 
@@ -291,7 +287,7 @@ async def save(mgr: ConnectionManager, name: str) -> PresetSaveResult:
     # file, so the working config is stale for exactly those settings. Fold
     # the engine's current values in first — a save stores what the user is
     # hearing, not what happens to be on disk.
-    working = _audible(mgr, working)
+    working = _audible(mgr, name, working)
     mgr.presetops.store.save(name, working, trigger="save")
     mgr.presetops.store.set_active(name)
     _record_autopilot(mgr, name)
@@ -315,7 +311,7 @@ async def autosave(mgr: ConnectionManager) -> PresetSaveResult | None:
     working = engineconf.base_config_xml(backup, mgr.readings.active_config)
     if not working:
         raise NoRunningConfigToAutosaveError()
-    working = _audible(mgr, working)
+    working = _audible(mgr, name, working)
     mgr.presetops.store.save(name, working, trigger="autosave")
     _record_autopilot(mgr, name)
     return PresetSaveResult(name)
