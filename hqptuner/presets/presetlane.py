@@ -53,7 +53,7 @@ class MirrorOutcome(enum.Enum):
 class PresetSaveResult:
     """A save or auto-save that reached the store, and how its daemon mirror went.
 
-    An auto-save never mirrors, so it has no failed mirror to report and reads ``LANDED``.
+    An auto-save that owes the daemon no mirror of its own has no failed one to report, and reads ``LANDED``.
     """
 
     name: str
@@ -296,15 +296,14 @@ async def save(mgr: ConnectionManager, name: str) -> PresetSaveResult:
     return PresetSaveResult(name, mirror=await _mirror(mgr, name, working, backup))
 
 
-async def autosave(mgr: ConnectionManager) -> PresetSaveResult | None:
+async def autosave(mgr: ConnectionManager, *, mirror: bool = False) -> PresetSaveResult | None:
     """Fold the current audible state back into the active preset's store file.
 
-    This is the auto-save checkbox's whole write path. Store only, never the daemon
-    mirror: the mirror costs a restore restart, so it catches up by riding the
-    next restore that happens anyway (``lanes/presetfields.autosave_mirror``).
-    Returns None when
-    auto-save is off or no preset is active. A failed auto-save raises to the
-    caller, the same failure a standalone ``save`` raises.
+    This is the auto-save checkbox's whole write path. The daemon mirror costs a restore restart, so it is left to
+    ride the next restore that happens anyway (``lanes/presetfields.autosave_mirror``). A Mac daemon takes no restore,
+    so there ``mirror`` asks for one after the store write, which stands whether or not it lands.
+    Returns None when auto-save is off or no preset is active. A failed auto-save raises to the caller, the same
+    failure a standalone ``save`` raises.
     """
     name = mgr.presetops.store.active
     if not name or not mgr.presetops.store.autosave:
@@ -316,6 +315,8 @@ async def autosave(mgr: ConnectionManager) -> PresetSaveResult | None:
     working = _audible(mgr, name, working)
     mgr.presetops.store.save(name, working, trigger="autosave")
     _record_autopilot(mgr, name)
+    if mirror and archivesource.is_mac(mgr.readings.info):
+        return PresetSaveResult(name, mirror=await _mirror(mgr, name, working, backup))
     return PresetSaveResult(name)
 
 

@@ -344,7 +344,7 @@ async def engine_apply(body: EngineBody, manager: HttpMgr) -> deps.WithAutosave[
             raise refuse(EngineControlFailedError(error=exc)) from exc
         except httpx.HTTPError as exc:
             raise refuse(EngineApplyFailedError(error=exc)) from exc
-        return await deps.with_autosave(result, manager)
+        return await deps.with_autosave(result, manager, mirror=result.verified.applied)
 
 
 def _refuse_unfit_archive(data: bytes) -> None:
