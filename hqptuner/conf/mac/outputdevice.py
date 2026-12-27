@@ -66,6 +66,20 @@ def name_of(identity: Mapping[str, str]) -> str:
     return identity.get(_NAME, "").rstrip()
 
 
+def listed_value(identity: Mapping[str, str], value: str, listed: Mapping[str, str]) -> str | None:
+    """Return the value a page lists the device of ``identity`` under now, ``listed`` being its options by value.
+
+    The name says which device it is, and the id saved beside it may stand for another by now. ``value``, the saved id
+    as the page puts it, decides between devices of one name, and is all there is to go by without a name. None when no
+    listed device has the name.
+    """
+    name = name_of(identity)
+    named = [option for option, label in listed.items() if label.rstrip() == name]
+    if not name or value in named:
+        return value
+    return named[0] if named else None
+
+
 def same_device(one: Mapping[str, str], other: Mapping[str, str]) -> bool:
     """Whether two identities are one device: by name where both have one, else by everything but the name."""
     names = (name_of(one), name_of(other))

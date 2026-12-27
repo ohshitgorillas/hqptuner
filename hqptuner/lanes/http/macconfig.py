@@ -18,11 +18,10 @@ from hqptuner.lanes.http import devices
 from hqptuner.lanes.http.readback import PassVerdict, ReplacedDevice, Submitted, WriteForm, readback_keys, verified_keys
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
-    from collections.abc import Callable
+    from collections.abc import Callable, Collection
 
     from hqptuner.conf.httpforms import ConfigForm
     from hqptuner.core.manager import ConnectionManager
-    from hqptuner.lanes.http.readback import Diff
 
 log = logging.getLogger(__name__)
 
@@ -38,7 +37,7 @@ def running_config(backup: bytes) -> bytes:
     return xml
 
 
-def _device_name(form: ConfigForm | None, field: str, value: str, identity: outputdevice.Identity) -> str:
+def device_name(form: ConfigForm | None, field: str, value: str, identity: outputdevice.Identity) -> str:
     """Return what a device is called: its name in the config file, else its label on the page, else its value."""
     return outputdevice.name_of(identity) or (devices.labels(form, field) or {}).get(value) or value
 
@@ -57,7 +56,7 @@ def _wanted_devices(
         identity = (
             outputdevice.read_identity(xml, field) if configured else outputdevice.picked_identity(field, value, label)
         )
-        wanted[field] = devices.WantedDevice(identity, _device_name(form, field, value, identity))
+        wanted[field] = devices.WantedDevice(identity, device_name(form, field, value, identity))
     return wanted
 
 
@@ -95,6 +94,8 @@ class MacForm(WriteForm):
         self._merged = merged
         self._held: dict[str, str] | None = None
         self._devices: dict[str, devices.WantedDevice] = {}
+        #: The wanted devices no option of the page has the name of, so whatever plays is another one.
+        self._unlisted: set[str] = set()
         self._configured: dict[str, outputdevice.Identity] = {}
         self._preferred: dict[str, outputdevice.Identity] = {}
 
@@ -115,7 +116,7 @@ class MacForm(WriteForm):
             return Submitted(intended, set(unsent), macform.read_fields, same, unsent, posted=False)
         if self._held is None:
             self._held = self._to_hold(running, intended)
-            self._devices = _wanted_devices(mgr.readings.config_form, xml, running, intended)
+            self._devices = self._devices or _wanted_devices(mgr.readings.config_form, xml, running, intended)
             self._configured = {field: outputdevice.read_identity(xml, field) for field in self._devices}
             self._preferred = {
                 field: mgr.presetops.devices.preferred(field, identity) for field, identity in self._configured.items()
@@ -142,6 +143,8 @@ class MacForm(WriteForm):
         A lost device settles only in a file the daemon has rewritten since the post, and only when the page, re-read,
         does not list it. Until then the file may still say what it said before.
         """
+        if self._unlisted and xml == sent.before:
+            return False
         diff = sent.diff(sent.read(xml))
         lost = {field: values for field, values in diff.items() if field in self._devices}
         if not diff.keys() <= sent.unsent | lost.keys():
@@ -156,31 +159,41 @@ class MacForm(WriteForm):
     async def judge(self, mgr: ConnectionManager, sent: Submitted, xml: bytes) -> PassVerdict:
         """Say how ``xml``, the config last read back, differs from what the pass sent; empty when none was read.
 
-        A device the page does not list, with another in its place, is set apart as replaced. One with nothing in its
-        place gave the user nothing to take, and stays a divergence.
+        A device the page does not list, with another in its place, is set apart as replaced, and so is one whose id
+        the page now gives to another. One with nothing in its place gave the user nothing to take, and stays a
+        divergence.
 
         Either way the presets are told which device to go on naming (``PreferredDevices``).
         """
         realized = sent.read(xml) if xml else {}
         diff = sent.diff(realized)
         gone = await devices.unfixable(mgr, diff)
-        taken = macform.output_devices(realized).keys() & self._devices.keys() & gone.keys()
+        in_use = macform.output_devices(realized)
+        others = {field for field in self._unlisted & in_use.keys() if self._is_other(mgr, xml, field, in_use[field])}
+        taken = in_use.keys() & self._devices.keys() & (gone.keys() | others)
         replaced = [self._replaced(mgr, xml, field, realized[field]) for field in sorted(taken)]
         rest = {field: values for field, values in diff.items() if field not in taken}
         gone = {field: device for field, device in gone.items() if field not in taken}
-        self._record_devices(mgr, xml, diff, applied=not rest)
+        self._record_devices(mgr, xml, diff.keys() | taken, applied=not rest)
         return PassVerdict(rest, gone, repeatable=sent.repeatable(rest), posted=sent.posted, replaced=replaced)
+
+    def _is_other(self, mgr: ConnectionManager, xml: bytes, field: str, value: str) -> bool:
+        """Whether the device ``xml`` holds for ``field`` has another name than the wanted one."""
+        identity = outputdevice.read_identity(xml, field)
+        return device_name(mgr.readings.config_form, field, value, identity) != self._devices[field].name
 
     def _replaced(self, mgr: ConnectionManager, xml: bytes, field: str, value: str) -> ReplacedDevice:
         """Name the device wanted for ``field`` and the one ``xml`` holds in its place."""
         identity = outputdevice.read_identity(xml, field)
-        in_use = _device_name(mgr.readings.config_form, field, value, identity)
+        in_use = device_name(mgr.readings.config_form, field, value, identity)
         device = ReplacedDevice(field, self._devices[field].name, in_use)
         log.warning("HQPlayer replaced the output device it does not list: %s", device)
         return device
 
-    def _record_devices(self, mgr: ConnectionManager, xml: bytes, diff: Diff, *, applied: bool) -> None:
+    def _record_devices(self, mgr: ConnectionManager, xml: bytes, lost: Collection[str], *, applied: bool) -> None:
         """Record, for each device the apply holds, the one ``xml`` names now and the one a preset should name.
+
+        ``lost`` are the fields whose wanted device is not the one in use.
 
         A device the user staged is theirs once it landed or the apply did. Otherwise the preset keeps the device
         preferred before the apply, looked up before the first post: a pass overwrites the record, and the next one
@@ -190,7 +203,7 @@ class MacForm(WriteForm):
             in_use = outputdevice.read_identity(xml, field)
             if not in_use:
                 continue
-            landed = field not in diff
+            landed = field not in lost
             if field in self._edits and (landed or applied):
                 preferred = in_use if landed else wanted.identity
             else:

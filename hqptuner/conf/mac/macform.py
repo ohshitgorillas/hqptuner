@@ -116,10 +116,14 @@ def edited_fields(xml: bytes, edits: Mapping[str, str]) -> dict[str, str]:
     return {**read_fields(presetconf.apply_edits(xml, shared)), **form_only}
 
 
+def played_devices(fields: Mapping[str, str]) -> tuple[str, ...]:
+    """Return the page fields that name the device of each backend ``fields`` plays through."""
+    return _BACKEND_DEVICES.get(fields.get("backend", ""), ())
+
+
 def output_devices(fields: Mapping[str, str]) -> dict[str, str]:
     """Return the configured device of each backend ``fields`` plays through; the other backend's is left out."""
-    names = _BACKEND_DEVICES.get(fields.get("backend", ""), ())
-    return {name: fields[name] for name in names if fields.get(name, "") not in _NO_DEVICE}
+    return {name: fields[name] for name in played_devices(fields) if fields.get(name, "") not in _NO_DEVICE}
 
 
 def whole_config(xml: bytes, boxes: Collection[str]) -> dict[str, str]:

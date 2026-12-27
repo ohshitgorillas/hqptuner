@@ -11,10 +11,10 @@ from functools import partial
 from typing import TYPE_CHECKING, override
 
 from hqptuner.conf import httpauth
-from hqptuner.conf.mac import macform, matrixform, matrixrows
+from hqptuner.conf.mac import macform, matrixform, matrixrows, outputdevice
 from hqptuner.conf.matrixconf import MATRIX_PIPELINES
-from hqptuner.lanes.http import restore
-from hqptuner.lanes.http.macconfig import MacForm, running_config
+from hqptuner.lanes.http import devices, restore
+from hqptuner.lanes.http.macconfig import MacForm, device_name, running_config
 from hqptuner.lanes.http.macmatrix import MatrixForm
 from hqptuner.lanes.http.readback import FormRun, PassVerdict, Submitted
 
@@ -35,7 +35,9 @@ def _boxes(form: ConfigForm) -> set[str]:
 class LoadForm(MacForm):
     """The ``/config`` half of a whole config.
 
-    It answers for every field the config holds, but for those nothing plays through (``macform.idle_fields``).
+    It answers for every field the config holds, but for those nothing plays through (``macform.idle_fields``). An
+    output device goes by its name: it is posted by the value the page lists that name under, and where the page lists
+    it nowhere the load takes the device HQPlayer ends up on and names both, as an apply does.
     """
 
     def __init__(self, xml: bytes, posting: Callable[[], None]) -> None:
@@ -49,8 +51,21 @@ class LoadForm(MacForm):
         if not self._edits:
             form = await mgr.require_http().get_config()
             self._edits = self._merged = macform.whole_config(self._xml, _boxes(form))
+            self._find_devices(form)
         sent = await super().submit(mgr, backup, mark=mark)
         return replace(sent, keys=sent.keys - macform.idle_fields(sent.intended))
+
+    def _find_devices(self, form: ConfigForm) -> None:
+        """Hold each device the config plays through as it names it, and post the value ``form`` lists it under."""
+        for field in macform.played_devices(self._edits):
+            identity, saved = outputdevice.read_identity(self._xml, field), self._edits.get(field, "")
+            name = device_name(form, field, saved, identity)
+            if not name:
+                continue
+            listed = outputdevice.listed_value(identity, saved, devices.labels(form, field) or {})
+            self._devices[field] = devices.WantedDevice(identity, name)
+            self._edits[field] = saved if listed is None else listed
+            self._unlisted |= {field} if listed is None else set()
 
 
 class MatrixLoad(MatrixForm):
