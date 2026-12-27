@@ -181,6 +181,8 @@ async def load(mgr: ConnectionManager, name: str) -> PresetLoad:
     voltrace.observe(mgr, "post_restart_file", voltrace.subset(mgr.readings.file_config), name=name)
     await mgr.refresh_http_forms()
     _restore_autopilot(mgr, name)
+    if archivesource.is_mac(mgr.readings.info):
+        await maclane.mirror(mgr, name)  # what the daemon saves is what it runs, so only now is that the preset
     return loaded
 
 
