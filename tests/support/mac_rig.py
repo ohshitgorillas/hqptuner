@@ -42,8 +42,8 @@ class MatrixSide:
 
 
 #: Start a rig: ``writes`` are the files its ``/config`` posts leave behind in order, ``before`` the file the daemon
-#: runs on (None for a directory without one), ``page`` its ``/config`` page, ``page_after`` that page after a post, and
-#: ``matrix`` its matrix half.
+#: runs on (None for a directory without one), ``page`` its ``/config`` page, ``page_after`` that page after a
+#: ``/config`` post, ``profile_pages`` that page after each post to a profile route, and ``matrix`` its matrix half.
 StartMac = Callable[..., Awaitable[MacRig]]
 
 
@@ -71,6 +71,7 @@ def start_mac(
             before: bytes | None = BEFORE_XML,
             page: str = CONFIG_PAGE,
             page_after: str | None = None,
+            profile_pages: Sequence[str] = (),
             platform: str = "Mac",
             matrix: MatrixSide = _AS_CAPTURED,
         ) -> MacRig:
@@ -80,6 +81,7 @@ def start_mac(
                 config_file.write_bytes(before)
             mac = MacDaemon(config_file, writes or (BEFORE_XML,), page, page_after, now=clock.monotonic)
             mac.leaves, mac.matrix_page, mac.matrix_after_config = matrix.leaves, matrix.page, matrix.page_after_config
+            mac.profile_pages = profile_pages
             serve(mac, served)
             port, _, _ = await daemon(_platform=platform, **matrix.control)
 

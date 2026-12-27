@@ -63,8 +63,8 @@ All routes are on the 8088 web server. Root `/` and the transport controls `/con
 | `/config` | POST | Apply all persistent settings; the daemon writes `hqplayerd.xml` itself and restarts. **Submit the complete form** (submission contract below). *HQPTuner uses this route on a Mac daemon only: see the notes under the table.* | see below |
 | `/config/refresh` | GET | Re-scan output devices. The "Refresh devices" button is a submit inside a `method="get"` form (`formaction="/config/refresh"`), so it is a bare `GET` with no body. A `POST` to this route hangs (unhandled). After it, re-read `/config` to pick up a now-present endpoint. | — |
 | `/config/profile/load` | POST | Switch to a named configuration | `profile=<name>` |
-| `/config/profile/save` | POST | Create/overwrite a named configuration from current settings | `profile_name=<text>` |
-| `/config/profile/delete` | POST | Delete the selected configuration | `profile=<name>` |
+| `/config/profile/save` | POST | Create a named configuration from current settings; over an existing name it does nothing (6.0.4, "Preset system" below). *HQPTuner uses this route on a Mac daemon only.* | `profile_name=<text>` |
+| `/config/profile/delete` | POST | Delete the selected configuration. HQPTuner removes a preset's mirror with it, and on a Mac daemon clears the name before each save | `profile=<name>` |
 | `/backup/settings.zip` | GET | Full settings archive (zip): base `hqplayerd.xml` + every preset snapshot under `data/cfgs/` + library. **⚠ Returns empty after a named `profile/load` — see the daemon-bug note below** | — |
 | `/restore` | POST | Restore a settings archive; **multipart/form-data**, self-restarts the daemon | `scope` (`system`/`user`), `cfgfile` (zip or xml), `libfile` (xml) |
 | `/matrix`, `/matrix/{load,save,delete,plot}` | POST | Matrix form lane — see `docs/matrix-spec.md` | — |
@@ -117,13 +117,15 @@ So it is **not** a restart side effect (`/config` and `/restore` both restart an
 
 ### Preset system — HQPTuner-owned (6.0.4)
 
-hqplayerd's named-profile subsystem is unreliable enough that HQPTuner does **not** use `profile/load` or `profile/save` for its preset feature. The disqualifying findings:
+hqplayerd's named-profile subsystem is unreliable enough that HQPTuner does **not** use `profile/load`, or off a Mac `profile/save`, for its preset feature. The disqualifying findings:
 
 - **`profile/save` to an existing profile is a silent no-op.** The `/config` profile form carries a `profile` select (existing profiles) *and* a `profile_name` text box (save-as-new). A `save` whose `profile_name` already exists neither errors nor updates `data/cfgs/<name>.xml` — HTTP 200, snapshot unchanged. So "Apply & Save" never persists to a named preset: the edit lands in the working config (live), the snapshot keeps its old value, and the next load reverts it.
 - **`POST /restore scope=system` lands the daemon on `[default]`** and discards an edit to a root-renamed working member (see the configuration model above). Restore is the one reliable write primitive, but it is `[default]`-centric.
 - **A named `profile/load` empties `/backup`** (bug note above).
 
 HQPTuner's model is described in `docs/architecture.md` §5.1; the daemon's `data/cfgs` is kept mirrored so its native web UI stays populated, but is never HQPTuner's load/save path.
+
+A Mac daemon serves no `/restore`, so there the mirror is written through the profile routes: `profile/delete` when the page's `profile` select lists the name, then `profile/save` once it no longer does (`hqptuner/lanes/http/profilelist.py`). The daemon saves its own running config, so nothing is uploaded. Not measured on a Mac: whether the select shows a saved or deleted profile without a restart, whether either route restarts the daemon, and whether `profile/save` over an existing name does nothing as on 6.0.4. HQPTuner reads the select after each post and never sends the save while the name is still listed.
 
 ## 4. Response conventions
 

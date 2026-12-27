@@ -2,9 +2,11 @@
 
 Presets live in a store HQPTuner owns (``store.presets``); the daemon
 is driven only through ``POST /restore`` onto ``[default]`` with a ``data/cfgs``
-mirror — never ``profile/load``/``profile/save``, which are unreliable
-(docs/protocol.md §3.6). ``profile/delete`` is the one profile route kept, for
-mirror removal (restore is additive and cannot delete a member).
+mirror — never ``profile/load``, and off a Mac never ``profile/save``, which are
+unreliable (docs/protocol.md §3.6). ``profile/delete`` removes a mirror (restore
+is additive and cannot delete a member). A Mac daemon serves no ``/restore``, so
+there a save's mirror goes through ``profile/delete`` and ``profile/save``
+(``lanes/http/profilelist.py``).
 
 Every function takes the ``ConnectionManager`` and reaches the daemon through its
 public accessors, exactly like the other lanes. It lives under ``presets`` rather
@@ -27,6 +29,7 @@ from hqptuner import voltrace
 from hqptuner.conf import engineconf, presetconf, presetiface, presetzip
 from hqptuner.engine.controlerrors import ControlError
 from hqptuner.lanes import archivesource, settle
+from hqptuner.lanes.http import profilelist
 from hqptuner.lanes.live import overrides
 from hqptuner.presets import fileconfig
 from hqptuner.presets.store.autopilot import AutopilotError
@@ -330,6 +333,14 @@ def _record_autopilot(mgr: ConnectionManager, name: str) -> None:
         log.warning("auto-pilot state not recorded for preset %r: %s", name, exc)
 
 
+async def _mirror_running(mgr: ConnectionManager, name: str) -> MirrorOutcome:
+    """Have a Mac daemon save its running config under ``name`` in its own profile list."""
+    if await profilelist.replace(mgr, name):
+        return MirrorOutcome.LANDED
+    log.warning("HQPlayer's own profile list was not updated for preset %r", name)
+    return MirrorOutcome.NOT_LANDED
+
+
 async def _mirror(mgr: ConnectionManager, name: str, working: bytes, backup: bytes) -> MirrorOutcome:
     """Plant ``data/cfgs/<name>.xml`` on the daemon so hqplayerd's native profile list mirrors our store.
 
@@ -338,7 +349,12 @@ async def _mirror(mgr: ConnectionManager, name: str, working: bytes, backup: byt
     restarting and a single-shot POST reports a failure the next second would
     not have seen. Re-sending is safe — the archive is the same bytes either
     way.
+
+    On a Mac daemon the entry is what the daemon is running, saved by itself, and
+    nothing is uploaded.
     """
+    if archivesource.is_mac(mgr.readings.info):
+        return await _mirror_running(mgr, name)
     archive = presetzip.restore_zip_with_working(backup, working, mirror_name=name, mirror_xml=working)
 
     mark = settle.mark_connect(mgr)
