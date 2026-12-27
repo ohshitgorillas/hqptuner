@@ -41,6 +41,12 @@ def stored(mac: MacRig) -> tuple[str, str]:
     return found.get("device", ""), found.get("dev_name", "")
 
 
+def devices_of(xml: bytes) -> list[tuple[str, str]]:
+    """Each attribute of ``xml`` that says which device a backend plays to, with its value."""
+    tags = re.findall(r"<(?:coreaudio|network) [^>]*>", xml.decode())
+    return re.findall(r' (address|device|dev_name)="([^"]*)"', "".join(tags))
+
+
 async def replaced(mac: MacRig, preset: bytes) -> object:
     """Send ``preset`` as the whole config and return the devices its report says HQPlayer replaced."""
     result = await macload.send_config(mac.manager, preset, posting=lambda: None)
@@ -173,3 +179,63 @@ async def test_mac_preset_load_of_a_listed_device_ends_an_earlier_replacement(st
     mac.daemon.config_file.write_bytes(playing(IPHONE))
     await presetlane.autosave(mac.manager)
     assert stored(mac) == IPHONE
+
+
+#: Two network outputs by address and device: the one the page lists, and one it does not.
+STREAMER = ("S26", "hw:1,0")
+GONE_STREAMER = ("S26", "hw:9,0")
+LISTING_STREAMER = CONFIG_PAGE.replace(
+    '<select name="net_device">', '<select name="net_device"><option value="S26/hw:1,0">S26: Streamer</option>'
+)
+
+
+def config(backend: str, local: tuple[str, str], network: tuple[str, str]) -> bytes:
+    """A config playing through ``backend``, with the device of each of the two set."""
+    head, tag, tail = playing(local).partition(b"<network")
+    xml = head + tag + saved(tail, address=network[0], device=network[1])
+    return xml.replace(b'type="coreaudio"', f'type="{backend}"'.encode())
+
+
+@pytest.mark.parametrize(
+    ("first", "first_written", "second", "second_written"),
+    [
+        (
+            config("coreaudio", OWN, STREAMER),
+            config("coreaudio", IPHONE, STREAMER),
+            config("network", IPHONE, STREAMER),
+            config("network", IPHONE, STREAMER),
+        ),
+        (
+            config("network", TEAMS, GONE_STREAMER),
+            config("network", TEAMS, STREAMER),
+            config("coreaudio", TEAMS, STREAMER),
+            config("coreaudio", TEAMS, STREAMER),
+        ),
+        (
+            config("network", TEAMS, STREAMER),
+            config("network", TEAMS, STREAMER),
+            config("network", OWN, STREAMER),
+            config("network", IPHONE, STREAMER),
+        ),
+        (
+            config("coreaudio", TEAMS, STREAMER),
+            config("coreaudio", TEAMS, STREAMER),
+            config("coreaudio", TEAMS, GONE_STREAMER),
+            config("coreaudio", TEAMS, ("", "")),
+        ),
+    ],
+    ids=[
+        "it names the CoreAudio device standing in for the last preset's",
+        "it names the network device standing in for the last preset's",
+        "HQPlayer replaced it",
+        "HQPlayer dropped it",
+    ],
+)
+async def test_mac_preset_keeps_the_device_of_the_backend_it_does_not_play_through_after_a_switch(
+    start_mac: StartMac, first: bytes, first_written: bytes, second: bytes, second_written: bytes
+) -> None:
+    mac = await holding(start_mac(first_written, second_written, page=LISTING_STREAMER), Den=first, Lounge=second)
+    await presetlane.load(mac.manager, "Den")
+    await presetlane.load(mac.manager, "Lounge")
+    await presetlane.autosave(mac.manager)
+    assert devices_of(mac.manager.presetops.store.read("Lounge")) == devices_of(second)

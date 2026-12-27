@@ -19,7 +19,7 @@ from hqptuner.lanes.http.macmatrix import MatrixForm
 from hqptuner.lanes.http.readback import FormRun, PassVerdict, Submitted
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
-    from collections.abc import Callable
+    from collections.abc import Callable, Collection
 
     from hqptuner.conf.httpforms import ConfigForm
     from hqptuner.conf.mac.matrixform import MatrixPage
@@ -66,6 +66,21 @@ class LoadForm(MacForm):
             self._devices[field] = devices.WantedDevice(identity, name)
             self._edits[field] = saved if listed is None else listed
             self._unlisted |= {field} if listed is None else set()
+
+    @override
+    def _record_devices(self, mgr: ConnectionManager, xml: bytes, lost: Collection[str], *, applied: bool) -> None:
+        """Record the devices played through, and once the load landed those of the backend the config leaves idle.
+
+        The record is kept by page field, so an idle one would go on holding the device of the config before this one.
+        The daemon may have dropped or replaced the idle device too, and the config is to go on naming its own.
+        """
+        super()._record_devices(mgr, xml, lost, applied=applied)
+        if not applied:
+            return
+        for field in set(outputdevice.FIELDS) - self._devices.keys():
+            in_use = outputdevice.read_identity(xml, field)
+            own = outputdevice.read_identity(self._xml, field) if in_use else {}
+            mgr.presetops.devices.record(field, preferred=own or in_use, in_use=in_use)
 
 
 class MatrixLoad(MatrixForm):
