@@ -29,6 +29,9 @@ if TYPE_CHECKING:
 
 RINGLIMIT = "matrix_ringlimit"
 CORRECTED_DAC = "post_correction_dac0"
+_IIR2FIR = "matrix_iir2fir"
+#: What a select the config file leaves out is set to (readme §1.11), where that is not empty.
+_UNSET = {_IIR2FIR: "0"}
 _FILE = "file"
 #: What the page sends for no pre-ringing limit, which a staged clear leaves empty.
 _NO_LIMIT = "-1"
@@ -244,6 +247,27 @@ def source_of(
     )
 
 
+def whole_matrix(xml: bytes) -> tuple[Source, int]:
+    """Return what the form is filled from for the matrix of the config ``xml`` to become the running one, whole.
+
+    The matrix switch, every switch on the page and each value that stands for none are off where ``xml`` leaves them
+    out, so nothing of the matrix that ran before is kept. The table ends where the ``pipelines`` of ``xml`` do, whose
+    count is returned beside it: the rows past it do not play.
+    """
+    values, rows = read_matrix(xml)
+    pipelines = presetconf.read_config(xml).get("pipelines", "")
+    count = int(pipelines) if pipelines.isdecimal() else len(rows)
+    off = {**dict.fromkeys(["matrix_enabled", "matrix_expand_hf", _IIR2FIR, *_SWITCHES], "0"), RINGLIMIT: ""}
+    source = Source(
+        running=Running({}, [], whole=True),
+        in_file=[],
+        fields={**off, CORRECTED_DAC: "", **values},
+        table=rows[:count],
+        uploads=Uploads(rows[:count], {}),
+    )
+    return source, count
+
+
 def _unlimited(value: str | None) -> bool:
     return not value or value.startswith("-")
 
@@ -253,7 +277,8 @@ def same(page: MatrixPage, name: str, want: str | None, got: str | None) -> bool
     if name == MATRIX_PIPELINES:
         table = matrixrows.load(want)
         return matrixrows.same_rows(table, matrixrows.load(got), max(len(table), len(page.rows())))
-    if (want or "") == (got or ""):
+    unset = _UNSET.get(name, "")
+    if (want or unset) == (got or unset):
         return True
     if name == RINGLIMIT and _unlimited(want):
         return _unlimited(got)
