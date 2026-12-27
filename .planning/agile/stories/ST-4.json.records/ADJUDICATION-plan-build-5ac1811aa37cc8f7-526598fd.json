@@ -1,0 +1,52 @@
+{
+  "phase": "agile/sprints/2/sprint.json",
+  "story": "agile/stories/ST-4.json",
+  "trigger": "plan",
+  "discriminator": "build-5ac1811aa37cc8f7-526598fd",
+  "round": 1,
+  "base": "5ac1811aa37cc8f7",
+  "head": "5ac1811aa37cc8f7",
+  "base_id": "5ac1811aa37cc8f74eec9a0ab14523bb7012aa58",
+  "head_id": "5ac1811aa37cc8f74eec9a0ab14523bb7012aa58",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-UyDfhW/ST-4-plan.md",
+      "line": 61,
+      "severity": "high",
+      "claim": "Task 2 makes every /config value of the preset an edit the load must read back, including the device of the backend the preset does not play through. The daemon drops a net_device its page does not list, so a coreaudio preset holding the default network device can never land. Task 4's replacement rule does not cover it, because MacForm forgives only devices of the playing backend.",
+      "failure_scenario": "Load a preset saved from the captured Mac config (hqplayerd-mac-6.3.2-before.xml): backend coreaudio, <network address=\"default\" device=\"hw:0,0\"> with no dev_name. read_fields gives net_device='default/hw:0,0'. The captured /config page has a net_device select with no options. docs/protocol.md:82 says the daemon does not accept an unlisted device value: another takes its place in the file, or none does. The after capture has net_device '/'. (There the browser had posted it blank, so refusal of a posted value rests on the protocol.md statement.) I ran macform.same on 'default/hw:0,0' against '/' with that page: False. An ordinary apply escapes this because net_device is not in `merged` and so not in verified_keys. In a load it is an edit, so it is verified. macform.output_devices returns only coreaudio_device for this backend, so net_device is not in MacForm._devices. In MacForm.judge it is therefore excluded from `taken`, stays in `rest`, and is reported as unfixable (RestoreUnavailable). By the plan, the load then did not land: no preset is active, no /matrix or mirror is sent, and staged edits are not applied, although every audible setting landed. Task 4 does not rescue it: this device has no name, so it is 'posted by its value as saved'. The same happens to an unlisted coreaudio_device in a preset that plays through network. The plan needs to say that an idle backend's device is not a reason to fail.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "3f403aacf0bc6bd6",
+      "citation_missing": true,
+      "base_id": "5ac1811aa37cc8f74eec9a0ab14523bb7012aa58",
+      "head_id": "5ac1811aa37cc8f74eec9a0ab14523bb7012aa58"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-UyDfhW/ST-4-plan.md",
+      "line": 93,
+      "severity": "high",
+      "claim": "Task 6 protects only <matrix_profile> from an auto-save after a Mac load. The load also leaves <speakers> as it was running (lines 45 and 116), and an auto-save stores the whole running file, so switching presets with auto-save on permanently overwrites the loaded preset's speaker settings with those of the config that ran before. The plan notes that speakers are not loaded, but neither prevents nor mentions this loss.",
+      "failure_scenario": "Auto-save is on. Preset A's stored XML has <speakers enabled=\"1\"> with its levels and distances (readme 1.9). The running hqplayerd.xml has preset B's speakers, or none. The user applies a switch to A. The Mac load posts /config and /matrix only, so the file keeps B's <speakers>, and the load lands. apply_succeeded is true, so _persist_after_apply calls with_autosave, then presetlane.autosave. That stores the whole working config from hqplayerd.xml under A; _audible changes only the preferred device and the live overrides, and Task 6 adds only the matrix profiles. A's stored speaker levels and distances are replaced by B's, with no further user action and no warning. This is the mechanism Task 6 itself describes for matrix profiles ('the first auto-save after a load replaces the preset's profiles with another preset's'). Off a Mac the restore brings A's <speakers> into the file first, so nothing is lost. Whatever a Mac load does not carry has to be kept from the stored preset on a later auto-save, at least <speakers>.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "3f403aacf0bc6bd6",
+      "citation_missing": true,
+      "base_id": "5ac1811aa37cc8f74eec9a0ab14523bb7012aa58",
+      "head_id": "5ac1811aa37cc8f74eec9a0ab14523bb7012aa58"
+    }
+  ]
+}
