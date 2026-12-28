@@ -1,5 +1,5 @@
 {
-  "order": ["ST-5", "ST-6", "BL-3", "BL-4", "BL-5"],
+  "order": ["ST-5", "ST-6", "BL-3", "BL-4", "BL-5", "BL-6", "BL-7", "BL-8"],
   "items": [
     {
       "id": "BL-1",
@@ -44,6 +44,33 @@
     {
       "id": "BL-5",
       "name": "CoreAudio output settings in the UI: on a Mac daemon, HQPTuner shows and sets the CoreAudio device, channel offset, DAC bits, DoP and 48k DSD, which the Mac /config form already carries",
+      "epic": "",
+      "done_when": [],
+      "outcome": "",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-6",
+      "name": "A release that changes Mac write paths is tried on a real Mac before `/cad-release`.",
+      "epic": "",
+      "done_when": [],
+      "outcome": "",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-7",
+      "name": "An acceptance line names the test file or test to run, and leaves the whole suite to the `make check` line.",
+      "epic": "",
+      "done_when": [],
+      "outcome": "",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-8",
+      "name": "An acceptance line that says \"X, with no Y\" is proven by one test that asserts both.",
       "epic": "",
       "done_when": [],
       "outcome": "",

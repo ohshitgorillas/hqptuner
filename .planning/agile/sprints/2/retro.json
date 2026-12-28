@@ -1,0 +1,187 @@
+{
+  "sprint": 2,
+  "evidence": {
+    "sprint": 2,
+    "outcome": "accepted",
+    "stories": [
+      {
+        "id": "ST-2",
+        "status": "done",
+        "held": "",
+        "no_commit": false,
+        "acceptance": {
+          "lines": [
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where the daemon reports platform Mac and serves tests/support/fixtures/config-form-mac-6.3.2.html: a staged change is sent as one POST /config carrying every field of that form, with values from hqplayerd-mac-6.3.2-before.xml, and no POST /restore is made",
+              "ruling": "pass",
+              "showed": "Ran tests/apply/mac_config/test_mac_config_form.py through scripts/gate.sh with pytest -m \"not live\": 17 passed. test_mac_config_form_is_posted_once_and_no_restore and test_mac_config_form_carries_every_field_from_the_local_file both PASSED. The control fake reports platform Mac, the 8088 fake serves the captured page and records every POST, and the tests assert paths == [\"/config\"] and that the one body equals a written-out table. I compared that table with the fixtures: the form has 55 named controls, 42 are in the body, and the other 13 are checkboxes whose XML value is 0, which a browser leaves out. Every posted value equals the XML's except quick_pause (staged), volume_fixed (the checkbox's own value 1 for the XML's -3) and auto_family=1 (XML 0), which restore.py's FORCED_CONFIG already pinned on every config write before this story. A further test sets fft_size to 4096 in the XML and sees 4096 posted over the page's 512. The full `-m \"not live\"` suite was not run on its own; the make check run covered it without the e2e tests."
+            },
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where a Mac apply changes quick_pause: the posted form holds coreaudio_device=114, the configured device, not the first listed option",
+              "ruling": "pass",
+              "showed": "test_mac_config_form_carries_every_field_from_the_local_file PASSED in the same named run. It stages quick_pause=1 and asserts the whole body, which includes coreaudio_device \"114\". In the fixtures the XML has <coreaudio device=\"114\"> and the page lists 110, 69, 83, 90, 95 with none selected, so 110 would be the first listed option. test_mac_config_form_posts_the_files_device_and_never_the_first_listed also PASSED, with device 7 posted as 7 and no configured device posted as an empty value."
+            },
+            {
+              "line": "`scripts/gate.sh make check` passes",
+              "ruling": "pass",
+              "showed": "Ran scripts/gate.sh make check once at HEAD 177739ec: exit=0, log /tmp/gate-make-gO9mvYna.log. The log shows pytest 3741 passed, 184 deselected, and the JS suite 4962 tests, 4962 pass, 0 fail, 0 skipped. The story tree-check listed no tracked or untracked changes before and after the run."
+            }
+          ],
+          "paired": true,
+          "result_text": ""
+        },
+        "commits": 14,
+        "commits_unread": "",
+        "findings": {
+          "own": {
+            "refuted": 0,
+            "fixed": 4,
+            "survived": 0,
+            "open": 0,
+            "advisory": 0
+          },
+          "other_sprints": {
+            "refuted": 0,
+            "fixed": 0,
+            "survived": 0,
+            "open": 0,
+            "advisory": 0
+          }
+        }
+      },
+      {
+        "id": "ST-3",
+        "status": "done",
+        "held": "",
+        "no_commit": false,
+        "acceptance": {
+          "lines": [
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where the daemon reports platform Mac and serves tests/support/fixtures/matrix-mac-6.3.2.html: a staged matrix change is sent as a multipart POST /matrix and no POST /restore is made",
+              "ruling": "pass",
+              "showed": "tests/matrix/mac_matrix/test_mac_matrix_form.py::test_mac_matrix_form_is_posted_once_and_nothing_else passed, run by file with pytest -m \"not live\" and again inside `scripts/gate.sh make check`. Its rig starts a control fake with platform Mac and an 8088 fake that serves matrix-mac-6.3.2.html unchanged. The test asserts that the complete list of posts is [(\"/matrix\", multipart)]. The fake records a POST /restore before it answers 404, so one would show up in that list. The posts I recorded during the run were one multipart /matrix and nothing else. In-process, sending the Mac apply down the Linux restore route made the test fail, and so did adding a POST /restore after the form."
+            },
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a Mac, a matrix profile save posts /matrix/save and a delete posts /matrix/delete, with no POST /restore",
+              "ruling": "pass",
+              "showed": "test_mac_profile_save.py::test_mac_profile_save_of_a_new_name_is_the_only_post asserts the posts are exactly [\"/matrix/save\"] and the outcome is applied. test_mac_profile_delete.py::test_mac_profile_delete_is_the_only_post asserts exactly [\"/matrix/delete\"] and applied. Both passed, run by file with -m \"not live\" and inside `scripts/gate.sh make check`. The recorded posts matched, with no /restore. Both tests failed when I put the Mac apply on the Linux restore route in-process, and when I added a POST /restore after the form."
+            },
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a Mac, an uploaded filter is sent in the filter_<n> file field of the /matrix form, with no POST /restore",
+              "ruling": "pass",
+              "showed": "Two tests cover this line between them, and no single test asserts both halves. test_mac_filter_upload.py::test_mac_filter_upload_goes_in_the_file_field_of_its_row asserts that the first post carries room.wav with its bytes in filter_1, with import and filter_0 empty; it does not check the list of paths. test_mac_filter_names.py::test_mac_filter_names_missing_after_a_refused_upload_keep_the_save_from_being_sent sends an upload and asserts that the only path posted is /matrix. Both passed, run by file with -m \"not live\" and inside `scripts/gate.sh make check`. I recorded every post while the upload and filter-name tests ran: the upload always went in filter_<n> of a multipart /matrix, and no /restore was posted. The field test failed with the Mac apply on the Linux restore route. With a POST /restore added after the form, the field test still passed and the filter-names test failed. Recorded posts: /tmp/cad-y0S5d4/rec.out."
+            },
+            {
+              "line": "`scripts/gate.sh make check` passes",
+              "ruling": "pass",
+              "showed": "Ran `scripts/gate.sh make check` once at HEAD a796aeeb: exit=0, 3871 Python tests passed and 184 deselected, import contracts 1 kept and 0 broken, JS coverage run finished at 96.47% lines and 90.34% branches. Log: /tmp/cad-y0S5d4/gate-make-TY593iZk.log."
+            }
+          ],
+          "paired": true,
+          "result_text": ""
+        },
+        "commits": 10,
+        "commits_unread": "",
+        "findings": {
+          "own": {
+            "refuted": 0,
+            "fixed": 12,
+            "survived": 0,
+            "open": 0,
+            "advisory": 0
+          },
+          "other_sprints": {
+            "refuted": 0,
+            "fixed": 0,
+            "survived": 0,
+            "open": 0,
+            "advisory": 0
+          }
+        }
+      },
+      {
+        "id": "ST-4",
+        "status": "done",
+        "held": "",
+        "no_commit": false,
+        "acceptance": {
+          "lines": [
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a Mac, saving a preset under a new name posts /config/profile/save and no POST /restore",
+              "ruling": "pass",
+              "showed": "tests/presets/mac_presets/test_mac_preset_mirror.py::test_mac_preset_mirror_posts_a_save_and_first_a_delete_where_the_name_is_listed[a new name] PASSED when run by name through scripts/gate.sh with -m \"not live\", and is in the junit file of the full suite run with no failure. It saves 'Lounge' on a fake daemon reporting platform Mac whose page lists only 'Attic', and asserts the complete list of posts received equals [/config/profile/save profile_name=Lounge]. The fake records a post to any path, so a /restore would break the equality. presetlane._mirror returns through maclane.mirror on a Mac before it reaches settle.restore. The full suite was run as part of scripts/gate.sh make check, whose pytest step uses -m \"not live and not e2e\"; the unmodified -m \"not live\" command was not run over the whole tree."
+            },
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a Mac, saving over an existing preset name posts /config/profile/delete then /config/profile/save",
+              "ruling": "pass",
+              "showed": "tests/presets/mac_presets/test_mac_preset_mirror.py::test_mac_preset_mirror_posts_a_save_and_first_a_delete_where_the_name_is_listed[a listed name] PASSED when run by name through scripts/gate.sh with -m \"not live\", and in the full suite run. The page lists 'Attic' and 'Lounge'; saving 'Lounge' must give exactly [/config/profile/delete profile=Lounge, /config/profile/save profile_name=Lounge], in that order. profilelist._Entry.step posts delete while the name is listed and save once the page no longer lists it. 'Existing' is judged by HQPlayer's own list, not by HQPTuner's stored presets."
+            },
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a Mac, loading a preset applies through POST /config with no POST /restore",
+              "ruling": "pass",
+              "showed": "tests/presets/mac_presets/test_mac_preset_load.py::test_mac_preset_load_posts_the_config_form_once_and_no_restore PASSED when run by name through scripts/gate.sh with -m \"not live\", and in the full suite run. It loads a stored preset on the Mac fake and asserts that every post outside /config/profile/ equals exactly ['/config'], so a /restore post would fail it. presetlane.load takes maclane.send, which calls macload.send_config, on a Mac; settle.restore is only in the other branch."
+            },
+            {
+              "line": "`scripts/gate.sh make check` passes",
+              "ruling": "pass",
+              "showed": "Ran scripts/gate.sh make check once at f9eaee9d: exit=0, log /tmp/gate-make-oVw1YkAO.log. The log shows ruff 'All checks passed!', mypy 'no issues found in 570 source files', import contracts '1 kept, 0 broken', pytest '4014 passed, 184 deselected', and JS coverage of 96.47 lines / 90.33 branches / 86.31 functions. The tree check after the run listed no changed or new files."
+            }
+          ],
+          "paired": true,
+          "result_text": ""
+        },
+        "commits": 9,
+        "commits_unread": "",
+        "findings": {
+          "own": {
+            "refuted": 0,
+            "fixed": 2,
+            "survived": 1,
+            "open": 0,
+            "advisory": 0
+          },
+          "other_sprints": {
+            "refuted": 0,
+            "fixed": 0,
+            "survived": 0,
+            "open": 0,
+            "advisory": 0
+          }
+        }
+      }
+    ],
+    "sprint_findings": {
+      "refuted": 0,
+      "fixed": 0,
+      "survived": 0,
+      "open": 0,
+      "advisory": 0
+    },
+    "sent_back": null,
+    "unreadable": []
+  },
+  "went_well": [
+    "All three stories passed every acceptance line, with none held or sent back.",
+    "Captured Mac pages and config files let the tests check exact posted values without a Mac."
+  ],
+  "do_better": [
+    "The Mac write paths were proven only against fakes serving captured pages, not a real Mac.",
+    "ST-3 needed 12 of the sprint's 18 fixes, and ST-4 closed with one finding that survived.",
+    "Two stories' acceptance lines named the full `-m \"not live\"` run, but the checks ran something narrower.",
+    "No single ST-3 upload test asserts both the file field and the absence of `/restore`."
+  ],
+  "change_next": [
+    {
+      "line": "A release that changes Mac write paths is tried on a real Mac before `/cad-release`.",
+      "item": "BL-6"
+    },
+    {
+      "line": "An acceptance line names the test file or test to run, and leaves the whole suite to the `make check` line.",
+      "item": "BL-7"
+    },
+    {
+      "line": "An acceptance line that says \"X, with no Y\" is proven by one test that asserts both.",
+      "item": "BL-8"
+    }
+  ]
+}
