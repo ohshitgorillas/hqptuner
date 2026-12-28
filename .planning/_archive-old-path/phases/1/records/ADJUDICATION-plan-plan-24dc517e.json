@@ -1,0 +1,20 @@
+{
+  "phase": "1",
+  "trigger": "plan",
+  "discriminator": "plan-24dc517e",
+  "round": 1,
+  "base": "24dc517e",
+  "head": "24dc517e",
+  "base_id": "24dc517ee41511e0486f9ed7ee807f12ed580e7c",
+  "head_id": "24dc517ee41511e0486f9ed7ee807f12ed580e7c",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": []
+}

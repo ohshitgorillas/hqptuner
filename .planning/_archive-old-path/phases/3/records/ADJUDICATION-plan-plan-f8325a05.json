@@ -1,0 +1,96 @@
+{
+  "phase": "3",
+  "trigger": "plan",
+  "discriminator": "plan-f8325a05",
+  "round": 1,
+  "base": "f8325a05",
+  "head": "f8325a05",
+  "base_id": "f8325a059a37fc6790fc9e4a0ab202dea54abbd4",
+  "head_id": "f8325a059a37fc6790fc9e4a0ab202dea54abbd4",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/3/PLAN-2.md",
+      "line": 78,
+      "severity": "medium",
+      "claim": "Task 3 says its first test fails by assertion against the current e2e isolation gate, but that bite cannot happen: the same task requires new seams that take source text, and the current gate does not have them.",
+      "failure_scenario": "The task requires seams that take config and stack source text. The current gate has `settings_path_fields()` (no parameters, reads the fixed CONFIG path at scripts/gates/testing/check_e2e_isolation.py:43-49) and `unredirected(fields, harness)`, and it has no store reader. Against the reverted gate, a test that passes literal config source raises TypeError or AttributeError, not an AssertionError. docs/testing.md rule 8 says such an error 'is not weak evidence, it is no evidence'. The only other ways to reach the current gate are monkeypatching module globals (forbidden by rule 3) or running it on the real checkout, which is not the literal-source case. So the planned bite proof cannot be produced, and the plan names no null stub for the static discharge rule 8 requires instead.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "f2fa5bd4",
+      "citation_missing": true,
+      "base_id": "f8325a059a37fc6790fc9e4a0ab202dea54abbd4",
+      "head_id": "f8325a059a37fc6790fc9e4a0ab202dea54abbd4"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/3/PLAN-3.md",
+      "line": 30,
+      "severity": "medium",
+      "claim": "The user-visible change lands in PLAN-1 Task 3: the nine variables are no longer read, `HQPTUNER_STATE_DIR` is added, and default backups/presets move. Its CHANGELOG entry and README table update land in separate later commits (PLAN-3 Tasks 3-4), which breaks the repo's same-commit changelog rule.",
+      "failure_scenario": "CONTRIBUTING.md:34 and the repo CLAUDE.md say every user-visible change lands with its `[Unreleased]` entry 'in the same commit as the change'. Committing PLAN-1 Task 3 and the PLAN-2 tasks leaves a run of commits on `dev`. In that span HQPTUNER_CONNECTION_FILE and the other eight variables are silently ignored. The README table (README.md:285-289) still documents HQPTUNER_BACKUP_DIR and the other removed variables with their old defaults (`backups/`, `presets/`). No changelog line records the change. PLAN-3's stated reason ('docs never describe behavior the tree does not have yet') gets the dependency backwards: the code ships ahead of its docs.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "f2fa5bd4",
+      "citation_missing": true,
+      "base_id": "f8325a059a37fc6790fc9e4a0ab202dea54abbd4",
+      "head_id": "f8325a059a37fc6790fc9e4a0ab202dea54abbd4"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/3/PLAN-1.md",
+      "line": 80,
+      "severity": "medium",
+      "claim": "The red run of the AC4 login test against the old config.py writes the checkout's real `state/connection.json` and creates `state/login-secret.key`, if the test sets 'only HQPTUNER_STATE_DIR' as the plan words it and so clears the conftest guard's per-store variables.",
+      "failure_scenario": "Line 68 tells the login test to run 'with only `HQPTUNER_STATE_DIR` set', and AC4 is worded the same way. The plan never says to keep the guard's nine variables, and it gives no safeguard for the red run. If the writer clears the HQPTUNER_* variables to make 'only' literal (the `_clear_hqptuner_env` pattern this plan cites), the reverted config.py ignores STATE_DIR. connection_file then resolves to `<repo>/state/connection.json`, which exists in this checkout and holds saved data. The 'save password' login then overwrites that file through ConnectionStore.write (hqptuner/core/connection.py:131-135) and persists `state/login-secret.key` (hqptuner/core/login.py:82-88). The red run is the very step the plan asks for, and it damages the checkout's state, which the conftest guard exists to prevent.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "f2fa5bd4",
+      "citation_missing": true,
+      "base_id": "f8325a059a37fc6790fc9e4a0ab202dea54abbd4",
+      "head_id": "f8325a059a37fc6790fc9e4a0ab202dea54abbd4"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/3/PLAN-2.md",
+      "line": 89,
+      "severity": "low",
+      "claim": "Task 4 fixes the comment in tests/e2e/test_abuse_bracket.py that says the store names come from the Dockerfile's ENV knobs. It misses the same false statement in scripts/abuse.sh, which no task declares.",
+      "failure_scenario": "Comment at scripts/abuse.sh:49 says '# HQPTuner's own stores, the seven user-owned paths Dockerfile's ENV block names.' PLAN-2 Task 1 removes those nine pins. The ENV block then names none of them, and the comment is false. It is the same-cause instance the plan fixes in test_abuse_bracket.py, and ~/dev/CLAUDE.md 10.2 puts it in scope.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "f2fa5bd4",
+      "citation_missing": true,
+      "base_id": "f8325a059a37fc6790fc9e4a0ab202dea54abbd4",
+      "head_id": "f8325a059a37fc6790fc9e4a0ab202dea54abbd4"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": ".planning/phases/3/PLAN-2.md",
+      "line": 26,
+      "severity": "low",
+      "claim": "The must-be-true 'No file in the repo sets one of the nine former per-store variables' cannot hold once the phase is done: PLAN-1's own AC3 tests set those variables, and so do existing gate-test fixtures.",
+      "failure_scenario": "Under PLAN-1 Task 3, tests/test_state_folder.py has to set HQPTUNER_CONNECTION_FILE and the other eight former variables to prove AC3. tests/gates/test_container_env.py:103-124, 259 and 321 set HQPTUNER_BACKUP_DIR and HQPTUNER_PRESET_DIR in literal Dockerfile fixtures, and no task changes them. A verifier checking this truth with a repo-wide grep finds both, so no task can make it true as written.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "f2fa5bd4",
+      "citation_missing": true,
+      "base_id": "f8325a059a37fc6790fc9e4a0ab202dea54abbd4",
+      "head_id": "f8325a059a37fc6790fc9e4a0ab202dea54abbd4"
+    }
+  ]
+}

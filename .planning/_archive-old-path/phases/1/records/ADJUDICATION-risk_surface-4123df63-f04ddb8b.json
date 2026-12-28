@@ -1,0 +1,20 @@
+{
+  "phase": "1",
+  "trigger": "risk_surface",
+  "discriminator": "4123df63-f04ddb8b",
+  "round": 1,
+  "base": "4123df6331846ab8cbd69afa5e5f56842b888e6d",
+  "head": "f04ddb8b0369b0e7071c7280d63fff22555ecd77",
+  "base_id": "4123df6331846ab8cbd69afa5e5f56842b888e6d",
+  "head_id": "f04ddb8b0369b0e7071c7280d63fff22555ecd77",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": []
+}

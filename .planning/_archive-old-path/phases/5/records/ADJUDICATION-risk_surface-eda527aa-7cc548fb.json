@@ -1,0 +1,36 @@
+{
+  "phase": "5",
+  "trigger": "risk_surface",
+  "discriminator": "eda527aa-7cc548fb",
+  "round": 1,
+  "base": "eda527aa",
+  "head": "7cc548fb",
+  "base_id": "eda527aa9b6a7255a2a75575e82b03c88939e4f0",
+  "head_id": "7cc548fb45f7500ab954db46fa8807f6ffb5716e",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-5",
+      "file": "hqptuner/static/vendor/eqlab",
+      "line": 1,
+      "severity": "high",
+      "claim": "The gitlink is bumped to eqlab 93adab8c, and that commit is on no published branch. It was fetched from the local checkout /home/atom/dev/eqlab, whose master is 'ahead 4' of origin/master (4e24b8d). `git branch -r --contains 93adab8c` returns nothing in both the vendored submodule and /home/atom/dev/eqlab.",
+      "failure_scenario": "Pushing this hqptuner commit (dev, beta or main) starts CI. .github/workflows/check.yml:24/91, docker.yml:36 and release.yml:52/294/433 all check out with `submodules: true`. Each runs `git submodule update` against https://github.com/ohshitgorillas/eqlab.git. That fails with 'upload-pack: not our ref 93adab8c' because the commit was never pushed there. As a result, every gate, the Docker image build and the release job fail before any test runs. The same failure hits any fresh clone with --recurse-submodules. scripts/ship.sh pushes only hqptuner and the /srv pointer, never eqlab, so shipping this commit as it stands publishes a dangling gitlink.",
+      "ruling": "survived",
+      "convergent": false,
+      "overridden": true,
+      "citation_missing": true,
+      "base_id": "eda527aa9b6a7255a2a75575e82b03c88939e4f0",
+      "head_id": "7cc548fb45f7500ab954db46fa8807f6ffb5716e"
+    }
+  ]
+}

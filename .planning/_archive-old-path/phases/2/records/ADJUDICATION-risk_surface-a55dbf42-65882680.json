@@ -1,0 +1,20 @@
+{
+  "phase": "2",
+  "trigger": "risk_surface",
+  "discriminator": "a55dbf42-65882680",
+  "round": 1,
+  "base": "a55dbf42",
+  "head": "65882680",
+  "base_id": "a55dbf4290d0c3e973aae1cbbe2531c4e8fbea5c",
+  "head_id": "65882680e230df6b399d1d7119e3d608158281b6",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": []
+}
