@@ -3,40 +3,39 @@
 The captured file and page both hold two profiles, "Default" and "Mch-to-Stereo mixdown".
 """
 
-import json
-
 import pytest
 from audit_records import last
 from fake_mac_http import BEFORE_XML, Left, Pages
-from mac_matrix_files import Row, listing, matrix_page, row, rows_of, with_matrix, with_profile
+from mac_matrix_files import (
+    BOTH,
+    CROSSFED,
+    CROSSFEED,
+    EMPTY,
+    NIGHT_SAVED,
+    STOCK,
+    UNFILED_ROWS,
+    WITH_NIGHT,
+    WITHOUT_STOCK,
+    delete,
+    listing,
+    matrix_page,
+    row,
+    rows_of,
+    save,
+    with_profile,
+)
 from mac_rig import MatrixSide, StartMac
 
 from hqptuner.api.routes.matrix.matrix import matrix
 from hqptuner.lanes.http import restore
 from hqptuner.lanes.http.restore import RestoreOutcome, RestoreUnconverged
 
-STOCK = "Mch-to-Stereo mixdown"
-BOTH = listing("Default", STOCK)
-EMPTY = listing()
-WITHOUT_STOCK = listing("Default")
-#: What the user is looking at when they save, at gains no file or page here holds.
-ROWS = [row(0, 1, "-1.5"), row(1, 0, "-1.6")]
 #: A table with a third row, which the captured two-row page has no place for.
-TOO_LONG = [*ROWS, row(0, 1, "-9")]
-CROSSFEED = {"post_bauer_enabled": "1"}
-CROSSFED = with_matrix(*rows_of("", ""), plugins='<plugin enabled="1" type="bauer"/>')
-
-
-def save(name: str, *rows: Row) -> dict[str, str]:
-    return {"matrix_profile_save": json.dumps({"name": name, "rows": list(rows or ROWS)})}
-
-
-def delete(name: str) -> dict[str, str]:
-    return {"matrix_profile_delete": json.dumps({"name": name, "presets": []})}
+TOO_LONG = [*UNFILED_ROWS, row(0, 1, "-9")]
 
 
 async def test_mac_profile_save_of_a_new_name_is_the_only_post(start_mac: StartMac) -> None:
-    mac = await start_mac(matrix=MatrixSide(leaves=[Left(page=listing("Default", STOCK, "Night"))]))
+    mac = await start_mac(matrix=MatrixSide(leaves=[NIGHT_SAVED]))
     result = await restore.apply(mac.manager, save("Night"))
     assert (result.outcome, mac.daemon.paths()) == (RestoreOutcome.APPLIED, ["/matrix/save"])
 
@@ -87,7 +86,7 @@ async def test_mac_profile_save_over_a_name_waits_for_a_list_that_starts_out_emp
 
 
 async def test_mac_profile_save_goes_after_the_matrix_form(start_mac: StartMac) -> None:
-    mac = await start_mac(matrix=MatrixSide(leaves=[Left(CROSSFED), Left(page=listing("Default", STOCK, "Night"))]))
+    mac = await start_mac(matrix=MatrixSide(leaves=[Left(CROSSFED), NIGHT_SAVED]))
     result = await restore.apply(mac.manager, {**save("Night"), **CROSSFEED})
     assert (result.outcome, mac.daemon.paths()) == (RestoreOutcome.APPLIED, ["/matrix", "/matrix/save"])
 
@@ -109,8 +108,8 @@ async def test_mac_profile_save_the_form_cannot_say_costs_no_stored_profile(
 @pytest.mark.parametrize(
     ("page", "outcome"),
     [
-        (listing("Default", STOCK), RestoreOutcome.UNCONVERGED),
-        ({0: "", 3: listing("Default", STOCK, "Night")}, RestoreOutcome.APPLIED),
+        (BOTH, RestoreOutcome.UNCONVERGED),
+        ({0: "", 3: WITH_NIGHT}, RestoreOutcome.APPLIED),
     ],
     ids=["never", "once the page is served again"],
 )
@@ -137,7 +136,7 @@ async def test_mac_profile_save_of_a_profile_whose_list_never_comes_is_not_sent(
 async def test_mac_profile_save_over_a_name_lands_beside_one_the_daemon_dropped_and_its_file_kept(
     start_mac: StartMac,
 ) -> None:
-    listed = listing("Default", STOCK)
+    listed = BOTH
     before = with_profile("Dropped", *rows_of("", ""), xml=BEFORE_XML)
     side = MatrixSide(page=listed, leaves=[Left(page=WITHOUT_STOCK), Left(page=listed)])
     mac = await start_mac(before=before, matrix=side)
@@ -168,7 +167,7 @@ async def test_mac_profile_save_over_a_name_shows_it_among_the_files_profiles_on
 async def test_mac_profile_save_is_audited_against_the_running_config(
     start_mac: StartMac, name: str, *, replaced: bool
 ) -> None:
-    left = [Left(page=WITHOUT_STOCK), Left(page=BOTH)] if replaced else [Left(page=listing("Default", STOCK, "Night"))]
+    left = [Left(page=WITHOUT_STOCK), Left(page=BOTH)] if replaced else [NIGHT_SAVED]
     mac = await start_mac(matrix=MatrixSide(leaves=left))
     await restore.apply(mac.manager, save(name))
     record = last(mac.audit_log, "profile.write")

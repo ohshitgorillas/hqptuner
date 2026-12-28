@@ -11,15 +11,10 @@ from typing import Any
 import pytest
 from fake_mac_http import BEFORE_XML
 from mac_pages import listing
-from mac_preset_rig import MacApi, mac_api
-from mac_rig import saved
+from mac_preset_rig import SAVE, MacApi, mac_api, named
+from mac_rig import QUICK_PAUSED, THREADED, WIDE_FFT
 
-#: The running config with the staged edit, and the rate family every config write pins.
-PAUSED = saved(BEFORE_XML, quick_pause="1", auto_family="1")
-THREADED = saved(BEFORE_XML, multicore="1")
-LOUNGE = saved(BEFORE_XML, fft_size="4096")
 LISTED = (listing("Lounge"),)
-SAVE = ("/config/profile/save", "Lounge")
 
 Write = Callable[[MacApi], dict[str, Any]]
 
@@ -57,20 +52,20 @@ def unarmed_apply(api: MacApi) -> dict[str, Any]:
 
 def in_order(api: MacApi) -> list[tuple[str, str]]:
     """The posts the daemon was sent, each with the profile it names; a repeated ``/config`` pass counts once."""
-    sent = [(post.path, post.fields.get("profile_name", post.fields.get("profile", ""))) for post in api.daemon.posts]
+    sent = named(api.daemon)
     return [post for i, post in enumerate(sent) if post[0] != "/config" or post not in sent[:i]]
 
 
 @pytest.mark.parametrize(
     ("write", "left", "after", "posts"),
     [
-        (staged_apply, PAUSED, LISTED, [("/config", ""), SAVE]),
+        (staged_apply, QUICK_PAUSED, LISTED, [("/config", ""), SAVE]),
         (engine_apply, THREADED, LISTED, [("/config", ""), SAVE]),
         (engine_apply, BEFORE_XML, LISTED, [("/config", "")]),
         (staged_apply, BEFORE_XML, LISTED, [("/config", "")]),
-        (plain_switch, LOUNGE, LISTED, [("/config", ""), SAVE]),
-        (save_into_another, PAUSED, (listing("Den"),), [("/config", ""), ("/config/profile/save", "Den")]),
-        (unarmed_apply, PAUSED, LISTED, [("/config", "")]),
+        (plain_switch, WIDE_FFT, LISTED, [("/config", ""), SAVE]),
+        (save_into_another, QUICK_PAUSED, (listing("Den"),), [("/config", ""), ("/config/profile/save", "Den")]),
+        (unarmed_apply, QUICK_PAUSED, LISTED, [("/config", "")]),
         (live_write, BEFORE_XML, LISTED, []),
         (live_preset, BEFORE_XML, LISTED, []),
     ],
@@ -89,7 +84,7 @@ def in_order(api: MacApi) -> list[tuple[str, str]]:
 def test_mac_auto_save_refreshes_hqplayers_entry_once_and_only_after_a_landed_form_write(
     tmp_path: Path, write: Write, left: bytes, after: Sequence[str], posts: list[tuple[str, str]]
 ) -> None:
-    with mac_api(tmp_path, left, page=listing(), profile_pages=after, active="Lounge", Lounge=LOUNGE) as api:
+    with mac_api(tmp_path, left, page=listing(), profile_pages=after, active="Lounge", Lounge=WIDE_FFT) as api:
         write(api)
         assert in_order(api) == posts
 
@@ -107,13 +102,15 @@ def test_mac_auto_save_refreshes_hqplayers_entry_once_and_only_after_a_landed_fo
 def test_mac_auto_save_warns_of_an_entry_that_never_shows(
     tmp_path: Path, write: Write, after: str, *, warned: bool
 ) -> None:
-    left = PAUSED if write is staged_apply else THREADED
-    with mac_api(tmp_path, left, page=listing(), profile_pages=[after], active="Lounge", Lounge=LOUNGE) as api:
+    left = QUICK_PAUSED if write is staged_apply else THREADED
+    with mac_api(tmp_path, left, page=listing(), profile_pages=[after], active="Lounge", Lounge=WIDE_FFT) as api:
         answer = write(api)
     assert (answer["autosaved"]["name"], answer["autosaved"]["warning"] is not None) == ("Lounge", warned)
 
 
 def test_mac_auto_save_stands_where_its_entry_never_shows(tmp_path: Path) -> None:
-    with mac_api(tmp_path, PAUSED, page=listing(), profile_pages=[listing()], active="Lounge", Lounge=LOUNGE) as api:
+    with mac_api(
+        tmp_path, QUICK_PAUSED, page=listing(), profile_pages=[listing()], active="Lounge", Lounge=WIDE_FFT
+    ) as api:
         staged_apply(api)
         assert b'quick_pause="1"' in api.store.read("Lounge")

@@ -5,40 +5,20 @@ list is searched by name. The captured page lists 110, 69, 83, 90 and 95, and no
 """
 
 import asyncio
-import dataclasses
 import re
 
 import pytest
 from fake_mac_http import BEFORE_XML, CONFIG_PAGE
-from mac_preset_rig import holding
-from mac_rig import MacRig, StartMac, saved
+from mac_devices import IPHONE, OWN, SHANLING, TEAMS, on, replaced_in, swap, with_device
+from mac_pages import with_devices, with_net_device
+from mac_preset_rig import holding, preset_device
+from mac_rig import MacRig, StartMac, rewrite_late, saved
 
 from hqptuner.lanes.http import macload
 from hqptuner.presets import presetlane
 
-#: The preset's own device, by id and name.
-OWN = ("114", "Shanling M8 ")
-TEAMS = ("69", "Microsoft Teams Audio")
-IPHONE = ("110", "iPhone Microphone")
 SHANLING_AT_121 = '<option value="121">Shanling M8</option>'
 SHANLING_AT_114 = '<option value="114">Shanling M8 </option>'
-
-
-def listing(*options: str) -> str:
-    """The captured page with these devices ahead of its own."""
-    return CONFIG_PAGE.replace('<option value="110">', "".join(options) + '<option value="110">')
-
-
-def playing(device: tuple[str, str], xml: bytes = BEFORE_XML) -> bytes:
-    """``xml`` with its ``coreaudio`` device set."""
-    return saved(xml, device=device[0], dev_name=device[1])
-
-
-def stored(mac: MacRig) -> tuple[str, str]:
-    """The ``coreaudio`` device the preset ``Lounge`` names as stored."""
-    tag = re.search(r"<coreaudio [^>]*>", mac.manager.presetops.store.read("Lounge").decode())
-    found = dict(re.findall(r'(\w+)="([^"]*)"', tag.group(0) if tag else ""))
-    return found.get("device", ""), found.get("dev_name", "")
 
 
 def devices_of(xml: bytes) -> list[tuple[str, str]]:
@@ -50,24 +30,19 @@ def devices_of(xml: bytes) -> list[tuple[str, str]]:
 async def replaced(mac: MacRig, preset: bytes) -> object:
     """Send ``preset`` as the whole config and return the devices its report says HQPlayer replaced."""
     result = await macload.send_config(mac.manager, preset, posting=lambda: None)
-    return dataclasses.asdict(result).get("replaced")
-
-
-def swap(wanted: str, in_use: str) -> dict[str, str]:
-    """One replaced device as a report names it."""
-    return {"field": "coreaudio_device", "wanted": wanted, "in_use": in_use}
+    return replaced_in(result)
 
 
 @pytest.mark.parametrize(
     ("preset", "page", "sent"),
     [
-        (playing(OWN), listing(SHANLING_AT_121), "121"),
-        (playing(OWN), listing(SHANLING_AT_121, SHANLING_AT_114), "114"),
-        (playing(TEAMS), CONFIG_PAGE, "69"),
-        (playing(("110", "Microsoft Teams Audio")), CONFIG_PAGE, "69"),
-        (playing(OWN), CONFIG_PAGE, "114"),
-        (playing(("90", "")), CONFIG_PAGE, "90"),
-        (playing(TEAMS).replace(b' device="69"', b""), CONFIG_PAGE, "69"),
+        (with_device(OWN, BEFORE_XML), with_devices(SHANLING_AT_121), "121"),
+        (with_device(OWN, BEFORE_XML), with_devices(SHANLING_AT_121, SHANLING_AT_114), "114"),
+        (with_device(TEAMS, BEFORE_XML), CONFIG_PAGE, "69"),
+        (with_device((IPHONE[0], TEAMS[1]), BEFORE_XML), CONFIG_PAGE, "69"),
+        (with_device(OWN, BEFORE_XML), CONFIG_PAGE, "114"),
+        (with_device(("90", ""), BEFORE_XML), CONFIG_PAGE, "90"),
+        (with_device(TEAMS, BEFORE_XML).replace(b' device="69"', b""), CONFIG_PAGE, "69"),
     ],
     ids=[
         "listed under another id",
@@ -82,7 +57,7 @@ def swap(wanted: str, in_use: str) -> dict[str, str]:
 async def test_mac_preset_load_posts_the_id_the_page_lists_the_presets_device_under(
     start_mac: StartMac, preset: bytes, page: str, sent: str
 ) -> None:
-    mac = await holding(start_mac(playing((sent, "")), page=page), Lounge=preset)
+    mac = await holding(start_mac(with_device((sent, ""), BEFORE_XML), page=page), Lounge=preset)
     await presetlane.load(mac.manager, "Lounge")
     assert mac.daemon.bodies()[0]["coreaudio_device"] == sent
 
@@ -90,11 +65,11 @@ async def test_mac_preset_load_posts_the_id_the_page_lists_the_presets_device_un
 @pytest.mark.parametrize(
     ("preset", "page", "written"),
     [
-        (playing(OWN), CONFIG_PAGE, playing(IPHONE)),
-        (playing(("69", "Gone DAC")), CONFIG_PAGE, playing(TEAMS)),
-        (playing(("69", "Gone DAC")), CONFIG_PAGE, playing(IPHONE)),
-        (playing(OWN), listing(SHANLING_AT_121), playing(("121", "Shanling M8 "))),
-        (playing(("", "Gone DAC")), CONFIG_PAGE, playing(IPHONE)),
+        (with_device(OWN, BEFORE_XML), CONFIG_PAGE, with_device(IPHONE, BEFORE_XML)),
+        (with_device(("69", "Gone DAC"), BEFORE_XML), CONFIG_PAGE, with_device(TEAMS, BEFORE_XML)),
+        (with_device(("69", "Gone DAC"), BEFORE_XML), CONFIG_PAGE, with_device(IPHONE, BEFORE_XML)),
+        (with_device(OWN, BEFORE_XML), with_devices(SHANLING_AT_121), with_device(("121", "Shanling M8 "), BEFORE_XML)),
+        (with_device(("", "Gone DAC"), BEFORE_XML), CONFIG_PAGE, with_device(IPHONE, BEFORE_XML)),
     ],
     ids=[
         "gone, another in its place",
@@ -115,30 +90,45 @@ async def test_mac_preset_load_lands_on_the_device_hqplayer_ends_up_on(
 @pytest.mark.parametrize(
     ("preset", "page", "written"),
     [
-        (playing(OWN), CONFIG_PAGE, playing(IPHONE)),
-        (playing(("69", "Gone DAC")), CONFIG_PAGE, playing(TEAMS)),
-        (playing(("69", "Gone DAC")), CONFIG_PAGE, playing(IPHONE)),
+        (with_device(OWN, BEFORE_XML), CONFIG_PAGE, with_device(IPHONE, BEFORE_XML)),
+        (with_device(("69", "Gone DAC"), BEFORE_XML), CONFIG_PAGE, with_device(TEAMS, BEFORE_XML)),
+        (with_device(("69", "Gone DAC"), BEFORE_XML), CONFIG_PAGE, with_device(IPHONE, BEFORE_XML)),
     ],
     ids=["another in its place", "its id given to another", "its id given to another and a third in its place"],
 )
 async def test_mac_preset_load_keeps_the_presets_own_device_in_it_through_an_auto_save(
     start_mac: StartMac, preset: bytes, page: str, written: bytes
 ) -> None:
-    own = OWN if preset == playing(OWN) else ("69", "Gone DAC")
+    own = OWN if preset == with_device(OWN, BEFORE_XML) else ("69", "Gone DAC")
     mac = await holding(start_mac(written, page=page), Lounge=preset)
     await presetlane.load(mac.manager, "Lounge")
     await presetlane.autosave(mac.manager)
-    assert stored(mac) == own
+    assert preset_device(mac.manager) == own
 
 
 @pytest.mark.parametrize(
     ("preset", "page", "written", "named"),
     [
-        (playing(OWN), CONFIG_PAGE, playing(IPHONE), [swap("Shanling M8", IPHONE[1])]),
-        (playing(("69", "Gone DAC")), CONFIG_PAGE, playing(TEAMS), [swap("Gone DAC", TEAMS[1])]),
-        (playing(("", "Gone DAC")), CONFIG_PAGE, playing(IPHONE), [swap("Gone DAC", IPHONE[1])]),
-        (playing(OWN), listing(SHANLING_AT_121), playing(("121", "Shanling M8 ")), []),
-        (playing(OWN), CONFIG_PAGE, playing(OWN), []),
+        (with_device(OWN, BEFORE_XML), CONFIG_PAGE, with_device(IPHONE, BEFORE_XML), [SHANLING]),
+        (
+            with_device(("69", "Gone DAC"), BEFORE_XML),
+            CONFIG_PAGE,
+            with_device(TEAMS, BEFORE_XML),
+            [swap("Gone DAC", TEAMS[1])],
+        ),
+        (
+            with_device(("", "Gone DAC"), BEFORE_XML),
+            CONFIG_PAGE,
+            with_device(IPHONE, BEFORE_XML),
+            [swap("Gone DAC", IPHONE[1])],
+        ),
+        (
+            with_device(OWN, BEFORE_XML),
+            with_devices(SHANLING_AT_121),
+            with_device(("121", "Shanling M8 "), BEFORE_XML),
+            [],
+        ),
+        (with_device(OWN, BEFORE_XML), CONFIG_PAGE, with_device(OWN, BEFORE_XML), []),
     ],
     ids=[
         "another in its place",
@@ -157,14 +147,9 @@ async def test_mac_preset_load_names_the_presets_device_beside_another_in_use(
 
 async def test_mac_preset_load_names_the_device_in_use_by_a_file_the_daemon_has_rewritten(start_mac: StartMac) -> None:
     # the running file already holds the preset's gone device, id and name, so it says nothing of the post
-    gone = playing(("69", "Gone DAC"))
+    gone = with_device(("69", "Gone DAC"), BEFORE_XML)
     mac = await start_mac(gone, before=gone)
-
-    async def rewrite_late() -> None:
-        await mac.manager.clock.sleep(mac.manager.alarm_threshold / 2)
-        mac.daemon.config_file.write_bytes(playing(TEAMS))
-
-    late = asyncio.create_task(rewrite_late())
+    late = asyncio.create_task(rewrite_late(mac, with_device(TEAMS, BEFORE_XML)))
     named = await replaced(mac, gone)
     await late
     assert named == [swap("Gone DAC", TEAMS[1])]
@@ -172,28 +157,28 @@ async def test_mac_preset_load_names_the_device_in_use_by_a_file_the_daemon_has_
 
 async def test_mac_preset_load_of_a_listed_device_ends_an_earlier_replacement(start_mac: StartMac) -> None:
     # Lounge first plays through the iPhone in place of its own device, then as Teams, and the iPhone is picked after it
-    mac = await holding(start_mac(playing(IPHONE), playing(TEAMS)), Lounge=playing(OWN))
+    mac = await holding(
+        start_mac(with_device(IPHONE, BEFORE_XML), with_device(TEAMS, BEFORE_XML)), Lounge=with_device(OWN, BEFORE_XML)
+    )
     await presetlane.load(mac.manager, "Lounge")
-    mac.manager.presetops.store.save("Lounge", playing(TEAMS))
+    mac.manager.presetops.store.save("Lounge", with_device(TEAMS, BEFORE_XML))
     await presetlane.load(mac.manager, "Lounge")
-    mac.daemon.config_file.write_bytes(playing(IPHONE))
+    mac.daemon.config_file.write_bytes(with_device(IPHONE, BEFORE_XML))
     await presetlane.autosave(mac.manager)
-    assert stored(mac) == IPHONE
+    assert preset_device(mac.manager) == IPHONE
 
 
 #: Two network outputs by address and device: the one the page lists, and one it does not.
 STREAMER = ("S26", "hw:1,0")
 GONE_STREAMER = ("S26", "hw:9,0")
-LISTING_STREAMER = CONFIG_PAGE.replace(
-    '<select name="net_device">', '<select name="net_device"><option value="S26/hw:1,0">S26: Streamer</option>'
-)
+LISTING_STREAMER = with_net_device('<option value="S26/hw:1,0">S26: Streamer</option>')
 
 
 def config(backend: str, local: tuple[str, str], network: tuple[str, str]) -> bytes:
     """A config playing through ``backend``, with the device of each of the two set."""
-    head, tag, tail = playing(local).partition(b"<network")
+    head, tag, tail = with_device(local, BEFORE_XML).partition(b"<network")
     xml = head + tag + saved(tail, address=network[0], device=network[1])
-    return xml.replace(b'type="coreaudio"', f'type="{backend}"'.encode())
+    return on(backend, xml)
 
 
 @pytest.mark.parametrize(

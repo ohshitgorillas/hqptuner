@@ -4,7 +4,6 @@ A load brings neither to the daemon, so the running file holds those of whatever
 matrix profiles, no ``<matrix>`` and no ``<speakers>``.
 """
 
-import json
 import re
 from typing import Any
 
@@ -12,22 +11,21 @@ import pytest
 from apps import app_manager
 from fake_mac_http import BEFORE_XML, Left
 from fastapi.testclient import TestClient
-from mac_matrix_files import listing, row, rows_of, with_matrix, with_profile
-from mac_preset_rig import holding
-from mac_rig import MacRig, MatrixSide, StartMac, saved
+from mac_matrix_files import CROSSFEED_AT_6, STOCK, listing, row, rows_of, save, with_matrix, with_profile
+from mac_preset_rig import holding, loaded
+from mac_rig import WIDE_FFT, MacRig, MatrixSide, StartMac
 
 from hqptuner.presets import presetlane
 
-BAUER = '<plugin enabled="1" level="6" type="bauer"/>'
 _PROFILE = re.compile(rb"<matrix_profile .*?(?:</matrix_profile>|/>(?=<matrix_profile|</engine>))", re.DOTALL)
 #: The captured config with no profile at all.
 BARE = re.sub(rb"\s*<matrix_profile .*</matrix_profile>", b"", BEFORE_XML, flags=re.DOTALL)
-NIGHT = with_profile("Night", *rows_of("iir:type=peak;f=100", ""), xml=BEFORE_XML, plugins=BAUER)
+NIGHT = with_profile("Night", *rows_of("iir:type=peak;f=100", ""), xml=BEFORE_XML, plugins=CROSSFEED_AT_6)
 #: A profile saved without a post-processing chain.
 PLAIN = with_profile("Night", *rows_of("iir:type=peak;f=100", ""), xml=BARE)
 DAY = with_profile("Day", *rows_of("iir:type=peak;f=900", ""), xml=BARE)
 #: A running matrix with a chain of its own.
-CROSSFED = with_matrix(*rows_of("", ""), xml=DAY, plugins=BAUER, enabled="1")
+CROSSFED = with_matrix(*rows_of("", ""), xml=DAY, plugins=CROSSFEED_AT_6, enabled="1")
 EMPTY_PROFILE = BARE.replace(b"</engine>", b'<matrix_profile name="Hollow"/></engine>')
 
 
@@ -100,15 +98,15 @@ async def test_mac_auto_save_keeping_profiles_stores_a_matrix_only_where_one_run
 
 
 async def test_mac_auto_save_keeping_profiles_stores_every_other_running_setting(start_mac: StartMac) -> None:
-    held = await autosaved(start_mac, NIGHT, saved(BEFORE_XML, fft_size="4096"))
+    held = await autosaved(start_mac, NIGHT, WIDE_FFT)
     assert (re.findall(rb'fft_size="(\d+)"', held), len(profiles(held))) == ([b"4096"], 3)
 
 
 async def test_mac_auto_save_keeps_a_profile_just_saved_into_the_active_preset(start_mac: StartMac) -> None:
-    side = MatrixSide(leaves=[Left(page=listing("Default", "Mch-to-Stereo mixdown", "Dusk"))])
+    side = MatrixSide(leaves=[Left(page=listing("Default", STOCK, "Dusk"))])
     mac = await holding(start_mac(matrix=side), active="Lounge", Lounge=NIGHT)
-    save = json.dumps({"name": "Dusk", "rows": [row(0, 1, "-1.5"), row(1, 0)], "presets": ["Lounge"]})
-    await mac.manager.applyops.apply({}, {"matrix_profile_save": save})
+    edit = save("Dusk", row(0, 1, "-1.5"), row(1, 0), presets=["Lounge"])
+    await mac.manager.applyops.apply({}, edit)
     await presetlane.autosave(mac.manager)
     assert re.findall(rb'<matrix_profile name="([^"]*)"', stored(mac)) == [
         b"Default",
@@ -134,11 +132,9 @@ LEFT = with_speakers("0", "-6")
 LEFT_REWRITTEN = with_speakers("0", "-6.0", "120.00")
 
 
-async def loaded(start: StartMac, preset: bytes, left: bytes) -> MacRig:
+async def loaded_over(start: StartMac, preset: bytes, left: bytes) -> MacRig:
     """The rig once ``Lounge``, being ``preset``, was loaded and the daemon left the file ``left``."""
-    mac = await holding(start(left, before=left), Lounge=preset)
-    await presetlane.load(mac.manager, "Lounge")
-    return mac
+    return await loaded(await holding(start(left, before=left), Lounge=preset))
 
 
 @pytest.mark.parametrize("restarted", [False, True], ids=["", "and HQPTuner restarted"])
@@ -155,7 +151,7 @@ async def loaded(start: StartMac, preset: bytes, left: bytes) -> MacRig:
 async def test_mac_auto_save_after_a_load_keeps_the_presets_own_speakers(
     start_mac: StartMac, preset: bytes, left: bytes, running: bytes, *, restarted: bool
 ) -> None:
-    mac = await loaded(start_mac, preset, left)
+    mac = await loaded_over(start_mac, preset, left)
     mac.daemon.config_file.write_bytes(running)
     await presetlane.autosave(await mac.restart() if restarted else mac.manager)
     assert speakers(stored(mac)) == speakers(preset)
@@ -167,7 +163,7 @@ async def test_mac_auto_save_after_a_load_keeps_the_presets_own_speakers(
     ids=["the switch", "a level", "a distance", "none any more"],
 )
 async def test_mac_auto_save_stores_the_speakers_changed_since_the_load(start_mac: StartMac, changed: bytes) -> None:
-    mac = await loaded(start_mac, OWN, LEFT)
+    mac = await loaded_over(start_mac, OWN, LEFT)
     mac.daemon.config_file.write_bytes(changed)
     await presetlane.autosave(mac.manager)
     assert speakers(stored(mac)) == speakers(changed)
@@ -176,7 +172,7 @@ async def test_mac_auto_save_stores_the_speakers_changed_since_the_load(start_ma
 async def test_mac_auto_save_stores_speakers_changed_and_then_put_back_to_what_the_load_left(
     start_mac: StartMac,
 ) -> None:
-    mac = await loaded(start_mac, OWN, LEFT)
+    mac = await loaded_over(start_mac, OWN, LEFT)
     for running in (with_speakers("0", "-7"), LEFT):
         mac.daemon.config_file.write_bytes(running)
         await presetlane.autosave(mac.manager)
@@ -186,7 +182,7 @@ async def test_mac_auto_save_stores_speakers_changed_and_then_put_back_to_what_t
 async def test_mac_preset_save_under_another_name_than_the_loaded_one_takes_the_running_speakers(
     start_mac: StartMac,
 ) -> None:
-    mac = await loaded(start_mac, OWN, LEFT)
+    mac = await loaded_over(start_mac, OWN, LEFT)
     mac.manager.presetops.store.save("Den", OWN)
     await mac.manager.presetops.save_preset("Den")
     assert speakers(stored(mac, "Den")) == speakers(LEFT)

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fake_mac_http import BEFORE_XML
 from mac_preset_rig import holding, safety_copies
-from mac_rig import MatrixSide, StartMac, saved
+from mac_rig import WIDE_FFT, MatrixSide, StartMac, rewrite_late, saved
 
 from hqptuner.conf.httpauth import HttpLaneDeclinedError
 from hqptuner.conf.presetzip import NoWorkingConfigError
@@ -65,7 +65,7 @@ async def test_mac_preset_load_leaves_out_a_box_the_preset_says_nothing_about(st
     [
         (LOUNGE, LOUNGE, "Lounge"),
         (LOUNGE, BEFORE_XML, None),
-        (LOUNGE, saved(BEFORE_XML, fft_size="4096"), None),
+        (LOUNGE, WIDE_FFT, None),
         (UNSAID, saved(LOUNGE, quick_pause="1"), None),
         (LOUNGE, BLANKED, "Lounge"),
         (LOUNGE.replace(b"<coreaudio ", b'<alsa device="hw:1,0"/><coreaudio '), LOUNGE, "Lounge"),
@@ -91,14 +91,7 @@ async def test_mac_preset_load_makes_the_preset_active_only_when_the_file_holds_
 
 async def test_mac_preset_load_leaves_no_preset_active_while_the_file_does_not_hold_it_yet(start_mac: StartMac) -> None:
     mac = await holding(start_mac(BEFORE_XML), active="Attic", Attic=BEFORE_XML, Lounge=LOUNGE)
-
-    async def rewrite_late() -> str | None:
-        await mac.manager.clock.sleep(mac.manager.alarm_threshold / 2)
-        active = mac.manager.presetops.store.active
-        mac.daemon.config_file.write_bytes(LOUNGE)
-        return active
-
-    late = asyncio.create_task(rewrite_late())
+    late = asyncio.create_task(rewrite_late(mac, LOUNGE))
     await presetlane.load(mac.manager, "Lounge")
     assert (await late, mac.manager.presetops.store.active) == (None, "Lounge")
 
@@ -106,7 +99,7 @@ async def test_mac_preset_load_leaves_no_preset_active_while_the_file_does_not_h
 async def test_mac_preset_load_that_does_not_land_leaves_the_preset_active_before_it_as_stored(
     start_mac: StartMac,
 ) -> None:
-    mac = await holding(start_mac(saved(BEFORE_XML, fft_size="4096")), active="Attic", Attic=PAUSED, Lounge=LOUNGE)
+    mac = await holding(start_mac(WIDE_FFT), active="Attic", Attic=PAUSED, Lounge=LOUNGE)
     await presetlane.load(mac.manager, "Lounge")
     await presetlane.autosave(mac.manager)
     assert mac.manager.presetops.store.read("Attic") == PAUSED

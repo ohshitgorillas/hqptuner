@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from conftest import DaemonFactory, StartManager
 from fake_mac_http import BEFORE_XML
-from mac_rig import StartMac, saved
+from mac_rig import PINNED, QUICK_PAUSED, WIDE_FFT, StartMac, saved, with_fixed_volume
 
 from hqptuner.conf.presetzip import NoWorkingConfigError
 from hqptuner.lanes.http import restore
@@ -59,7 +59,6 @@ QUICK_PAUSE_BODY = {
     "net_bits": "0",
     "net_period": "0",
 }
-QUICK_PAUSED = saved(BEFORE_XML, auto_family="1", quick_pause="1")
 
 
 async def test_mac_config_form_is_posted_once_and_no_restore(start_mac: StartMac) -> None:
@@ -75,8 +74,7 @@ async def test_mac_config_form_carries_every_field_from_the_local_file(start_mac
 
 
 async def test_mac_config_form_takes_a_value_from_the_file_over_the_one_the_page_renders(start_mac: StartMac) -> None:
-    before = saved(BEFORE_XML, fft_size="4096")
-    mac = await start_mac(saved(before, auto_family="1", quick_pause="1"), before=before)
+    mac = await start_mac(saved(WIDE_FFT, auto_family="1", quick_pause="1"), before=WIDE_FFT)
     await restore.apply(mac.manager, {"quick_pause": "1"})
     assert mac.daemon.bodies()[0]["fft_size"] == "4096"
 
@@ -101,7 +99,7 @@ async def test_mac_config_form_leaves_out_a_box_staged_off(start_mac: StartMac) 
 
 
 async def test_mac_config_form_turns_fixed_volume_on_when_only_its_level_is_staged(start_mac: StartMac) -> None:
-    fixed = BEFORE_XML.replace(b'<!--<fixed volume="-3"/>-->', b'<fixed volume="-6"/>')
+    fixed = with_fixed_volume("-6")
     mac = await start_mac(saved(fixed, auto_family="1"))
     await restore.apply(mac.manager, {"fixed_volume": "-6"})
     body = mac.daemon.bodies()[0]
@@ -128,7 +126,7 @@ async def test_mac_config_form_posts_a_staged_field_only_the_mac_page_has(
     ("written", "outcome"),
     [
         (saved(BEFORE_XML, auto_family="1", multicore="1"), RestoreOutcome.APPLIED),
-        (saved(BEFORE_XML, auto_family="1"), RestoreOutcome.UNCONVERGED),
+        (PINNED, RestoreOutcome.UNCONVERGED),
     ],
     ids=["written", "not written"],
 )

@@ -2,13 +2,12 @@
 
 import pytest
 from fake_mac_http import BEFORE_XML
-from mac_rig import StartMac, saved
+from mac_rig import PINNED, QUICK_PAUSED, StartMac, saved, with_fixed_volume
 
 from hqptuner.lanes.http import restore
 from hqptuner.lanes.http.readback import Diff
 from hqptuner.lanes.http.restore import RestoreConverged, RestoreOutcome, RestoreResult, RestoreUnconverged
 
-PINNED = saved(BEFORE_XML, auto_family="1")
 #: Fixed volume at -6 dB, a level the page's one box cannot say.
 LOW = saved(BEFORE_XML, volume_fixed="2")
 LOW_PINNED = saved(LOW, auto_family="1")
@@ -27,13 +26,13 @@ def _diff(result: RestoreResult) -> Diff | None:
         (
             {"quick_pause": "1", "alsa_bits": "24"},
             BEFORE_XML,
-            saved(PINNED, quick_pause="1"),
+            QUICK_PAUSED,
             {"alsa_bits": {"want": "24", "got": None}},
         ),
         (
             {"quick_pause": "1", "volume_fixed": "2"},
             BEFORE_XML,
-            saved(PINNED, quick_pause="1"),
+            QUICK_PAUSED,
             {"volume_fixed": {"want": "2", "got": "-3"}},
         ),
         ({"volume_fixed": "1"}, LOW, LOW_PINNED, {"volume_fixed": {"want": "1", "got": "2"}}),
@@ -73,7 +72,7 @@ async def test_mac_form_absent_edits_are_the_ones_reported_after_a_single_post(
 async def test_mac_form_absent_edits_alone_send_no_post(
     start_mac: StartMac, staged: dict[str, str], posts: list[str]
 ) -> None:
-    mac = await start_mac(saved(PINNED, quick_pause="1"))
+    mac = await start_mac(QUICK_PAUSED)
     await restore.apply(mac.manager, staged)
     assert mac.daemon.paths() == posts
 
@@ -98,7 +97,7 @@ async def test_mac_form_absent_edit_alone_is_judged_against_the_file_as_it_stand
 async def test_mac_form_absent_edit_alone_drops_no_connection(
     start_mac: StartMac, staged: dict[str, str], reconnects: int
 ) -> None:
-    mac = await start_mac(saved(PINNED, quick_pause="1"))
+    mac = await start_mac(QUICK_PAUSED)
     before = mac.manager.connects
     await restore.apply(mac.manager, staged)
     assert mac.manager.connects - before == reconnects
@@ -118,13 +117,13 @@ async def test_mac_form_absent_fixed_volume_level_leaves_the_box_as_the_file_has
 
 
 async def test_mac_form_absent_edit_does_not_stop_the_retry_of_one_the_form_has(start_mac: StartMac) -> None:
-    mac = await start_mac(PINNED, saved(PINNED, quick_pause="1"))
+    mac = await start_mac(PINNED, QUICK_PAUSED)
     result = await restore.apply(mac.manager, {"quick_pause": "1", "alsa_bits": "24"})
     assert (_diff(result), len(mac.daemon.paths())) == ({"alsa_bits": {"want": "24", "got": None}}, 2)
 
 
 #: Fixed volume on at -9 dB, a level the page does not render, and no headroom level.
-FIXED = saved(BEFORE_XML, volume_fixed="0").replace(b'<!--<fixed volume="-3"/>-->', b'<fixed volume="-9"/>')
+FIXED = with_fixed_volume("-9", saved(BEFORE_XML, volume_fixed="0"))
 FIXED_PINNED = saved(FIXED, auto_family="1")
 #: What picking -6 dB of automatic headroom stages: that level, and the fixed volume it takes over from switched off.
 HEADROOM = {"volume_fixed": "2", "fixed_volume_enabled": "0"}

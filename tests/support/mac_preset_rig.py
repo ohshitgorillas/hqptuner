@@ -2,28 +2,44 @@
 hold afterwards."""
 
 import contextlib
-from collections.abc import Awaitable, Iterator, Sequence
+import re
+from collections.abc import Awaitable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from apps import app_manager
-from fake_mac_http import BEFORE_XML, CONFIG_PAGE, MacDaemon, serve
+from fake_mac_http import CONFIG_PAGE, MacDaemon
 from fixtures_clients import Lanes, serve_lanes
-from mac_rig import MacRig, MatrixSide, saved
+from mac_rig import MacRig, MatrixSide, mac_daemon, saved
 
 from hqptuner.core.manager import ConnectionManager
+from hqptuner.presets import presetlane
 from hqptuner.presets.store.presets import PresetStore
+
+#: HQPlayer's own entry for ``Lounge`` saved and deleted, each post with the profile it names.
+SAVE = ("/config/profile/save", "Lounge")
+DELETE = ("/config/profile/delete", "Lounge")
+
+
+def armed(store: PresetStore, active: str | None, presets: Mapping[str, bytes]) -> None:
+    """Store ``presets``, make ``active`` the active one and turn auto-save on."""
+    for name, xml in presets.items():
+        store.save(name, xml)
+    store.set_active(active)
+    store.set_autosave(enabled=True)
 
 
 async def holding(start: Awaitable[MacRig], *, active: str | None = None, **presets: bytes) -> MacRig:
     """The rig with each of ``presets`` stored, ``active`` the active one, and auto-save on."""
     mac = await start
-    store = mac.manager.presetops.store
-    for name, xml in presets.items():
-        store.save(name, xml)
-    store.set_active(active)
-    store.set_autosave(enabled=True)
+    armed(mac.manager.presetops.store, active, presets)
+    return mac
+
+
+async def loaded(mac: MacRig) -> MacRig:
+    """The rig once the preset ``Lounge`` was loaded."""
+    await presetlane.load(mac.manager, "Lounge")
     return mac
 
 
@@ -32,10 +48,27 @@ def posted(mac: MacRig) -> list[tuple[str, dict[str, str]]]:
     return [(post.path, post.fields) for post in mac.daemon.posts]
 
 
+def named(mac: MacDaemon) -> list[tuple[str, str]]:
+    """The posts the daemon was sent, each with the profile it names."""
+    return [(post.path, post.fields.get("profile_name", post.fields.get("profile", ""))) for post in mac.posts]
+
+
 def applied(xml: bytes, **attrs: str) -> bytes:
     """``xml`` as a staged apply right after a load leaves it: ``attrs``, the rate family every config write pins, and
     the settings the control fake reports as running, which the apply carries."""
     return saved(xml, value="pcm", filter="0", filter1x="0", dither="0", auto_family="1", **attrs)
+
+
+def preset_attributes(manager: ConnectionManager, element: str, *names: str) -> tuple[str | None, ...]:
+    """The named attributes of one element of the preset ``Lounge`` as stored."""
+    tag = re.search(rf"<{element} [^>]*>", manager.presetops.store.read("Lounge").decode())
+    found = dict(re.findall(r'(\w+)="([^"]*)"', tag.group(0) if tag else ""))
+    return tuple(found.get(name) for name in names)
+
+
+def preset_device(manager: ConnectionManager) -> tuple[str | None, ...]:
+    """The ``coreaudio`` device the preset ``Lounge`` names."""
+    return preset_attributes(manager, "coreaudio", "device", "dev_name")
 
 
 def safety_copies(state: Path) -> int:
@@ -92,18 +125,10 @@ def mac_api(
 ) -> Iterator[MacApi]:
     """The app over a Mac daemon running the captured config, every store under ``state``; the arguments are
     ``start_mac``'s and ``holding``'s."""
-    config_file = state / "hqplayer" / "hqplayerd.xml"
-    config_file.parent.mkdir()
-    config_file.write_bytes(BEFORE_XML)
-    mac = MacDaemon(config_file, writes or (BEFORE_XML,), page, profile_pages=profile_pages)
-    mac.leaves, mac.matrix_page = matrix.leaves, matrix.page
     with contextlib.ExitStack() as served:
-        serve(mac, served)
-        config = {"hqp_http_port": mac.port, "hqp_config_dir": config_file.parent, "alarm_threshold": matrix.window}
+        mac = mac_daemon(state, served, writes, matrix, page=page, profile_pages=profile_pages)
+        config = {"hqp_http_port": mac.port, "hqp_config_dir": mac.config_file.parent, "alarm_threshold": matrix.window}
         run = contextlib.contextmanager(serve_lanes)(state, {"_platform": "Mac", **matrix.control}, **config)
         api = MacApi(served.enter_context(run), mac)
-        for name, xml in presets.items():
-            api.store.save(name, xml)
-        api.store.set_active(active)
-        api.store.set_autosave(enabled=True)
+        armed(api.store, active, presets)
         yield api

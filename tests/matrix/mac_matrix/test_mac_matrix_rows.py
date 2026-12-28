@@ -2,19 +2,26 @@
 
 import pytest
 from fake_mac_http import BEFORE_XML, MATRIX_PAGE, Left
-from mac_matrix_files import Row, matrix_page, row, rows_of, staged, with_matrix
+from mac_matrix_files import (
+    CORRECTION_PLUGIN,
+    CROSSFEED_PLUGIN,
+    LOWPASS,
+    Row,
+    matrix_page,
+    posted_row,
+    row,
+    rows_of,
+    staged,
+    with_matrix,
+)
 from mac_rig import MatrixSide, StartMac, saved
 
 from hqptuner.lanes.http import restore
 from hqptuner.lanes.http.restore import RestoreOutcome, RestoreUnconverged
 
-LOWPASS = "iir:type=lp;f=90;q=0.7"
 #: A two-row table with a filter in each row, and the same with the second row's filter gone.
 FILTERED = with_matrix(*rows_of("/x/home/a.wav", "/x/home/b.wav"))
 HALF_FILTERED = with_matrix(*rows_of("/x/home/a.wav", ""))
-#: A post-process chain correcting for a DAC the captured page does not list.
-CORRECTED = '<plugin dac0="Holo" enabled="1" type="correction"/>'
-CROSSFED = '<plugin enabled="1" type="bauer"/>'
 
 
 @pytest.mark.parametrize(
@@ -56,8 +63,7 @@ async def test_mac_matrix_rows_taken_out_are_posted_as_the_daemons_unset_row(sta
     mac = await start_mac(before=before, matrix=MatrixSide(leaves=[Left(with_matrix(row(0, 0), row(1, 1)))]))
     result = await restore.apply(mac.manager, staged(row(0, 0)))
     sent = mac.daemon.posts[0].fields
-    second = {name: sent[f"{name}_1"] for name in ("source", "gain", "gainunit", "mixdown", "process")}
-    assert (result.outcome, second) == (RestoreOutcome.APPLIED, row(1, 1))
+    assert (result.outcome, posted_row(sent, 1)) == (RestoreOutcome.APPLIED, row(1, 1))
 
 
 @pytest.mark.parametrize(
@@ -103,7 +109,7 @@ THIRD_ROW = staged(row(0, 0, "-4"), row(1, 1), row(0, 1))
 
 async def test_mac_matrix_rows_past_the_page_are_reported_and_the_other_fields_posted_once(start_mac: StartMac) -> None:
     before = with_matrix(row(0, 0, "-2"), row(1, 1))
-    left = with_matrix(row(0, 0, "-2"), row(1, 1), plugins=CROSSFED)
+    left = with_matrix(row(0, 0, "-2"), row(1, 1), plugins=CROSSFEED_PLUGIN)
     mac = await start_mac(before=before, matrix=MatrixSide(leaves=[Left(left)]))
     result = await restore.apply(mac.manager, {**THIRD_ROW, "post_bauer_enabled": "1"})
     assert isinstance(result, RestoreUnconverged)
@@ -125,8 +131,8 @@ async def test_mac_matrix_rows_are_all_sent_once_the_pipelines_setting_makes_roo
     [
         (FILTERED, HALF_FILTERED, "matrix_pipelines"),
         (
-            with_matrix(*rows_of("", ""), plugins=CORRECTED),
-            with_matrix(*rows_of("", ""), plugins=CORRECTED.replace("Holo", "")),
+            with_matrix(*rows_of("", ""), plugins=CORRECTION_PLUGIN),
+            with_matrix(*rows_of("", ""), plugins=CORRECTION_PLUGIN.replace("Holo", "")),
             "post_correction_dac0",
         ),
     ],
@@ -152,8 +158,8 @@ async def test_mac_matrix_rows_and_dac_nobody_staged_are_reported_when_the_daemo
 async def test_mac_matrix_rows_posts_a_dac_again_only_when_the_page_lists_it(
     start_mac: StartMac, page: str, posts: int
 ) -> None:
-    before = with_matrix(*rows_of("", ""), plugins=CORRECTED)
-    dropped = with_matrix(*rows_of("", ""), plugins=CORRECTED.replace("Holo", ""), engine="0")
+    before = with_matrix(*rows_of("", ""), plugins=CORRECTION_PLUGIN)
+    dropped = with_matrix(*rows_of("", ""), plugins=CORRECTION_PLUGIN.replace("Holo", ""), engine="0")
     mac = await start_mac(before=before, matrix=MatrixSide(page=page, leaves=[Left(dropped)]))
     await restore.apply(mac.manager, {"matrix_engine": "0"})
     assert len(mac.daemon.posts) == posts

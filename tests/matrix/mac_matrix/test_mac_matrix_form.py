@@ -6,13 +6,22 @@ from typing import Any
 import pytest
 from conftest import DaemonFactory, StartManager
 from fake_mac_http import BEFORE_XML, Left
-from mac_matrix_files import matrix_page, row, rows_of, staged, ticked, with_matrix
-from mac_rig import MatrixSide, StartMac, saved
+from mac_matrix_files import (
+    CROSSFED,
+    CROSSFEED,
+    CROSSFEED_PLUGIN,
+    matrix_page,
+    row,
+    rows_of,
+    staged,
+    ticked,
+    with_matrix,
+)
+from mac_rig import QUICK_PAUSED, MatrixSide, StartMac
 
 from hqptuner.lanes.http import restore
 from hqptuner.lanes.http.restore import RestoreOutcome, RestoreUnconverged, RestoreWriteFailedError
 
-CROSSFEED = {"post_bauer_enabled": "1"}
 #: What the captured page renders, with the crossfeed box on. The boxes that are off are not here: a browser leaves
 #: them out.
 CROSSFEED_BODY = {
@@ -46,10 +55,6 @@ CROSSFEED_BODY = {
     "post_loudness_rangelow": "-60",
     "post_loudness_rangehigh": "-20",
 }
-BAUER = '<plugin enabled="1" type="bauer"/>'
-CROSSFED = with_matrix(*rows_of("", ""), plugins=BAUER)
-#: The config file with ``quick_pause`` on, as a ``/config`` post leaves it.
-PAUSED = saved(BEFORE_XML, auto_family="1", quick_pause="1")
 
 
 async def test_mac_matrix_form_is_posted_once_and_nothing_else(start_mac: StartMac) -> None:
@@ -100,8 +105,8 @@ async def test_mac_matrix_form_never_sends_the_first_option_of_a_list_with_none_
 
 
 async def test_mac_matrix_form_goes_after_the_config_form(start_mac: StartMac) -> None:
-    both = with_matrix(*rows_of("", ""), xml=PAUSED, plugins=BAUER)
-    mac = await start_mac(PAUSED, matrix=MatrixSide(leaves=[Left(both)]))
+    both = with_matrix(*rows_of("", ""), xml=QUICK_PAUSED, plugins=CROSSFEED_PLUGIN)
+    mac = await start_mac(QUICK_PAUSED, matrix=MatrixSide(leaves=[Left(both)]))
     result = await restore.apply(mac.manager, {"quick_pause": "1", **CROSSFEED})
     assert (result.outcome, mac.daemon.paths()) == (RestoreOutcome.APPLIED, ["/config", "/matrix"])
 
@@ -129,7 +134,11 @@ async def test_mac_matrix_form_is_preceded_by_a_filter_changed_live_beside_a_fie
 @pytest.mark.parametrize(
     ("config", "matrix", "diff"),
     [
-        (PAUSED, with_matrix(*rows_of("", ""), xml=PAUSED), {"post_bauer_enabled": {"want": "1", "got": None}}),
+        (
+            QUICK_PAUSED,
+            with_matrix(*rows_of("", ""), xml=QUICK_PAUSED),
+            {"post_bauer_enabled": {"want": "1", "got": None}},
+        ),
         (BEFORE_XML, CROSSFED, {"quick_pause": {"want": "1", "got": "0"}, "auto_family": {"want": "1", "got": "0"}}),
     ],
     ids=["the matrix half", "the config half"],
@@ -146,7 +155,7 @@ async def test_mac_matrix_form_apply_names_the_half_the_daemon_did_not_write(
 async def test_mac_matrix_form_never_reached_is_reported_beside_the_config_form_that_landed(
     start_mac: StartMac,
 ) -> None:
-    mac = await start_mac(PAUSED, matrix=MatrixSide(page_after_config=""))
+    mac = await start_mac(QUICK_PAUSED, matrix=MatrixSide(page_after_config=""))
     result = await restore.apply(mac.manager, {"quick_pause": "1", **CROSSFEED})
     assert isinstance(result, RestoreUnconverged)
     assert result.diff == {"post_bauer_enabled": {"want": "1", "got": None}}
@@ -181,7 +190,7 @@ async def test_mac_matrix_form_clears_the_pre_ringing_limit_with_minus_one(
 async def test_mac_matrix_form_refuses_a_bad_table_before_anything_is_posted(
     start_mac: StartMac, edits: dict[str, str]
 ) -> None:
-    mac = await start_mac(PAUSED)
+    mac = await start_mac(QUICK_PAUSED)
     with pytest.raises(ValueError, match="matrix_pipelines"):
         await restore.apply(mac.manager, {"quick_pause": "1", **edits})
     assert mac.daemon.paths() == []

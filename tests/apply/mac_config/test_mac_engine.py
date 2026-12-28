@@ -4,26 +4,20 @@ The form has none for ``cuda``, ``cuda_dev`` and ``cuda_cdev``, which the hardwa
 """
 
 import contextlib
-import dataclasses
 
 import pytest
 from fake_mac_http import AFTER_XML, BEFORE_XML
-from mac_rig import StartMac, saved
+from mac_devices import SHANLING, on, replaced_in
+from mac_rig import THREADED, StartMac, saved
 
 from hqptuner.conf.presetzip import NoWorkingConfigError
 
 #: The hardware card's six settings with ``multicore`` changed: everything else at the daemon's defaults.
 CARD = {"cuda": "0", "multicore": "1", "ecores": "default", "nblocks": "0", "cuda_dev": "-1", "cuda_cdev": "-1"}
-CARD_SAVED = saved(BEFORE_XML, multicore="1")
-
-
-def on_network(xml: bytes) -> bytes:
-    """``xml`` playing through the network backend, whose device the captured save left blank."""
-    return xml.replace(b'<output type="coreaudio"/>', b'<output type="network"/>')
 
 
 async def test_mac_engine_apply_posts_the_config_form_once_and_no_restore(start_mac: StartMac) -> None:
-    mac = await start_mac(CARD_SAVED)
+    mac = await start_mac(THREADED)
     await mac.manager.applyops.apply_engine(CARD)
     assert mac.daemon.paths() == ["/config"]
 
@@ -35,7 +29,7 @@ async def test_mac_engine_apply_posts_the_config_form_once_and_no_restore(start_
 async def test_mac_engine_apply_posts_the_running_config_with_only_the_overrides_changed(
     start_mac: StartMac, field: str, value: str | None
 ) -> None:
-    mac = await start_mac(CARD_SAVED)
+    mac = await start_mac(THREADED)
     await mac.manager.applyops.apply_engine(CARD)
     assert mac.daemon.bodies()[0].get(field) == value
 
@@ -50,19 +44,20 @@ async def test_mac_engine_apply_posts_each_attribute_the_form_has(start_mac: Sta
 @pytest.mark.parametrize(
     ("overrides", "before", "written", "applied"),
     [
-        (CARD, BEFORE_XML, CARD_SAVED, True),
+        (CARD, BEFORE_XML, THREADED, True),
         (CARD, BEFORE_XML, BEFORE_XML, False),
-        ({**CARD, "cuda": "1"}, BEFORE_XML, CARD_SAVED, False),
-        ({**CARD, "cuda_dev": "0"}, BEFORE_XML, CARD_SAVED, False),
+        ({**CARD, "cuda": "1"}, BEFORE_XML, THREADED, False),
+        ({**CARD, "cuda_dev": "0"}, BEFORE_XML, THREADED, False),
         (
             {**CARD, "cuda": "1"},
             BEFORE_XML.replace(b"<engine ", b'<engine cuda="1" '),
-            CARD_SAVED.replace(b"<engine ", b'<engine cuda="1" '),
+            THREADED.replace(b"<engine ", b'<engine cuda="1" '),
             True,
         ),
         (CARD, BEFORE_XML, saved(AFTER_XML, multicore="1"), True),
         (CARD, BEFORE_XML, AFTER_XML, False),
-        (CARD, on_network(BEFORE_XML), on_network(saved(AFTER_XML, multicore="1")), False),
+        # the network device, which the captured save left blank
+        (CARD, on("network", BEFORE_XML), on("network", saved(AFTER_XML, multicore="1")), False),
     ],
     ids=[
         "the card, saved",
@@ -85,11 +80,8 @@ async def test_mac_engine_apply_is_confirmed_only_by_a_file_holding_every_overri
 @pytest.mark.parametrize(
     ("written", "named"),
     [
-        (CARD_SAVED, []),
-        (
-            saved(AFTER_XML, multicore="1"),
-            [{"field": "coreaudio_device", "wanted": "Shanling M8", "in_use": "iPhone Microphone"}],
-        ),
+        (THREADED, []),
+        (saved(AFTER_XML, multicore="1"), [SHANLING]),
     ],
     ids=["kept", "replaced"],
 )
@@ -98,17 +90,17 @@ async def test_mac_engine_apply_names_the_output_device_replaced_and_the_one_in_
 ) -> None:
     mac = await start_mac(written)
     result = await mac.manager.applyops.apply_engine(CARD)
-    assert dataclasses.asdict(result).get("replaced") == named
+    assert replaced_in(result) == named
 
 
 async def test_mac_engine_apply_reports_the_attributes_read_back(start_mac: StartMac) -> None:
-    mac = await start_mac(CARD_SAVED)
+    mac = await start_mac(THREADED)
     verified = (await mac.manager.applyops.apply_engine(CARD)).verified
     assert verified.engine == {"multicore": "1", "ecores": "default", "lpcores": "0", "nblocks": "0"}
 
 
 async def test_mac_engine_apply_to_all_presets_reaches_the_running_config_alone(start_mac: StartMac) -> None:
-    mac = await start_mac(CARD_SAVED)
+    mac = await start_mac(THREADED)
     presets = mac.daemon.config_file.parent / "cfgs"
     presets.mkdir()
     (presets / "Lounge.xml").write_bytes(BEFORE_XML)
@@ -130,7 +122,7 @@ async def test_mac_engine_apply_is_refused_without_a_local_config_file(start_mac
 async def test_mac_engine_apply_posts_only_what_the_form_can_carry_from_a_config_it_can_read(
     start_mac: StartMac, before: bytes, overrides: dict[str, str], posts: list[str]
 ) -> None:
-    mac = await start_mac(CARD_SAVED, before=before)
+    mac = await start_mac(THREADED, before=before)
     with contextlib.suppress(NoWorkingConfigError):
         await mac.manager.applyops.apply_engine(overrides)
     assert mac.daemon.paths() == posts

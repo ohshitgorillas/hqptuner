@@ -9,25 +9,30 @@ import json
 import pytest
 from audit_records import last
 from fake_mac_http import BEFORE_XML, Left, Pages
-from mac_matrix_files import listing, matrix_page, row, rows_of, with_matrix, with_profile
-from mac_rig import MacRig, MatrixSide, StartMac, saved
+from mac_matrix_files import (
+    BOTH,
+    CROSSFED,
+    CROSSFEED,
+    CROSSFEED_PLUGIN,
+    EMPTY,
+    STOCK,
+    WITHOUT_STOCK,
+    delete,
+    listing,
+    matrix_page,
+    row,
+    rows_of,
+    with_matrix,
+    with_profile,
+)
+from mac_rig import PINNED, MacRig, MatrixSide, StartMac
 
 from hqptuner.api.routes.matrix.matrix import matrix
 from hqptuner.lanes.http import restore
 from hqptuner.lanes.http.restore import RestoreOutcome, RestoreUnconverged
 
-STOCK = "Mch-to-Stereo mixdown"
-BOTH = listing("Default", STOCK)
-EMPTY = listing()
-WITHOUT_STOCK = listing("Default")
 #: The captured file with no profile in it.
 BARE = BEFORE_XML[: BEFORE_XML.index(b"<matrix_profile")] + BEFORE_XML[BEFORE_XML.index(b"</engine>") :]
-CROSSFEED = {"post_bauer_enabled": "1"}
-CROSSFED = with_matrix(*rows_of("", ""), plugins='<plugin enabled="1" type="bauer"/>')
-
-
-def delete(name: str) -> dict[str, str]:
-    return {"matrix_profile_delete": json.dumps({"name": name, "presets": []})}
 
 
 def leaving(page: Pages, first: Pages = BOTH) -> MatrixSide:
@@ -162,7 +167,7 @@ async def test_mac_profile_delete_waits_for_the_files_profiles_after_the_matrix_
 
 async def test_mac_profile_delete_is_sent_again_for_a_profile_the_daemon_restarted_with(start_mac: StartMac) -> None:
     only = with_profile("Night", *rows_of("", ""), xml=BARE)
-    crossfed = with_matrix(*rows_of("", ""), xml=only, plugins='<plugin enabled="1" type="bauer"/>')
+    crossfed = with_matrix(*rows_of("", ""), xml=only, plugins=CROSSFEED_PLUGIN)
     restarting: Pages = {0: EMPTY, 9: listing("Night")}
     side = MatrixSide(
         page=listing("Night"), leaves=[Left(page=EMPTY), Left(crossfed, restarting), Left(page=EMPTY)], window=15.0
@@ -179,7 +184,7 @@ async def test_mac_profile_delete_alone_sends_the_config_form_first_for_a_filter
     start_mac: StartMac,
 ) -> None:
     side = MatrixSide(leaves=[Left(page=WITHOUT_STOCK)], control={"filter1x": "45"}, keeps_live=True)
-    mac = await start_mac(saved(BEFORE_XML, auto_family="1"), matrix=side)
+    mac = await start_mac(PINNED, matrix=side)
     await restore.apply(mac.manager, delete(STOCK))
     paths = mac.daemon.paths()
     assert (paths[0], paths[-1], mac.daemon.bodies()[0]["filter1x"]) == ("/config", "/matrix/delete", "10")

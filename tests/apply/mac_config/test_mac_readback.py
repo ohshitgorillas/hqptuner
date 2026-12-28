@@ -1,13 +1,10 @@
 """A Mac daemon writes the config file itself, so what it saved is judged by what the form's controls can say."""
 
 import pytest
-from fake_mac_http import BEFORE_XML
-from mac_rig import StartMac, saved
+from mac_rig import PINNED, StartMac, saved
 
 from hqptuner.lanes.http import restore
 from hqptuner.lanes.http.restore import RestoreOutcome, RestoreUnconverged
-
-PINNED = saved(BEFORE_XML, auto_family="1")
 
 
 async def test_mac_readback_takes_a_fixed_volume_saved_as_minus_three_for_the_checked_box(start_mac: StartMac) -> None:

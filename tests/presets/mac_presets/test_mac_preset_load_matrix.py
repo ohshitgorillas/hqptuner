@@ -6,29 +6,20 @@ The form is filled from the preset alone: what the preset leaves out is off or u
 import pytest
 from conftest import minimal_wave
 from fake_mac_http import BEFORE_XML, MATRIX_PAGE, Left
-from mac_matrix_files import matrix_page, row, rows_of, ticked, with_matrix, with_profile
-from mac_preset_rig import holding
+from mac_matrix_files import CROSSFEED_AT_6, matrix_page, row, rows_of, ticked, with_matrix, with_profile
+from mac_preset_rig import holding, loaded
 from mac_rig import MacRig, MatrixSide, StartMac, saved
 
-from hqptuner.presets import presetlane
-
-BAUER = '<plugin enabled="1" level="6" type="bauer"/>'
 EQ = rows_of("iir:type=peak;f=100", "iir:type=peak;f=200")
 OTHER = rows_of("iir:type=peak;f=900", "")
 #: A preset with a table, a crossfeed and a pre-ringing limit, all of them on.
-LOUNGE = with_matrix(*EQ, plugins=BAUER, enabled="1", iir2fir="2", ringlimit="40")
+LOUNGE = with_matrix(*EQ, plugins=CROSSFEED_AT_6, enabled="1", iir2fir="2", ringlimit="40")
 #: The same table in a preset that says nothing of the rest.
-SPARE = LOUNGE.replace(b' expand_hf="0" iir2fir="2" ringlimit="40"', b"").replace(BAUER.encode(), b"")
+SPARE = LOUNGE.replace(b' expand_hf="0" iir2fir="2" ringlimit="40"', b"").replace(CROSSFEED_AT_6.encode(), b"")
 #: A running matrix with everything on.
-LOUD = with_matrix(*OTHER, plugins=BAUER, enabled="1", expand_hf="1", iir2fir="1", ringlimit="70")
+LOUD = with_matrix(*OTHER, plugins=CROSSFEED_AT_6, enabled="1", expand_hf="1", iir2fir="1", ringlimit="70")
 LOUD_PAGE = ticked("post_bauer_enabled", ticked("expand_hf", ticked("enabled", matrix_page(*OTHER))))
 OFF = with_matrix(*rows_of("", ""))
-
-
-async def loaded(mac: MacRig) -> MacRig:
-    """The rig once the preset ``Lounge`` was loaded."""
-    await presetlane.load(mac.manager, "Lounge")
-    return mac
 
 
 def forms(mac: MacRig) -> list[tuple[str, bool]]:
@@ -47,7 +38,7 @@ def matrix_fields(mac: MacRig) -> dict[str, str]:
         (LOUNGE, LOUNGE, [("/config", False)]),
         (BEFORE_XML, BEFORE_XML, [("/config", False)]),
         (BEFORE_XML, OFF, [("/config", False)]),
-        (SPARE, LOUNGE.replace(BAUER.encode(), b""), [("/config", False), ("/matrix", True)]),
+        (SPARE, LOUNGE.replace(CROSSFEED_AT_6.encode(), b""), [("/config", False), ("/matrix", True)]),
     ],
     ids=["another matrix", "the same matrix", "no matrix on either side", "none, and one that is off", "a filter mode"],
 )

@@ -1,4 +1,4 @@
-"""The ``/matrix`` pages and config files a test writes out for a Mac daemon.
+"""The ``/matrix`` pages and config files a test writes out for a Mac daemon, and the staged fields aimed at them.
 
 Both are built by plain substitution into the captures: a page's pipeline table, profile list and "Active" label, and a
 file's ``<matrix>`` element. Nothing here is read back by the code under test's own parsers.
@@ -6,9 +6,10 @@ file's ``<matrix>`` element. Nothing here is read back by the code under test's 
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
-from fake_mac_http import BEFORE_XML, MATRIX_PAGE
+from fake_mac_http import BEFORE_XML, MATRIX_PAGE, Left
+from mac_pages import options
 
 Row = dict[str, str]
 
@@ -35,6 +36,24 @@ def rows_of(*processes: str) -> list[Row]:
 def staged(*rows: Row) -> dict[str, str]:
     """The staged field a pipeline table travels in."""
     return {"matrix_pipelines": json.dumps(list(rows))}
+
+
+def save(name: str, *rows: Row, presets: Sequence[str] | None = None) -> dict[str, str]:
+    """The staged save of ``rows``, ``UNFILED_ROWS`` where none are given, aimed at the stored ``presets`` as well."""
+    edit: dict[str, object] = {"name": name, "rows": list(rows or UNFILED_ROWS)}
+    if presets is not None:
+        edit["presets"] = list(presets)
+    return {"matrix_profile_save": json.dumps(edit)}
+
+
+def delete(name: str) -> dict[str, str]:
+    """The staged deletion of a profile, aimed at no stored preset."""
+    return {"matrix_profile_delete": json.dumps({"name": name, "presets": []})}
+
+
+def posted_row(fields: Mapping[str, str], index: int) -> Row:
+    """Pipeline row ``index`` as a post's fields carried it."""
+    return {column: fields[f"{column}_{index}"] for column in row(0, 0)}
 
 
 def _pipelines(rows: Sequence[Row]) -> str:
@@ -87,10 +106,37 @@ def matrix_page(*rows: Row, page: str = MATRIX_PAGE, active: str = "[Default]") 
 
 def listing(*names: str, page: str = MATRIX_PAGE) -> str:
     """``page`` with these profiles in its list, the unnamed default apart."""
-    options = "".join(f'<option value="{name}">{name}</option>\n' for name in names)
-    return _LISTED.sub(lambda m: m.group(1) + options + m.group(2), page)
+    return _LISTED.sub(lambda m: m.group(1) + options(*names) + m.group(2), page)
 
 
 def ticked(name: str, page: str = MATRIX_PAGE) -> str:
     """``page`` with the box ``name`` rendered checked."""
     return page.replace(f'name="{name}" value="1"/>', f'name="{name}" value="1" checked/>')
+
+
+#: The stock profile of the captures beside "Default".
+STOCK = "Mch-to-Stereo mixdown"
+#: The profile list as captured, with no profile, with the stock one gone, and with "Night" added.
+BOTH = listing("Default", STOCK)
+EMPTY = listing()
+WITHOUT_STOCK = listing("Default")
+WITH_NIGHT = listing("Default", STOCK, "Night")
+#: A save the daemon took: its page lists "Night".
+NIGHT_SAVED = Left(page=WITH_NIGHT)
+
+#: Rows as a user has them on screen, at gains no file or page here holds.
+UNFILED_ROWS = [row(0, 1, "-1.5"), row(1, 0, "-1.6")]
+LOWPASS = "iir:type=lp;f=90;q=0.7"
+#: The directory the daemon stores uploads in, and the names it gives the uploads of the first row and of the second.
+HOME = "/var/lib/hqplayer/home"
+FIRST = f"{HOME}/impulse_0-0.wav"
+SECOND = f"{HOME}/impulse_1-0.wav"
+
+#: The staged switch that turns the crossfeed on, its plugin as a file holds it, and a file holding it.
+CROSSFEED = {"post_bauer_enabled": "1"}
+CROSSFEED_PLUGIN = '<plugin enabled="1" type="bauer"/>'
+CROSSFED = with_matrix(*rows_of("", ""), plugins=CROSSFEED_PLUGIN)
+#: The same plugin with a level of its own.
+CROSSFEED_AT_6 = '<plugin enabled="1" level="6" type="bauer"/>'
+#: A post-process chain correcting for a DAC the captured page does not list.
+CORRECTION_PLUGIN = '<plugin dac0="Holo" enabled="1" type="correction"/>'

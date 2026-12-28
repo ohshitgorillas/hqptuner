@@ -5,7 +5,7 @@
 
 import pytest
 from fake_mac_http import BEFORE_XML
-from mac_pages import listing
+from mac_pages import RELISTED, listing
 from mac_preset_rig import posted
 from mac_rig import StartMac
 
@@ -48,7 +48,7 @@ async def test_mac_preset_mirror_sends_no_save_while_the_old_entry_is_still_list
     ("page", "after", "outcome"),
     [
         (listing(), [listing("Lounge")], MirrorOutcome.LANDED),
-        (listing("Lounge"), [listing(), listing("Lounge")], MirrorOutcome.LANDED),
+        (listing("Lounge"), RELISTED, MirrorOutcome.LANDED),
         (listing("Lounge"), [listing("Lounge")], MirrorOutcome.NOT_LANDED),
         (listing(), [listing()], MirrorOutcome.NOT_LANDED),
         (listing("Lounge"), [listing(), listing()], MirrorOutcome.NOT_LANDED),
@@ -71,7 +71,7 @@ async def test_mac_preset_mirror_that_does_not_land_leaves_the_preset_stored(sta
 
 @pytest.mark.parametrize("status", [401, 503])
 async def test_mac_preset_mirror_rides_out_a_page_refused_after_the_delete(start_mac: StartMac, status: int) -> None:
-    mac = await start_mac(page=listing("Lounge"), profile_pages=[listing(), listing("Lounge")])
+    mac = await start_mac(page=listing("Lounge"), profile_pages=RELISTED)
     mac.daemon.refusals = [status, status, status]
     assert (await mac.manager.presetops.save_preset("Lounge")).mirror is MirrorOutcome.LANDED
 
@@ -79,7 +79,7 @@ async def test_mac_preset_mirror_rides_out_a_page_refused_after_the_delete(start
 async def test_mac_preset_mirror_takes_a_refusal_after_the_delete_for_no_verdict_on_the_password(
     start_mac: StartMac,
 ) -> None:
-    mac = await start_mac(page=listing("Lounge"), profile_pages=[listing(), listing("Lounge")])
+    mac = await start_mac(page=listing("Lounge"), profile_pages=RELISTED)
     mac.daemon.refusals = [401] * 99
     await mac.manager.presetops.save_preset("Lounge")
     assert mac.manager.require_http().credentials_ok is True
@@ -89,8 +89,8 @@ async def test_mac_preset_mirror_takes_a_refusal_after_the_delete_for_no_verdict
     ("page", "after", "answers", "posts"),
     [
         (listing(), [listing("Lounge")], [503], [SAVE]),
-        (listing("Lounge"), [listing(), listing("Lounge")], [503, 503], [DELETE, SAVE]),
-        (listing(), [listing(), listing("Lounge")], [503], [SAVE, SAVE]),
+        (listing("Lounge"), RELISTED, [503, 503], [DELETE, SAVE]),
+        (listing(), RELISTED, [503], [SAVE, SAVE]),
     ],
     ids=["a save that was taken", "a delete and a save that were taken", "a save that was not taken"],
 )

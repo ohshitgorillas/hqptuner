@@ -27,6 +27,7 @@ MATRIX_PAGE = (_FIXTURES / "matrix-mac-6.3.2.html").read_text()
 #: network one.
 BEFORE_XML = (_FIXTURES / "hqplayerd-mac-6.3.2-before.xml").read_bytes()
 AFTER_XML = (_FIXTURES / "hqplayerd-mac-6.3.2-after.xml").read_bytes()
+_SPEAKERS_PAGE = (_FIXTURES / "speakers-6.0.4.html").read_text()
 
 MATRIX_ROUTES = ("/matrix", "/matrix/save", "/matrix/delete")
 PROFILE_ROUTES = ("/config/profile/save", "/config/profile/delete")
@@ -95,7 +96,7 @@ class MacDaemon:
         pages = {
             "/config": self.config_page,
             "/matrix": self._matrix(),
-            "/speakers": (_FIXTURES / "speakers-6.0.4.html").read_text(),
+            "/speakers": _SPEAKERS_PAGE,
         }
         if path not in pages:
             return 404, ""
