@@ -130,19 +130,25 @@ class SecureSession:
         self.client = client
         self._cipher = ChaCha20Poly1305(key)
         self._entropy = entropy
+        self._sent_nonces: set[bytes] = set()
 
     def seal(self, text: str) -> Sealed:
         """Encrypt ``text`` under a fresh nonce."""
         nonce = self._entropy.nonce()
+        self._sent_nonces.add(nonce)
         return Sealed(_wire(self._cipher.encrypt(nonce, text.encode(), None)), _wire(nonce))
 
     def unseal(self, sealed: Sealed) -> str:
         """Decrypt text the engine sent, raising where it was altered or is not this session's."""
         try:
             nonce, text = base64.b64decode(sealed.nonce), base64.b64decode(sealed.text)
-            return self._cipher.decrypt(nonce, text, None).decode()
+            plain = self._cipher.decrypt(nonce, text, None).decode()
         except (InvalidTag, ValueError) as exc:
             raise SealedTextUnreadableError() from exc
+        # both directions share one key, so this session's own text decrypts too when someone sends it back
+        if nonce in self._sent_nonces:
+            raise SealedTextUnreadableError()
+        return plain
 
 
 async def authenticate(

@@ -85,3 +85,11 @@ async def test_the_same_text_encrypted_twice_goes_out_under_two_nonces() -> None
     async with secure_fake({LOGIN: ACCEPTED_LOGIN}) as fake:
         session = await authenticate(fake.client, APP, engine_key=ENGINE_KEY)
     assert session.seal("Living room").nonce != session.seal("Living room").nonce
+
+
+async def test_text_the_app_encrypted_is_an_error_when_it_comes_back_as_the_engines() -> None:
+    async with secure_fake({LOGIN: ACCEPTED_LOGIN}) as fake:
+        session = await fake.login([TEXTS["document"]])
+    sealed = session.seal(TEXTS["document"].plain)
+    with pytest.raises(SealedTextUnreadableError):
+        session.unseal(sealed)

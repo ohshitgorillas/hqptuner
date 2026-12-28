@@ -33,7 +33,7 @@ async def test_an_export_asks_for_the_configuration_by_its_encrypted_name(name: 
 @pytest.mark.parametrize("text", [DOCUMENT, TEXTS["name"]], ids=["document", "other text"])
 async def test_an_export_returns_the_text_the_engine_encrypted(text: Vector) -> None:
     async with secure_fake({LOGIN: ACCEPTED_LOGIN, EXPORT: exported(text)}) as fake:
-        document = await export_configuration(await fake.login([TEXTS["name"]]), TEXTS["name"].plain)
+        document = await export_configuration(await fake.login([TEXTS["empty_name"]]), TEXTS["empty_name"].plain)
     assert document == text.plain
 
 
