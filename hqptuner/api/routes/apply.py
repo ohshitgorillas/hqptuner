@@ -74,16 +74,17 @@ class UnknownLiveFieldsError(ErrorBody):
 
 
 async def _persist_after_apply(
-    manager: ConnectionManager, save: str | None, report: ApplyReport
+    manager: ConnectionManager, save: str | None, report: ApplyReport, *, edited: bool
 ) -> WithSaved[ApplyReport] | WithAutosave[ApplyReport]:
     """Fold a clean apply into a preset.
 
     The target is the named preset the request asked for, or whatever auto-save is armed for when it asked for none.
     Only called when the apply itself succeeded, so the running config already carries the edits; a save that fails
-    refuses the request with its own code.
+    refuses the request with its own code. ``edited`` says staged settings went through the persistent lane: a plain
+    preset switch was mirrored by its load, and what routed live is not in the daemon's config file.
     """
     if save is None:
-        return await with_autosave(report, manager)
+        return await with_autosave(report, manager, mirror=edited)
     with preset_refusals():
         saved = await manager.presetops.save_preset(save)
     return WithSaved(report, SavedPreset.of(saved))
@@ -137,7 +138,7 @@ async def _apply_held(
         return WithAutosave(report, None)  # soft failure — keep staging so the user can retry
     # cleared before the save: the edits are on the daemon now, so a save that fails leaves nothing to re-apply
     store.clear_applied(staged_http, staged_live)
-    return await _persist_after_apply(manager, save, report)
+    return await _persist_after_apply(manager, save, report, edited=bool(staged_http) and report.persistent is not None)
 
 
 def _stand_autopilot_down(manager: ConnectionManager, fields: dict[str, str]) -> None:

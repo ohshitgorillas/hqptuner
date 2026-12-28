@@ -501,3 +501,49 @@ test("test_a_persistent_failure_never_shows_an_unlabelled_setting_as_its_raw_key
   const text = await persistFailure(OTHER_REASON, { [UNLABELLED]: {} });
   assert.ok(!text.includes(UNLABELLED), text);
 });
+
+// --- summarize: an output device HQPlayer replaced ------------------------------
+// A Mac apply can land with another output device in place of the wanted one. The
+// report names both (docs/openapi.json `ReplacedDevice`), and the verdict is still
+// the success it was, carrying the two names after its usual text. The names are
+// the fixture's; the sentence around them is copy (docs/testing.md rule 9).
+
+const WANTED = "Dachstein DAC";
+const IN_USE = "Kitchen Speaker";
+const REPLACED = [{ field: "coreaudio_device", wanted: WANTED, in_use: IN_USE }];
+
+/**
+ * The verdict of an applied report with these devices replaced.
+ *
+ * @param {typeof REPLACED} replaced
+ * @param {unknown} [saved] the preset save beside the report
+ */
+async function appliedWith(replaced, saved) {
+  await trees();
+  route({ apply: { persistent: { applied: true, replaced } }, saved });
+  await applyAll();
+  return verdict(lastApply);
+}
+
+test("test_a_replaced_output_device_leaves_the_apply_a_success", async () => {
+  const { ok: succeeded, code } = await appliedWith(REPLACED);
+  assert.deepEqual([succeeded, code], [true, "applied"]);
+});
+
+for (const replaced of [REPLACED, []]) {
+  test(`test_the_verdict_says_whether_an_output_device_was_replaced_${replaced.length}`, async () => {
+    assert.equal(Boolean((await appliedWith(replaced)).warned), replaced.length > 0);
+  });
+}
+
+for (const saved of [undefined, { name: "P" }, { name: "P", warning: "list not updated" }]) {
+  test(`test_a_replaced_output_device_is_told_after_the_usual_text_${JSON.stringify(saved)}`, async () => {
+    const usual = (await appliedWith([], saved)).text;
+    assert.ok((await appliedWith(REPLACED, saved)).text.startsWith(`${usual}. `));
+  });
+}
+
+test("test_a_replaced_output_device_names_the_wanted_one_and_then_the_one_in_use", async () => {
+  const { text } = await appliedWith(REPLACED);
+  assert.deepEqual(text.match(new RegExp(`${WANTED}|${IN_USE}`, "g")), [WANTED, IN_USE]);
+});

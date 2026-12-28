@@ -121,17 +121,17 @@ def wait_for_api(client: TestClient, ready: Callable[[TestClient], bool], polls:
 class _Shell:
     """A running app whose routes and event-loop thread outlive the app they were built for.
 
-    ``host`` is entered once and owns the portal every app lent this shell runs on. ``bundle`` is the one config field
-    its route table depends on once the audit router is ruled out.
+    ``host`` is entered once and owns the portal every app lent this shell runs on. ``table`` is what the app's route
+    table depends on.
     """
 
     app: FastAPI
     host: TestClient
-    bundle: Path | None
+    table: tuple[Path | None, bool]
     lent: bool = True
 
 
-#: The shells of the module under test, closed by ``close_shells`` at module end.
+#: The shells the session's apps have run on, closed by ``close_shells`` at session end.
 _SHELLS: list[_Shell] = []
 
 
@@ -159,20 +159,37 @@ async def _start(running: contextlib.AbstractAsyncContextManager[None]) -> set[a
     return before
 
 
+def _table(app: FastAPI) -> tuple[Path | None, bool]:
+    """What decides ``app``'s route table: the bundle its pages come from, and whether it serves the audit route."""
+    return app.state.config.bundle, app.state.audit.enabled
+
+
+def _take_own_routes(shell: FastAPI, app: FastAPI) -> None:
+    """Put the routers built for ``app`` alone in ``shell``'s table, over the ones built for the app before it.
+
+    The audit router reads the log it was built on, so it is the app's own; every other router is a module's, the same
+    object in every app.
+    """
+    for at, (held, own) in enumerate(zip(shell.router.routes, app.router.routes, strict=True)):
+        if getattr(held, "original_router", None) is not getattr(own, "original_router", None):
+            shell.router.routes[at] = own
+
+
 def _lend_shell(app: FastAPI) -> tuple[_Shell, Lifespan[FastAPI]]:
     """A free shell for ``app``'s route table, and ``app``'s own lifespan to run on it.
 
     With no free shell to hand, ``app`` becomes one: its lifespan is taken off it before its host client starts.
     """
     lifespan: Lifespan[FastAPI] = app.router.lifespan_context
-    bundle = app.state.config.bundle
+    table = _table(app)
     for shell in _SHELLS:
-        if not shell.lent and shell.bundle == bundle:
+        if not shell.lent and shell.table == table:
             shell.lent = True
             shell.app.state = app.state
+            _take_own_routes(shell.app, app)
             return shell, lifespan
     app.router.lifespan_context = _no_lifespan
-    shell = _Shell(app, TestClient(app).__enter__(), bundle)
+    shell = _Shell(app, TestClient(app).__enter__(), table)
     _SHELLS.append(shell)
     return shell, lifespan
 
@@ -180,7 +197,7 @@ def _lend_shell(app: FastAPI) -> tuple[_Shell, Lifespan[FastAPI]]:
 @contextlib.contextmanager
 def serve_app(app: FastAPI, *, raise_server_exceptions: bool = True) -> Iterator[TestClient]:
     """Run ``app``'s state and lifespan on a shell lent for the duration, behind a client of its own, for an app built
-    by hand whose route table is the stock one: no audit router and no route added.
+    by hand whose route table is the one ``create_app`` gives it, no route added.
 
     The client shares the shell's portal and nothing else: its cookies, headers and exception policy are its own.
     Leaving shuts the lifespan down and cancels whatever the app left running on the loop, then returns the shell.
@@ -215,7 +232,7 @@ def _served_alone(app: FastAPI, *, raise_server_exceptions: bool) -> Iterator[Te
 
 
 def close_shells() -> None:
-    """Stop every shell the module under test started."""
+    """Stop every shell the session started."""
     while _SHELLS:
         _SHELLS.pop().host.__exit__(None, None, None)
 
@@ -234,14 +251,13 @@ def ready_app(
     gets there, so no case acts on an app that is not working. ``setup`` gets the built app before it starts, for a
     case that adds a route of its own. Nothing is logged in.
 
-    The app's state is its own, built fresh. Its routes and event-loop thread are a shell's, shared with the module's
-    other apps, unless ``setup`` or the audit router gives it a route table of its own.
+    The app's state is its own, built fresh. Its routes and event-loop thread are a shell's, shared with the session's
+    other apps, unless ``setup`` gives it a route table of its own.
     """
     app = create_app(cfg, clock or VirtualClock(), fake_network.NETWORK)
     if setup is not None:
         setup(app)
-    shared = setup is None and not app.state.audit.enabled
-    serve = serve_app if shared else _served_alone
+    serve = serve_app if setup is None else _served_alone
     with serve(app, raise_server_exceptions=raise_server_exceptions) as client:
         wait_for_api(client, _ready)
         yield client

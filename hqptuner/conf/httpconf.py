@@ -8,7 +8,7 @@ with the daemon's checkbox and range-validation contracts.
 
 import asyncio
 import contextlib
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 import httpx
@@ -17,6 +17,8 @@ from bs4 import BeautifulSoup, Tag
 from hqptuner.conf.formparse import attr, parse_config_form, parse_matrix_form, parse_speakers_form
 from hqptuner.conf.httpauth import AuthRefused, raise_for_status, url_host
 from hqptuner.conf.httpforms import ConfigForm, MatrixForm, SpeakersForm
+from hqptuner.conf.mac import matrixform
+from hqptuner.conf.mac.macform import PageControl, page_controls
 from hqptuner.conf.noanswer import IDENTITY_ONLY, PAGE_CEILING, WaitFor, http_deadline, reply_ceiling, under_total
 
 # readme §1.9.1: level is dBFS, distance is cm. Ranges from the live form inputs.
@@ -245,7 +247,7 @@ class HttpConfigClient:
         path: str,
         *,
         data: dict[str, str] | None = None,
-        files: dict[str, tuple[str, bytes, str]] | None = None,
+        files: Sequence[matrixform.FilePart] | None = None,
     ) -> None:
         """POST, raising on any non-2xx.
 
@@ -262,6 +264,18 @@ class HttpConfigClient:
         """GET /config — the persistent-settings form, parsed into fields plus the preset select."""
         return parse_config_form((await self._get("/config")).text)
 
+    async def config_page(self) -> dict[str, PageControl]:
+        """GET /config — the settings form's own controls, which a whole-form write starts from."""
+        return page_controls((await self._get("/config")).text)
+
+    async def post_config(self, fields: dict[str, str]) -> None:
+        """POST /config — the complete settings form, urlencoded, which the daemon saves and restarts on.
+
+        ``fields`` is ``macform.body``'s: a partial form, or a box sent as anything but its ``value`` attribute, is
+        refused under a 200, so only a readback proves the write.
+        """
+        await self._post("/config", data=fields)
+
     async def get_matrix(self) -> MatrixForm:
         """GET /matrix — the pipeline/post-processing form.
 
@@ -272,9 +286,22 @@ class HttpConfigClient:
         """
         return parse_matrix_form((await self._get("/matrix")).text)
 
-    # No profile CRUD on this lane. save/delete are staged ``<matrix_profile>``
-    # config edits and load rides 4321 ``MatrixSetProfile``. Nothing here
-    # writes /matrix.
+    async def matrix_page(self) -> matrixform.MatrixPage:
+        """GET /matrix — the form's own controls, which a whole-form write starts from."""
+        return matrixform.parse_page((await self._get("/matrix")).text)
+
+    async def post_matrix(self, fields: dict[str, str], parts: Sequence[matrixform.FilePart], action: str = "") -> None:
+        """POST /matrix — the complete form, multipart, which the daemon writes to its config at once.
+
+        ``action`` is a profile verb, ``save`` or ``delete``, which goes to its own route with the name in ``profile``.
+        ``parts`` has one for each of the page's file inputs, empty where no file goes with it. A urlencoded body, or a
+        partial form, is ignored under a 200 (docs/matrix-spec.md), so only a readback proves the write.
+        """
+        path = f"/matrix/{action}" if action else "/matrix"
+        await self._post(path, data=fields, files=parts)
+
+    # Off a Mac, no profile CRUD rides this form: save/delete are staged ``<matrix_profile>``
+    # config edits on the restore lane. Load rides 4321 ``MatrixSetProfile`` everywhere.
 
     async def get_speakers(self) -> SpeakersForm:
         """GET /speakers — the multi-channel speaker-processing form (readme §1.9).
@@ -343,7 +370,7 @@ class HttpConfigClient:
         await self._post(
             "/restore",
             data={"scope": scope},
-            files={"cfgfile": ("settings.zip", cfgfile, "application/zip")},
+            files=[("cfgfile", ("settings.zip", cfgfile, "application/zip"))],
         )
 
     async def backup(self) -> bytes:

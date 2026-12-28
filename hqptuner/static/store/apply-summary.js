@@ -4,8 +4,8 @@
 // Pure apart from the names: its one store import is the wire-key label
 // lookup, which reads the static control catalog and the loaded /api/metadata
 // names and nothing else. That is why it can sit outside the three-tree modules
-// with no risk of an import cycle. store/actions.js imports `summarize`; the rest stays
-// private to this module.
+// with no risk of an import cycle. store/actions.js imports `summarize` and the
+// hardware card `replacedText`; the rest stays private to this module.
 
 import { engineStopped, liveFailureText, wireLabel } from "./ui/wirelabels.js";
 
@@ -34,6 +34,7 @@ import { engineStopped, liveFailureText, wireLabel } from "./ui/wirelabels.js";
  * @property {string} [endpoint] the output endpoint that was absent (endpoint-missing)
  * @property {string} [preset] the preset switched to, or saved into
  * @property {number} [changes] staged edits the apply carried
+ * @property {boolean} [warned] the apply landed, with something the reader has to be told
  * @property {string} [save] "ok" | "warned", absent when nothing was saved; a failed save is a refusal
  *
  * @typedef {object} LiveResult
@@ -56,6 +57,13 @@ import { engineStopped, liveFailureText, wireLabel } from "./ui/wirelabels.js";
  * @property {string} [code] the declined lane's refusal code
  * @property {Record<string, unknown>} [diff] the fields that did not converge
  * @property {{ net_device?: { want: string | null } }} [unfixable] `want` is null when the report cannot name the device
+ * @property {ReplacedDevice[]} [replaced] on an applied report
+ *
+ * @typedef {object} ReplacedDevice
+ *   An output device HQPlayer put another in place of (http.readback). Both are the names a reader knows them by.
+ * @property {string} field
+ * @property {string} wanted
+ * @property {string} in_use
  *
  * @typedef {object} SaveResult
  *   A save that reached the store; one that did not is a refusal. A WARNED save is still a save.
@@ -230,6 +238,31 @@ function savedSummary(base, saved) {
 }
 
 /**
+ * What the reader is told of the output devices HQPlayer replaced. It follows the sentence that says what landed.
+ * @param {ReplacedDevice[]} replaced at least one
+ * @returns {string}
+ */
+export const replacedText = (replaced) =>
+  replaced
+    .map(
+      (d) =>
+        `HQPlayer couldn't locate the desired output device "${d.wanted}", so output will be directed to "${d.in_use}" instead.`,
+    )
+    .join(" ");
+
+// An apply that landed with another output device in use is a success the reader
+// has to be warned about, so its text gains a sentence and its code stays.
+/**
+ * @param {Verdict} base the success, its save included
+ * @param {ReplacedDevice[]} [replaced]
+ * @returns {Verdict}
+ */
+function replacedSummary(base, replaced = []) {
+  if (!replaced.length) return base;
+  return { ...base, text: `${base.text}. ${replacedText(replaced)}`, warned: true };
+}
+
+/**
  * The one-line verdict for an apply: the first failure the report carries, or what the
  * apply did plus how its preset save went.
  * @param {ApplyAnswer} answer
@@ -243,5 +276,5 @@ export function summarize(answer, count, live = {}) {
   const failed = liveFailure(report, live) || persistentFailure(report.persistent);
   if (failed) return failed;
 
-  return savedSummary(success(sw, count), answer.saved);
+  return replacedSummary(savedSummary(success(sw, count), answer.saved), report.persistent?.replaced);
 }

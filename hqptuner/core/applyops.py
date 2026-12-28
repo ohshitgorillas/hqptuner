@@ -10,16 +10,18 @@ routes call ``lanes.matrixlane`` and ``lanes.http.speakerprocessing`` directly.
 """
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from hqptuner import voltrace
 from hqptuner.conf import engineconf, httpauth
+from hqptuner.conf.matrixprofiles import MATRIX_PROFILE_SAVE
 from hqptuner.engine.controlerrors import ControlError
 from hqptuner.lanes import archivesource, settle
-from hqptuner.lanes.http import engineattrs, restore
+from hqptuner.lanes.http import engineattrs, macbatch, restore
 from hqptuner.lanes.http.engineattrs import EngineVerification
-from hqptuner.lanes.http.restore import RestoreDeclined, RestoreResult
+from hqptuner.lanes.http.readback import ReplacedDevice
+from hqptuner.lanes.http.restore import RestoreConverged, RestoreDeclined, RestoreResult
 from hqptuner.lanes.live import lane
 from hqptuner.lanes.writer import LiveWriteOk, LiveWriteResult, apply_live
 from hqptuner.presets import presetlane
@@ -55,13 +57,30 @@ class ApplyReport:
     """A staged apply's answer; the fields are the wire keys.
 
     ``live`` holds the live setters' results, ``persistent`` the persistent lane's, ``aftermath`` the restore's
-    effect on stored presets, and ``switched`` the preset switch that runs before both lanes.
+    effect on stored presets, and ``switched`` the preset switch that runs before both lanes. On a Mac daemon
+    ``persistent`` answers for the switch as well: alone where no staged edit followed it, or where it did not land and
+    nothing followed it, and else with the output devices it was given others for.
     """
 
     live: list[LiveWriteResult]
     persistent: RestoreResult | None
     aftermath: PresetAftermath
     switched: PresetActivation | None
+
+
+def _with_load(
+    persistent: RestoreResult | None, load: RestoreResult | None, fields: dict[str, str]
+) -> RestoreResult | None:
+    """Return the persistent lane's answer for the staged ``fields``, with what the ``load`` before them left to say.
+
+    That is the output devices it was given others for, but for one the staged edits picked anew.
+    """
+    if persistent is None:
+        return load
+    if not isinstance(persistent, RestoreConverged) or not isinstance(load, RestoreConverged):
+        return persistent
+    kept = [device for device in load.replaced if device.field not in fields]
+    return replace(persistent, replaced=[*kept, *persistent.replaced])
 
 
 async def _persistent_apply(
@@ -97,6 +116,7 @@ class EngineApplyResult:
     verified: EngineVerification
     members: list[str]
     backup_bytes: int
+    replaced: list[ReplacedDevice]
 
 
 @dataclass(frozen=True)
@@ -155,7 +175,26 @@ class ApplyOps:
         never survives — and self-corrects fixable divergence.
         """
         mgr = self._mgr
-        switched = await presetlane.switch(mgr, switch_to) if switch_to is not None else None
+        if switch_to is None:
+            return await self._apply_staged(live_edits, http_fields, None)
+        load = await presetlane.switch(mgr, switch_to)
+        switched = PresetActivation(load.name)
+        if switch_to and not load.name:
+            # the preset did not load, so the running config is not the one the staged edits were made on
+            return ApplyReport([], load.persistent, PresetAftermath({}), switched)
+        report = await self._apply_staged(live_edits, http_fields, switch_to)
+        return replace(
+            report, persistent=_with_load(report.persistent, load.persistent, http_fields), switched=switched
+        )
+
+    async def _apply_staged(
+        self,
+        live_edits: dict[str, dict[str, str]],
+        http_fields: dict[str, str],
+        switch_to: str | None,
+    ) -> ApplyReport:
+        """Send the staged edits over the config that runs now, ``switch_to`` being the switch made before them."""
+        mgr = self._mgr
         # A fully routable batch routes live through the Control API and never
         # restarts — a staged mode goes first as its own batch
         # (lane.mode_then_split); one restore-lane field sends the whole
@@ -173,13 +212,19 @@ class ApplyOps:
         # the park is read once: every restore pass carries this set, and only this set is released afterwards
         carried = mgr.presetops.parked_filter_members() if restore_fields else {}
         persistent = await _persistent_apply(mgr, restore_fields, switch_to, carried) if restore_fields else None
+        if archivesource.is_mac(mgr.readings.info) and isinstance(persistent, RestoreConverged):
+            # its form ships only the files the staged rows name; the others stay for a later apply
+            carried = macbatch.shipped(mgr, restore_fields, carried)
+            if persistent.saved_profile is not None:
+                # the stored presets get the save the daemon took, with the names it gave the uploads
+                restore_fields = {**restore_fields, MATRIX_PROFILE_SAVE: persistent.saved_profile}
         aftermath = await after_restore(mgr, persistent, restore_fields, carried)
         # after all of it: a preset load is the FIRST step of an apply, so every
         # checkpoint inside the load reads state the live setters and the restore
         # have not touched yet. This one reads on a live-only apply too —
         # the apply that can move the volume without the config file hearing of it.
         voltrace.observe(mgr, "post_apply", {**voltrace.subset(mgr.readings.file_config), **voltrace.live_volume(mgr)})
-        return ApplyReport(live, persistent, aftermath, switched)
+        return ApplyReport(live, persistent, aftermath, None)
 
     async def apply_engine(self, overrides: dict[str, str], *, all_presets: bool = False) -> EngineApplyResult:
         """Apply hardware-acceleration engine attributes via the config-file-only lane (`http.engineattrs`).
@@ -200,4 +245,9 @@ class ApplyOps:
         await settle.resync_engine_state(mgr)
         if result.verified.engine:
             mgr.readings.engine = result.verified.engine
-        return EngineApplyResult(verified=result.verified, members=result.members, backup_bytes=result.backup_bytes)
+        return EngineApplyResult(
+            verified=result.verified,
+            members=result.members,
+            backup_bytes=result.backup_bytes,
+            replaced=result.replaced,
+        )

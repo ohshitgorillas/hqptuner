@@ -181,13 +181,14 @@ def preset_refusals() -> Iterator[None]:
         raise refuse(InvalidInputError(error=exc)) from exc
 
 
-async def with_autosave[T](report: T, manager: ConnectionManager) -> WithAutosave[T]:
+async def with_autosave[T](report: T, manager: ConnectionManager, *, mirror: bool = False) -> WithAutosave[T]:
     """Fold a clean write into the active preset when auto-save is armed, and carry the fold beside the report.
 
-    A fold that fails refuses the request with the save's own code, as a standalone save does.
+    A fold that fails refuses the request with the save's own code, as a standalone save does. ``mirror`` says the write
+    reached the daemon's config file, so a Mac daemon's own copy of the preset is refreshed after the fold.
     """
     with preset_refusals():
-        autosaved = await presetlane.autosave(manager)
+        autosaved = await presetlane.autosave(manager, mirror=mirror)
     return WithAutosave(report, None if autosaved is None else SavedPreset.of(autosaved))
 
 

@@ -3,10 +3,12 @@
 Also holds the archive-level helpers every config lane shares.
 
 The hardware-acceleration settings (``cuda``, ``multicore``, ``ecores``,
-``nblocks``) are not on the ``/config`` form and have no Control API setter — the
-only lane is the config file itself (manual §1.2). HQPTuner reaches them by
-editing a ``/backup`` archive and pushing it back through ``POST /restore``,
-which the daemon re-reads on its self-restart (grounded on 6.0.4).
+``lpcores``, ``nblocks``) have no Control API setter, and a ``/config`` form has
+fields for them only on a Mac daemon, which has none for the ``cuda`` ones. On
+every other daemon the only lane is the config file itself (manual §1.2):
+HQPTuner edits a ``/backup`` archive and pushes it back through
+``POST /restore``, which the daemon re-reads on its self-restart (grounded on
+6.0.4).
 
 The edit is **surgical**: only the named attributes on the ``<engine>`` tag are
 touched, by string substitution, so every other setting the UI does not
@@ -33,6 +35,7 @@ ENGINE_DOMAINS: dict[str, tuple[str, ...]] = {
     "cuda": ("0", "1", "convolution"),
     "multicore": ("auto", "0", "1"),
     "ecores": ("default", "pool", "filter"),
+    "lpcores": ("0", "1"),
 }
 
 # Integer-valued engine attributes (validated as ints, not against a value set).
@@ -41,6 +44,10 @@ ENGINE_DOMAINS: dict[str, tuple[str, ...]] = {
 # convolution respectively; -1 = automatic selection (readme §1.2). Setting them
 # to different GPUs splits the workload across two cards (manual §4.7).
 ENGINE_INTS: tuple[str, ...] = ("nblocks", "cuda_dev", "cuda_cdev")
+
+# What a daemon runs on for each attribute the Mac ``/config`` form has no field for, while its config leaves the
+# attribute out (readme §1.2).
+CUDA_DEFAULTS: dict[str, str] = {"cuda": "0", "cuda_dev": "-1", "cuda_cdev": "-1"}
 
 _ENGINE_TAG = re.compile(rb"<engine\b[^>]*>")
 

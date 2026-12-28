@@ -11,7 +11,8 @@ from hqptuner.api.errors import ErrorBody, refuse
 from hqptuner.api.models import ProfileBody
 from hqptuner.core.manager import ConnectionManager
 from hqptuner.engine.controlerrors import ControlError
-from hqptuner.presets.presetlane import PresetActivation, PresetDeleted
+from hqptuner.presets.maclane import PresetLoad
+from hqptuner.presets.presetlane import PresetDeleted
 
 router = APIRouter(prefix="/api")
 
@@ -36,7 +37,7 @@ class DeletePresetFailedError(ErrorBody):
         super().__init__(f"Deleting the preset failed: {error}")
 
 
-async def _load(manager: ConnectionManager, name: str) -> PresetActivation:
+async def _load(manager: ConnectionManager, name: str) -> PresetLoad:
     with preset_refusals():
         return await manager.presetops.load_preset(name)
 
@@ -49,9 +50,10 @@ async def _mutate(manager: ConnectionManager, action: str, name: str) -> SavedPr
 
 
 @router.post("/profile/{action}", response_model_exclude_none=True)
-async def profile(action: str, body: ProfileBody, manager: Mgr) -> PresetActivation | SavedPreset | PresetDeleted:
+async def profile(action: str, body: ProfileBody, manager: Mgr) -> PresetLoad | SavedPreset | PresetDeleted:
     """Load, save, or delete a named preset, dispatching on the path segment.
 
+    A load on a Mac daemon that did not land answers no active preset, with the settings it left behind beside it.
     404 on an action outside those three or a name the store does not hold, 422 on an empty name.
     """
     if action not in ("load", "save", "delete"):

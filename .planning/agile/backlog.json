@@ -1,5 +1,5 @@
 {
-  "order": ["ST-5", "ST-6", "BL-3", "BL-4"],
+  "order": ["ST-5", "ST-6", "BL-3", "BL-4", "BL-5"],
   "items": [
     {
       "id": "BL-1",
@@ -35,6 +35,15 @@
     {
       "id": "BL-4",
       "name": "A capture procedure for the owner never saves a daemon form. Before/after diffs use a setting changed outside the form, or the procedure names every field the save rewrites.",
+      "epic": "",
+      "done_when": [],
+      "outcome": "",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-5",
+      "name": "CoreAudio output settings in the UI: on a Mac daemon, HQPTuner shows and sets the CoreAudio device, channel offset, DAC bits, DoP and 48k DSD, which the Mac /config form already carries",
       "epic": "",
       "done_when": [],
       "outcome": "",

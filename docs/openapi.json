@@ -30,7 +30,7 @@
         "type": "object"
       },
       "ApplyReport": {
-        "description": "A staged apply's answer; the fields are the wire keys.\n\n``live`` holds the live setters' results, ``persistent`` the persistent lane's, ``aftermath`` the restore's\neffect on stored presets, and ``switched`` the preset switch that runs before both lanes.",
+        "description": "A staged apply's answer; the fields are the wire keys.\n\n``live`` holds the live setters' results, ``persistent`` the persistent lane's, ``aftermath`` the restore's\neffect on stored presets, and ``switched`` the preset switch that runs before both lanes. On a Mac daemon\n``persistent`` answers for the switch as well: alone where no staged edit followed it, or where it did not land and\nnothing followed it, and else with the output devices it was given others for.",
         "properties": {
           "aftermath": {
             "$ref": "#/components/schemas/PresetAftermath"
@@ -743,11 +743,18 @@
             "title": "Members",
             "type": "array"
           },
+          "replaced": {
+            "items": {
+              "$ref": "#/components/schemas/ReplacedDevice"
+            },
+            "title": "Replaced",
+            "type": "array"
+          },
           "verified": {
             "$ref": "#/components/schemas/EngineVerification"
           }
         },
-        "required": ["verified", "members", "backup_bytes"],
+        "required": ["verified", "members", "backup_bytes", "replaced"],
         "title": "EngineApplyResult",
         "type": "object"
       },
@@ -2207,7 +2214,7 @@
         "type": "object"
       },
       "PresetActivation": {
-        "description": "A preset load, unload or switch: the preset now active (\"\" for the unnamed default).",
+        "description": "A preset switch or unload: the preset now active (\"\" for the unnamed default).",
         "properties": {
           "name": {
             "title": "Name",
@@ -2262,6 +2269,38 @@
         },
         "required": ["name"],
         "title": "PresetDeleted",
+        "type": "object"
+      },
+      "PresetLoad": {
+        "description": "A preset load's answer: the preset now active, empty for none, and what a Mac daemon's forms made of it.\n\n``persistent`` is None on every other platform, where a load that fails raises.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "persistent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RestoreDeclined"
+              },
+              {
+                "$ref": "#/components/schemas/RestoreConverged"
+              },
+              {
+                "$ref": "#/components/schemas/RestoreUnconverged"
+              },
+              {
+                "$ref": "#/components/schemas/RestoreUnavailable"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Persistent"
+          }
+        },
+        "required": ["name"],
+        "title": "PresetLoad",
         "type": "object"
       },
       "PresetOption": {
@@ -2374,6 +2413,26 @@
         "title": "ProfileSelect",
         "type": "object"
       },
+      "ReplacedDevice": {
+        "description": "An output device HQPlayer put another in place of, by name: the one ``wanted`` and the one ``in_use``.",
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "in_use": {
+            "title": "In Use",
+            "type": "string"
+          },
+          "wanted": {
+            "title": "Wanted",
+            "type": "string"
+          }
+        },
+        "required": ["field", "wanted", "in_use"],
+        "title": "ReplacedDevice",
+        "type": "object"
+      },
       "RescanAnswer": {
         "description": "A device rescan as the page reads it: ``warning`` says, only when it happened, that live settings were lost.",
         "properties": {
@@ -2413,7 +2472,7 @@
         "type": "object"
       },
       "RestoreConverged": {
-        "description": "A running config that reflects every field this apply wrote, after ``attempts`` passes. Fields are wire keys.",
+        "description": "A running config that reflects every field this apply wrote, after ``attempts`` passes. Fields are wire keys.\n\n``replaced`` are the output devices a Mac daemon put another in place of, because its page does not list them.\n``saved_profile`` is the staged profile save as a Mac daemon took it, uploaded filters by the names it gave them.",
         "properties": {
           "active": {
             "anyOf": [
@@ -2435,6 +2494,24 @@
           "attempts": {
             "title": "Attempts",
             "type": "integer"
+          },
+          "replaced": {
+            "items": {
+              "$ref": "#/components/schemas/ReplacedDevice"
+            },
+            "title": "Replaced",
+            "type": "array"
+          },
+          "saved_profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Profile"
           }
         },
         "required": ["attempts", "active"],
@@ -4751,7 +4828,7 @@
     },
     "/api/profile/{action}": {
       "post": {
-        "description": "Load, save, or delete a named preset, dispatching on the path segment.\n\n404 on an action outside those three or a name the store does not hold, 422 on an empty name.",
+        "description": "Load, save, or delete a named preset, dispatching on the path segment.\n\nA load on a Mac daemon that did not land answers no active preset, with the settings it left behind beside it.\n404 on an action outside those three or a name the store does not hold, 422 on an empty name.",
         "operationId": "profile_api_profile__action__post",
         "parameters": [
           {
@@ -4781,7 +4858,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/PresetActivation"
+                      "$ref": "#/components/schemas/PresetLoad"
                     },
                     {
                       "$ref": "#/components/schemas/SavedPreset"

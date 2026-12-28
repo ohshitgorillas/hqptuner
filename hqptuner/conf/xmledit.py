@@ -16,6 +16,7 @@ of one open tag.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -127,8 +128,11 @@ _STORED_PROFILE_RE = re.compile(
 )
 
 
-def _stored_profile_spans(xml: bytes) -> list[tuple[int, int]]:
-    return [m.span() for m in _STORED_PROFILE_RE.finditer(xml)]
+# Reading one config looks up dozens of elements in the same bytes, and each lookup needs these spans. The bound covers
+# the few versions of a config one apply holds at a time; the spans are immutable, so callers share them.
+@lru_cache(maxsize=8)
+def _stored_profile_spans(xml: bytes) -> tuple[tuple[int, int], ...]:
+    return tuple(m.span() for m in _STORED_PROFILE_RE.finditer(xml))
 
 
 def live_tags(xml: bytes, tag_name: str) -> Iterator[re.Match[bytes]]:

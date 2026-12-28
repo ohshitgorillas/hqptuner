@@ -1,0 +1,50 @@
+{
+  "phase": "agile/sprints/2/sprint.json",
+  "story": "agile/stories/ST-3.json",
+  "trigger": "risk_surface",
+  "discriminator": "20faf936586c334e-ccb48a6b251d8365",
+  "round": 1,
+  "base": "20faf936586c334e383e1051a0204ef3613b75ee",
+  "head": "ccb48a6b251d83656cde6a1f81292fc5d86bbf8d",
+  "base_id": "20faf936586c334e383e1051a0204ef3613b75ee",
+  "head_id": "ccb48a6b251d83656cde6a1f81292fc5d86bbf8d",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-6"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-6",
+      "file": "hqptuner/lanes/http/macbatch.py",
+      "line": 111,
+      "severity": "medium",
+      "claim": "Opening.submit skips the unsaved-live check whenever `asked.rest` is non-empty, on the assumption that the /config post will carry the live settings. MacForm.submit posts nothing when the page can say none of the staged edits (macconfig.py: `if absent >= self._edits.keys(): return Submitted(..., posted=False)`). So when `rest` holds only fields the /config form cannot say, the live settings are neither posted nor reported, and MacBatch goes on to POST /matrix. The plan requires the live settings to go to the file first, because the reload after /matrix may return to the file. Before this diff such a batch posted nothing at all, so nothing was lost.",
+      "failure_scenario": "On a Mac daemon the user changes the PCM filter live, so hqplayerd.xml still has the old one. They then stage `volume_fixed=2` (or `alsa_bits`) together with `post_bauer_enabled=1` and apply. `rest={'volume_fixed':'2'}`, so `opening.unsaved` is set to {} without looking. `config_form(rest)` finds every edit in `not_carried`, so no /config is sent. POST /matrix is then sent and reloads the engine onto the file with the old filter. The report names only `volume_fixed`, and the live filter change is silently reverted. The same batch without `volume_fixed` does post /config with the filter first. The same loss happens when a profile save or delete is staged beside such a field.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "01cb147e18f777b3f4223320ace55ad5ce3440fc",
+      "base_id": "20faf936586c334e383e1051a0204ef3613b75ee",
+      "head_id": "ccb48a6b251d83656cde6a1f81292fc5d86bbf8d"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-6",
+      "file": "hqptuner/lanes/http/macprofiles.py",
+      "line": 63,
+      "severity": "low",
+      "claim": "`deleted_matrix_profiles` is only ever cleared by a landed save, though the daemon registers the file's profiles again on a restart. ProfileList.settle subtracts that stale set from both `expected` and `before`, even when the page read before the first post lists the name again. If every profile in the file has been proven deleted once, `expected` is empty, and three empty reads right after the next restart are accepted as a settled empty list. DeleteForm._done then treats the name as gone and sends no verb, although the opening page listed it.",
+      "failure_scenario": "hqplayerd.xml holds one profile, A. The user deletes A, which lands and gives gone={A}; the file keeps A. A later apply restarts the daemon, which registers A again, and the page lists A. The user stages delete A together with a matrix field. The opening list is {A}, then POST /matrix restarts the daemon and the list is empty for a few seconds (docs/matrix-spec.md: the registry lands seconds after HTTP is back). expected = {A}-{A} = empty, so three empty reads one second apart settle the list. A counts as deleted, no POST /matrix/delete is sent, and the apply reports success. The registry then fills and A is still there. With a save over A instead, the delete is skipped the same way, so /matrix/save can reach a name that comes back and be silently ignored.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "a796aeeb8299cb0a794a8002fec095cccfed3b3f",
+      "base_id": "20faf936586c334e383e1051a0204ef3613b75ee",
+      "head_id": "ccb48a6b251d83656cde6a1f81292fc5d86bbf8d"
+    }
+  ]
+}

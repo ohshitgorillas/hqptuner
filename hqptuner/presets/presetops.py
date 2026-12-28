@@ -23,9 +23,12 @@ from hqptuner.errors import HQPTunerError
 from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.http.restore import RestoreOutcome, RestoreResult
 from hqptuner.presets import presetlane
+from hqptuner.presets.maclane import PresetLoad
 from hqptuner.presets.store.autopilot import AutopilotStore
 from hqptuner.presets.store.filterpark import PARK_DIR, FilterPark
+from hqptuner.presets.store.leftspeakers import LeftSpeakers
 from hqptuner.presets.store.matrixmode import MatrixModeStore
+from hqptuner.presets.store.preferreddevices import PreferredDevices
 from hqptuner.presets.store.presets import PresetError, PresetStore
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
@@ -178,6 +181,9 @@ class PresetOps:
         # presets. hqplayerd's own named-profile subsystem is unreliable, so we
         # drive it only through restore-onto-[default] and keep data/cfgs mirrored.
         self.store = PresetStore(cfg.preset_dir, mgr.audit)
+        # what a Mac daemon runs in place of the preset's own: output devices it replaced, speakers a load left
+        self.devices = PreferredDevices(cfg.preset_dir)
+        self.speakers = LeftSpeakers(cfg.preset_dir)
         # The high-frequency filter's auto-pilot (store.autopilot). It lives here
         # because half of what it stores is per-preset — which saved preset carries
         # it — and a preset save and load are what put that half in and take it out.
@@ -373,7 +379,7 @@ class PresetOps:
         """Return the stored preset options plus the active name, shaped for the frontend's preset field."""
         return presetlane.listing(self._mgr)
 
-    async def load_preset(self, name: str) -> presetlane.PresetActivation:
+    async def load_preset(self, name: str) -> PresetLoad:
         """Restore the stored preset ``name`` onto the daemon's working config and mark it active."""
         return await presetlane.load(self._mgr, name)
 

@@ -1,0 +1,51 @@
+{
+  "phase": "agile/sprints/2/sprint.json",
+  "story": "agile/stories/ST-2.json",
+  "trigger": "plan",
+  "discriminator": "build-81ae72a463ae02de-b513e168",
+  "round": 1,
+  "base": "81ae72a463ae02de",
+  "head": "81ae72a463ae02de",
+  "base_id": "81ae72a463ae02ded63df16d48736032c894d203",
+  "head_id": "81ae72a463ae02ded63df16d48736032c894d203",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-5yvANg/ST-2-plan.md",
+      "line": 56,
+      "severity": "medium",
+      "claim": "Task 2 compares volume_fixed only as on or off, so a staged change of Auto headroom from -6 dB (2) to -3 dB (1) counts as landed while the file still holds 2. This contradicts the plan's own rule (line 27) that an apply is reported applied only when hqplayerd.xml holds what was staged.",
+      "failure_scenario": "A Mac hqplayerd.xml has volume_fixed=\"2\" (readme: Enabled -6 dB). The user picks -3 dB in the three-way Auto headroom control (hqptuner/static/store/schema/volume.js:47), which stages volume_fixed=1. The box was already on, so the form posts the same checked box. The readback rule is 'any value other than 0 or absent is on', so 2 equals the staged 1. If the daemon keeps the stored level, the first readback converges, the apply is reported applied, the staged edit is cleared, and output stays at -6 dB. Whether 6.3.2 keeps or rewrites a stored 2 is not measured; the only capture shows a stored -3 surviving a checked box. If it does rewrite 2 to -3 dB, the same rule has the opposite fault: an unrelated quick_pause apply raises the level by 3 dB, and nothing reports it because volume_fixed was not a field that apply wrote. Task 4 handles a staged 2 but neither case where the running file holds 2. Accepting -3 as equal to 1 while keeping 2 distinct would still satisfy the captured -3 case.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "7919cf67e26e4daa",
+      "citation_missing": true,
+      "base_id": "81ae72a463ae02ded63df16d48736032c894d203",
+      "head_id": "81ae72a463ae02ded63df16d48736032c894d203"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "docs/architecture.md",
+      "line": 35,
+      "severity": "low",
+      "claim": "Task 8 adds the Mac POST /config lane to architecture.md section 2.2 but does not say to correct the paragraph in that same section reading 'There is no POST /config. /config is GET-only.' docs/settings-classification.md:8 says the same and is in neither the plan's files nor the story's lease.",
+      "failure_scenario": "Task 8 lists statements to correct only in docs/protocol.md. Following it literally leaves section 2.2 saying both that a Mac apply goes through POST /config and that no POST /config exists. Its Verify commands (two greps on protocol.md, the soft-wrap check, make check) all pass with the contradiction in place. The repo's CLAUDE.md names architecture.md as the home of normative rules and settings-classification.md as wire truth.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "7919cf67e26e4daa",
+      "base_id": "81ae72a463ae02ded63df16d48736032c894d203",
+      "head_id": "81ae72a463ae02ded63df16d48736032c894d203"
+    }
+  ]
+}

@@ -8,6 +8,8 @@ full config XML here and drives the daemon through the one reliable primitive â€
 ``POST /restore`` onto ``[default]``. The daemon's own ``data/cfgs/<name>.xml``
 files are kept mirrored so its native web UI stays populated, but are never
 HQPTuner's load/save path (mirroring/deletion live in the manager's write lane).
+A Mac daemon serves no ``/restore``: there the mirror is ``profile/delete`` and then
+``profile/save``, so no save meets a name the daemon already lists.
 
 This module is pure filesystem: no daemon, no wire. A preset is one ``<name>.xml``
 file; the active-preset name is tracked in ``active.json`` beside them, and the

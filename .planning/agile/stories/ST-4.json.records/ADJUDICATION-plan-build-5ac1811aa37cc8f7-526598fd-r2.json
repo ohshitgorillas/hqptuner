@@ -1,0 +1,21 @@
+{
+  "phase": "agile/sprints/2/sprint.json",
+  "story": "agile/stories/ST-4.json",
+  "trigger": "plan",
+  "discriminator": "build-5ac1811aa37cc8f7-526598fd",
+  "round": 2,
+  "base": "5ac1811aa37cc8f7",
+  "head": "5ac1811aa37cc8f7",
+  "base_id": "5ac1811aa37cc8f74eec9a0ab14523bb7012aa58",
+  "head_id": "5ac1811aa37cc8f74eec9a0ab14523bb7012aa58",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": []
+}

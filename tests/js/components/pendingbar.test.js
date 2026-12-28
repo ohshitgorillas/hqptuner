@@ -199,6 +199,12 @@ test("test_a_successful_apply_carries_the_ok_class", async () => {
   assert.ok(bar().includes('class="note ok"'));
 });
 
+test("test_a_successful_apply_with_a_warning_carries_the_warn_class_in_place_of_the_ok_one", async () => {
+  await reset();
+  lastApply.value = { ok: true, code: "applied", text: "Applied 1 change", warned: true };
+  assert.ok(bar().includes('class="note warn"'));
+});
+
 test("test_a_failed_apply_carries_the_error_class", async () => {
   await reset();
   lastApply.value = { ok: false, code: "live-failed", text: "Failed: filter" };

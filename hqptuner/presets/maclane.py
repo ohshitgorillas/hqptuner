@@ -1,0 +1,87 @@
+"""The preset lane's half that only a Mac daemon has, which serves no ``/restore``.
+
+A preset is loaded through the daemon's own forms (``lanes/http/macload.py``) and put into HQPlayer's profile list by
+the daemon itself (``lanes/http/profilelist.py``). ``presetlane`` runs both where the restore stands elsewhere.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from hqptuner.conf import presetconf
+from hqptuner.conf.mac import ownelements
+from hqptuner.lanes import archivesource, settle
+from hqptuner.lanes.http import macload, profilelist
+from hqptuner.lanes.http.macconfig import running_config
+from hqptuner.lanes.http.restore import RestoreOutcome, RestoreResult
+from hqptuner.lanes.live import overrides
+
+if TYPE_CHECKING:  # avoid a circular import at runtime
+    from hqptuner.core.manager import ConnectionManager
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class PresetLoad:
+    """A preset load's answer: the preset now active, empty for none, and what a Mac daemon's forms made of it.
+
+    ``persistent`` is None on every other platform, where a load that fails raises.
+    """
+
+    name: str
+    persistent: RestoreResult | None = None
+
+
+def audible(mgr: ConnectionManager, name: str, working: bytes) -> bytes:
+    """Return the running config ``working`` as preset ``name`` stores it.
+
+    A daemon that could not find the output device runs on another, and that one stays out of the preset
+    (``store.preferreddevices``). A preset stored before keeps its own matrix profiles, which no load brings to the
+    daemon, and its own speaker settings while the ones its load left are still running (``store.leftspeakers``). The
+    profiles go in last, so that the running post-processing is not filled into them.
+    """
+    ops = mgr.presetops
+    xml = presetconf.apply_edits(ops.devices.restored(working), overrides.live_overrides(mgr))
+    if not ops.store.exists(name):
+        return xml
+    own = ops.store.read(name)
+    if ops.speakers.still_left(name, working):
+        xml = ownelements.with_own_speakers(xml, own)
+    return ownelements.with_own_profiles(xml, own)
+
+
+async def mirror(mgr: ConnectionManager, name: str) -> bool:
+    """Have the daemon save its running config under ``name`` in its own profile list; whether that landed."""
+    landed = await profilelist.replace(mgr, name)
+    if not landed:
+        log.warning("HQPlayer's own profile list was not updated for preset %r", name)
+    return landed
+
+
+async def send(mgr: ConnectionManager, name: str, xml: bytes) -> PresetLoad:
+    """Make the stored preset ``xml`` the running config; the answer names it only when it landed.
+
+    From the first post until the file read back holds the preset, the running config is a mix of two, and an auto-save
+    would write that into whichever preset is active. So none is, and the caller makes one so once this landed. A
+    load that fails before any post leaves the one before it active.
+    """
+    store = mgr.presetops.store
+
+    def drop_active() -> None:
+        if store.active is not None:
+            store.set_active(None)
+
+    mgr.presetops.persist_backup_for_load(await archivesource.settings_archive(mgr), name)
+    result = await macload.send_config(mgr, xml, posting=drop_active)
+    if result.outcome is not RestoreOutcome.APPLIED:
+        log.warning("preset %r did not load: %s", name, result)
+        # the posts restarted the daemon all the same, so what was read before them is the previous engine's
+        await settle.resync_engine_state(mgr)
+        await mgr.refresh_http_forms()
+        return PresetLoad("", result)
+    # before the preset is active, so that no auto-save can take the speaker settings left running for its own
+    mgr.presetops.speakers.record(name, running_config(await archivesource.settings_archive(mgr)))
+    return PresetLoad(name, result)

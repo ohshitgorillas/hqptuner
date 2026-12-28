@@ -336,6 +336,7 @@ packages = [
   "hqptuner.api.routes",
   "hqptuner.api.routes.matrix",
   "hqptuner.conf",
+  "hqptuner.conf.mac",
   "hqptuner.core",
   "hqptuner.engine",
   "hqptuner.lanes",

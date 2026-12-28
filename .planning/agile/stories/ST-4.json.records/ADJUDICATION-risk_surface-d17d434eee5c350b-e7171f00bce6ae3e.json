@@ -1,0 +1,35 @@
+{
+  "phase": "agile/sprints/2/sprint.json",
+  "story": "agile/stories/ST-4.json",
+  "trigger": "risk_surface",
+  "discriminator": "d17d434eee5c350b-e7171f00bce6ae3e",
+  "round": 1,
+  "base": "d17d434eee5c350b86128e2ceace11efc888cf90",
+  "head": "e7171f00bce6ae3e50119c3daa776d29e5e99d19",
+  "base_id": "d17d434eee5c350b86128e2ceace11efc888cf90",
+  "head_id": "e7171f00bce6ae3e50119c3daa776d29e5e99d19",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-6"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-6",
+      "file": "hqptuner/lanes/http/macload.py",
+      "line": 60,
+      "severity": "medium",
+      "claim": "A Mac preset load only updates the replaced-device record (PreferredDevices) for the devices the preset plays through. A replacement recorded for the other backend by an earlier preset's load survives. The next save or auto-save then writes the earlier preset's device id and name into the newly loaded preset. _find_devices iterates macform.played_devices, and MacForm._record_devices iterates only self._devices. PreferredDevices.restored, called from maclane.audible, applies every recorded field to whichever preset is being saved. This breaks the rule in architecture section 2.2 that the preset goes on naming its own device, id and name.",
+      "failure_scenario": "Preset A plays coreaudio 'Shanling M8 ' (id 114), which is unplugged. Loading A lands on 'MacBook Speakers' (id 80) and records coreaudio_device {preferred: Shanling, in_use: MacBook Speakers}. Preset B plays through the network backend, and its idle <coreaudio> element names 'MacBook Speakers'. Switch to B through /api/config/apply with auto-save on. The load handles only net_device, so the coreaudio record stays. hqplayerd.xml now holds B's own coreaudio device, MacBook Speakers. The auto-save after the switch calls restored(), sees in_use match, and stores B with coreaudio device=114 dev_name='Shanling M8 '. B's stored file has silently lost its own device, and switching B to the coreaudio backend later targets A's device. I checked the store half with a throwaway script: with that record present and only net_device recorded for B, restored(B) returned {'device': '114', 'dev_name': 'Shanling M8 '} for coreaudio_device. The load half is from reading the code; I did not run it end to end.",
+      "ruling": "survived",
+      "convergent": false,
+      "base_id": "d17d434eee5c350b86128e2ceace11efc888cf90",
+      "head_id": "e7171f00bce6ae3e50119c3daa776d29e5e99d19"
+    }
+  ]
+}

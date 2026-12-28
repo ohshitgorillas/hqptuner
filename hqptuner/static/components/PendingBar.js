@@ -3,7 +3,7 @@
 //   applying      — "Applying… (daemon restarting)" while the apply is in flight
 //   held          — daemon unreachable: changes are kept, Apply re-enables on reconnect
 //   staged        — N staged + live/restart split, Apply enabled
-//   done          — last apply result (✓/✗), shown until the next edit
+//   done          — last apply result (✓/✗, or neither on a warning), shown until the next edit
 //   idle          — no pending changes
 // Staging is never dropped on a soft failure, so multiple applies and the
 // restart→reconnect cycle both work without stranding the user.
@@ -149,10 +149,13 @@ function pendingLine(n, sp, switchName) {
   return html`<span class="muted">${parts.join(" · ")}</span>`;
 }
 
-const resultLine = (/** @type {ApplyResult} */ result) =>
-  html`<span class="note ${result.ok ? "ok" : "err"}" data-outcome=${result.code}
+// A success that carries a warning takes neither mark: the check would read as all well.
+const resultLine = (/** @type {ApplyResult} */ result) => {
+  if (result.warned) return html`<span class="note warn" data-outcome=${result.code}>${result.text}</span>`;
+  return html`<span class="note ${result.ok ? "ok" : "err"}" data-outcome=${result.code}
     >${result.ok ? "✓" : "✗"} ${result.text}</span
   >`;
+};
 
 /**
  * @param {number} n

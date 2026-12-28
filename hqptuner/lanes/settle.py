@@ -25,12 +25,14 @@ from typing import TYPE_CHECKING
 
 import httpx
 
+from hqptuner.conf import httpauth
 from hqptuner.engine.controlerrors import ControlError
 from hqptuner.lanes import archivesource
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Sequence
 
+    from hqptuner.conf.mac.matrixform import FilePart
     from hqptuner.core.manager import ConnectionManager
 
 log = logging.getLogger(__name__)
@@ -60,6 +62,29 @@ async def restore(mgr: ConnectionManager, cfgfile: bytes, *, mark: Mark | None, 
     one decision, made once.
     """
     await mgr.require_http().restore(cfgfile, scope=scope)
+    if mark is not None:
+        await mgr.restarting()
+
+
+async def submit_config(mgr: ConnectionManager, fields: dict[str, str], *, mark: Mark | None) -> None:
+    """POST a whole ``/config`` form, then start reconnecting the control lane the restart it causes killed.
+
+    ``mark`` is the caller's ``mark_connect``, exactly as ``restore`` takes it.
+    """
+    await mgr.require_http().post_config(fields)
+    if mark is not None:
+        await mgr.restarting()
+
+
+async def submit_matrix(
+    mgr: ConnectionManager, fields: dict[str, str], parts: Sequence[FilePart], *, mark: Mark | None, action: str = ""
+) -> None:
+    """POST a whole ``/matrix`` form, then start reconnecting the control lane the engine reload it causes killed.
+
+    ``action`` is the profile verb it goes to, ``save`` or ``delete``, empty for the matrix itself. ``mark`` is the
+    caller's ``mark_connect``, exactly as ``restore`` takes it.
+    """
+    await mgr.require_http().post_matrix(fields, parts, action)
     if mark is not None:
         await mgr.restarting()
 
@@ -190,6 +215,21 @@ async def poll_until[T](
             if result:
                 return result
         await mgr.clock.sleep(interval)
+    return None
+
+
+async def reread[T](mgr: ConnectionManager, page: Awaitable[T]) -> T | None:
+    """Read a ``page`` the daemon served before a post, or None while it is mid-restart.
+
+    It answered this apply before the post, so a refusal here is the restart and no verdict on the password.
+    """
+    http = mgr.require_http()
+    try:
+        return await page
+    except httpauth.AuthRefused:
+        http.retract_refusal()
+    except httpx.HTTPError as exc:
+        log.debug("the page did not answer after the post: %s", exc)
     return None
 
 

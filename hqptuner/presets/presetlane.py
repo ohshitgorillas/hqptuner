@@ -3,8 +3,8 @@
 Presets live in a store HQPTuner owns (``store.presets``); the daemon
 is driven only through ``POST /restore`` onto ``[default]`` with a ``data/cfgs``
 mirror — never ``profile/load``/``profile/save``, which are unreliable
-(docs/protocol.md §3.6). ``profile/delete`` is the one profile route kept, for
-mirror removal (restore is additive and cannot delete a member).
+(docs/protocol.md §3.6). ``profile/delete`` removes a mirror, which a restore
+cannot. A Mac daemon serves no ``/restore``: its half is ``presets/maclane.py``.
 
 Every function takes the ``ConnectionManager`` and reaches the daemon through its
 public accessors, exactly like the other lanes. It lives under ``presets`` rather
@@ -28,7 +28,8 @@ from hqptuner.conf import engineconf, presetconf, presetiface, presetzip
 from hqptuner.engine.controlerrors import ControlError
 from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.live import overrides
-from hqptuner.presets import fileconfig
+from hqptuner.presets import fileconfig, maclane
+from hqptuner.presets.maclane import PresetLoad
 from hqptuner.presets.store.autopilot import AutopilotError
 from hqptuner.presets.store.matrixmode import MatrixModeSchemaError
 from hqptuner.presets.store.presets import canonical_name
@@ -52,7 +53,7 @@ class MirrorOutcome(enum.Enum):
 class PresetSaveResult:
     """A save or auto-save that reached the store, and how its daemon mirror went.
 
-    An auto-save never mirrors, so it has no failed mirror to report and reads ``LANDED``.
+    An auto-save that owes the daemon no mirror of its own has no failed one to report, and reads ``LANDED``.
     """
 
     name: str
@@ -79,7 +80,7 @@ class PresetListing:
 
 @dataclass(frozen=True)
 class PresetActivation:
-    """A preset load, unload or switch: the preset now active ("" for the unnamed default)."""
+    """A preset switch or unload: the preset now active ("" for the unnamed default)."""
 
     name: str
 
@@ -136,11 +137,12 @@ async def read(mgr: ConnectionManager, name: str) -> dict[str, str]:
     return presetconf.read_config(mgr.presetops.store.read(name))
 
 
-async def load(mgr: ConnectionManager, name: str) -> PresetActivation:
+async def load(mgr: ConnectionManager, name: str) -> PresetLoad:
     """Load a stored preset.
 
     Restores its config as the ``[default]`` working config (the reliable primitive) and marks it active, mirroring
-    it into the daemon's ``data/cfgs`` so the native UI stays populated. Never ``profile/load``.
+    it into the daemon's ``data/cfgs`` so the native UI stays populated. Never ``profile/load``. On a Mac daemon a load
+    that did not land leaves no preset active, and the answer says what is missing.
     """
     name = canonical_name(name)  # the store keys on the trimmed name; so must the mirror, the pointer and the audit
     xml = mgr.presetops.store.read(name)
@@ -149,14 +151,20 @@ async def load(mgr: ConnectionManager, name: str) -> PresetActivation:
     # before the daemon has been told anything
     voltrace.observe(mgr, "preset.stored", voltrace.subset(presetconf.read_config(xml)), name=name)
     previous = mgr.presetops.store.active  # the load below overwrites the pointer
-    # the daemon restarts on every load and restore; off a Mac the archive read needs HTTP serving
-    await settle.await_http_ready(mgr)
-    backup = await archivesource.settings_archive(mgr)
-    mgr.presetops.persist_backup_for_load(backup, name)
-    xml = presetiface.keep_interfaces(xml, engineconf.base_config_xml(backup, mgr.readings.active_config))
-    archive = presetzip.restore_zip_with_working(backup, xml, mirror_name=name, mirror_xml=xml)
-    mark = settle.mark_connect(mgr)
-    await settle.restore(mgr, archive, mark=mark, scope="system")
+    loaded, mark = PresetLoad(name), None
+    if archivesource.is_mac(mgr.readings.info):
+        loaded = await maclane.send(mgr, name, xml)
+        if not loaded.name:
+            return loaded
+    else:
+        # the daemon restarts on every load and restore, and the archive read needs HTTP serving
+        await settle.await_http_ready(mgr)
+        backup = await archivesource.settings_archive(mgr)
+        mgr.presetops.persist_backup_for_load(backup, name)
+        xml = presetiface.keep_interfaces(xml, engineconf.base_config_xml(backup, mgr.readings.active_config))
+        archive = presetzip.restore_zip_with_working(backup, xml, mirror_name=name, mirror_xml=xml)
+        mark = settle.mark_connect(mgr)
+        await settle.restore(mgr, archive, mark=mark, scope="system")
     mgr.presetops.store.set_active(name)
     mgr.audit.preset_load(name, previous)
     await settle.await_ready(mgr, mark)
@@ -173,7 +181,9 @@ async def load(mgr: ConnectionManager, name: str) -> PresetActivation:
     voltrace.observe(mgr, "post_restart_file", voltrace.subset(mgr.readings.file_config), name=name)
     await mgr.refresh_http_forms()
     _restore_autopilot(mgr, name)
-    return PresetActivation(name)
+    if archivesource.is_mac(mgr.readings.info):
+        await maclane.mirror(mgr, name)  # what the daemon saves is what it runs, so only now is that the preset
+    return loaded
 
 
 def switch_autopilot(mgr: ConnectionManager, source: str, *, enabled: bool) -> None:
@@ -225,14 +235,14 @@ def _restore_autopilot(mgr: ConnectionManager, name: str) -> None:
         log.warning("auto-pilot state not restored for preset %r: %s", name, exc)
 
 
-async def switch(mgr: ConnectionManager, name: str) -> PresetActivation:
+async def switch(mgr: ConnectionManager, name: str) -> PresetLoad:
     """Make ``name`` the active preset as the first step of an apply.
 
     A named preset loads (restore + mirror); the empty name is the picker's "(no preset)" and only drops the
     bookmark. Never hqplayerd's ``profile/load``.
     """
     if not name:
-        return unload(mgr)
+        return PresetLoad(unload(mgr).name)
     return await load(mgr, name)
 
 
@@ -248,6 +258,13 @@ def unload(mgr: ConnectionManager) -> PresetActivation:
     """
     mgr.presetops.store.set_active(None)
     return PresetActivation("")
+
+
+def _audible(mgr: ConnectionManager, name: str, working: bytes) -> bytes:
+    """Return the running config as preset ``name`` stores it: with what the engine is set to live."""
+    if archivesource.is_mac(mgr.readings.info):
+        return maclane.audible(mgr, name, working)
+    return presetconf.apply_edits(working, overrides.live_overrides(mgr))
 
 
 async def save(mgr: ConnectionManager, name: str) -> PresetSaveResult:
@@ -272,22 +289,21 @@ async def save(mgr: ConnectionManager, name: str) -> PresetSaveResult:
     # file, so the working config is stale for exactly those settings. Fold
     # the engine's current values in first — a save stores what the user is
     # hearing, not what happens to be on disk.
-    working = presetconf.apply_edits(working, overrides.live_overrides(mgr))
+    working = _audible(mgr, name, working)
     mgr.presetops.store.save(name, working, trigger="save")
     mgr.presetops.store.set_active(name)
     _record_autopilot(mgr, name)
     return PresetSaveResult(name, mirror=await _mirror(mgr, name, working, backup))
 
 
-async def autosave(mgr: ConnectionManager) -> PresetSaveResult | None:
+async def autosave(mgr: ConnectionManager, *, mirror: bool = False) -> PresetSaveResult | None:
     """Fold the current audible state back into the active preset's store file.
 
-    This is the auto-save checkbox's whole write path. Store only, never the daemon
-    mirror: the mirror costs a restore restart, so it catches up by riding the
-    next restore that happens anyway (``lanes/presetfields.autosave_mirror``).
-    Returns None when
-    auto-save is off or no preset is active. A failed auto-save raises to the
-    caller, the same failure a standalone ``save`` raises.
+    This is the auto-save checkbox's whole write path. The daemon mirror costs a restore restart, so it is left to
+    ride the next restore that happens anyway (``lanes/presetfields.autosave_mirror``). A Mac daemon takes no restore,
+    so there ``mirror`` asks for one after the store write, which stands whether or not it lands.
+    Returns None when auto-save is off or no preset is active. A failed auto-save raises to the caller, the same
+    failure a standalone ``save`` raises.
     """
     name = mgr.presetops.store.active
     if not name or not mgr.presetops.store.autosave:
@@ -296,9 +312,11 @@ async def autosave(mgr: ConnectionManager) -> PresetSaveResult | None:
     working = engineconf.base_config_xml(backup, mgr.readings.active_config)
     if not working:
         raise NoRunningConfigToAutosaveError()
-    working = presetconf.apply_edits(working, overrides.live_overrides(mgr))
+    working = _audible(mgr, name, working)
     mgr.presetops.store.save(name, working, trigger="autosave")
     _record_autopilot(mgr, name)
+    if mirror and archivesource.is_mac(mgr.readings.info):
+        return PresetSaveResult(name, mirror=await _mirror(mgr, name, working, backup))
     return PresetSaveResult(name)
 
 
@@ -327,7 +345,12 @@ async def _mirror(mgr: ConnectionManager, name: str, working: bytes, backup: byt
     restarting and a single-shot POST reports a failure the next second would
     not have seen. Re-sending is safe — the archive is the same bytes either
     way.
+
+    On a Mac daemon the entry is what the daemon is running, saved by itself, and
+    nothing is uploaded.
     """
+    if archivesource.is_mac(mgr.readings.info):
+        return MirrorOutcome.LANDED if await maclane.mirror(mgr, name) else MirrorOutcome.NOT_LANDED
     archive = presetzip.restore_zip_with_working(backup, working, mirror_name=name, mirror_xml=working)
 
     mark = settle.mark_connect(mgr)
