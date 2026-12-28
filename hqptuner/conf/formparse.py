@@ -8,7 +8,6 @@ constraints, grouped by the form's own section/label structure. This is the sole
 persistent-config read path (docs/architecture.md §2.2).
 """
 
-import copy
 import re
 from collections.abc import Iterable, Iterator
 from functools import lru_cache
@@ -112,12 +111,34 @@ def parse_config_form(html: str) -> ConfigForm:
     are dropped. ``profiles`` is the preset ``profile`` select held apart from that list (the /config/profile/* CRUD
     form), or None on a page that carries no such select.
     """
-    return copy.deepcopy(_cached_config_form(html))
+    form = _cached_config_form(html)
+    return {"fields": _own_fields(form["fields"]), "profiles": _own_profiles(form["profiles"])}
 
 
 # Every refresh fetches the same pages, and building the tree is nearly all of
 # a parse's cost, so a page's form is parsed once and each caller gets a copy.
 _CACHED_PAGES = 8
+
+
+def _own_options(options: list[SelectOption]) -> list[SelectOption]:
+    return [option.copy() for option in options]
+
+
+def _own_fields(fields: list[FormField]) -> list[FormField]:
+    """Return a caller's own copy of ``fields``: an option list is the only thing in a field that can be changed."""
+    owned = [field.copy() for field in fields]
+    for field in owned:
+        if "options" in field:
+            field["options"] = _own_options(field["options"])
+    return owned
+
+
+def _own_profiles(profiles: ProfileSelect | None) -> ProfileSelect | None:
+    if profiles is None:
+        return None
+    owned = profiles.copy()
+    owned["options"] = _own_options(owned["options"])
+    return owned
 
 
 @lru_cache(maxsize=_CACHED_PAGES)
@@ -250,7 +271,13 @@ def parse_matrix_form(html: str) -> MatrixForm:
     malformed gainunit markup (``value="dB""`` — stray quote), which the HTML
     parser reads as a normal value plus a junk attribute.
     """
-    return copy.deepcopy(_cached_matrix_form(html))
+    form = _cached_matrix_form(html)
+    return {
+        "fields": _own_fields(form["fields"]),
+        "rows": [row.copy() for row in form["rows"]],
+        "profiles": _own_profiles(form["profiles"]),
+        "active": form["active"],
+    }
 
 
 @lru_cache(maxsize=_CACHED_PAGES)
@@ -285,7 +312,7 @@ def parse_speakers_form(html: str) -> SpeakersForm:
     input min/max/step constraints; ``label`` is the daemon's own channel name (the
     ``<h2>`` above each pair: Left, Right, Center, LFE, Left rear, ...).
     """
-    fields = parse_config_form(html)["fields"]
+    fields = _cached_config_form(html)["fields"]  # only read here: every channel below is built new
     enabled = next((bool(f.get("value")) for f in reversed(fields) if f.get("name") == "enabled"), False)
     groups = grouped_fields(fields, _SPEAKER_FIELD_RE)
     return {"enabled": enabled, "channels": [_speaker_channel(idx, groups[idx]) for idx in sorted(groups)]}

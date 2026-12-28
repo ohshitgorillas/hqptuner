@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from hqptuner.audit import AuditLog
@@ -333,17 +334,16 @@ def read_config(xml: bytes) -> dict[str, str]:
     This is the authority the verify/correct step diffs realized state against. Absent attributes are omitted.
     ``net_device`` is recombined as ``address/device``.
     """
-    out: dict[str, str] = {}
-    for field, (tag_name, attr) in _ATTRIBUTE_MAP.items():
-        val = _read_attr(xml, tag_name, attr)
-        if val is not None:
-            out[field] = val
-    for field, (ptype, attr) in PLUGIN_MAP.items():
-        val = _read_plugin_attr(xml, ptype, attr)
-        if val is not None:
-            out[field] = val
-    out.update(_read_special(xml))
-    return out
+    return dict(_cached_config(xml))
+
+
+# A readback pass reads the same file again until the daemon has settled, so a file's fields are read once and each
+# caller gets a copy. The bound covers one apply's snapshot, intended and running files beside a few stored presets.
+@lru_cache(maxsize=16)
+def _cached_config(xml: bytes) -> dict[str, str]:
+    found = {field: _read_attr(xml, *place) for field, place in _ATTRIBUTE_MAP.items()}
+    found |= {field: _read_plugin_attr(xml, *place) for field, place in PLUGIN_MAP.items()}
+    return {field: value for field, value in found.items() if value is not None} | _read_special(xml)
 
 
 def _read_special(xml: bytes) -> dict[str, str]:

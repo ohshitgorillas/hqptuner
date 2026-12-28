@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from bs4 import BeautifulSoup, Tag
@@ -80,6 +81,14 @@ class PageControl:
 
 def page_controls(html: str) -> dict[str, PageControl]:
     """Return the settings form's controls by field name; the profile form lower on the page is not part of it."""
+    return dict(_cached_controls(html))
+
+
+# An apply reads the same page again on every pass, and building the tree is nearly all of a read's cost, so a page is
+# read once and each caller gets a dict of its own. The controls in it are immutable. The bound covers both of the
+# daemon's forms before and after a few changes.
+@lru_cache(maxsize=8)
+def _cached_controls(html: str) -> dict[str, PageControl]:
     form = BeautifulSoup(html, "html.parser").find("form", method="post")
     controls: dict[str, PageControl] = {}
     for el in form.find_all(["input", "select"]) if isinstance(form, Tag) else []:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from hqptuner.conf import presetconf
@@ -106,6 +107,14 @@ class MatrixPage:
 
 def parse_page(html: str) -> MatrixPage:
     """Return the ``/matrix`` form on ``html``."""
+    page = _cached_page(html)
+    return replace(page, controls=dict(page.controls))
+
+
+# Read again on every pass of an apply. The dict of controls is the only part of a page that can be changed, so it is
+# what each caller gets its own of. The bound covers the page before and after a few changes.
+@lru_cache(maxsize=8)
+def _cached_page(html: str) -> MatrixPage:
     controls = macform.page_controls(html)
     files = tuple(name for name, control in controls.items() if control.kind == _FILE)
     values = {name: control for name, control in controls.items() if name not in files}
