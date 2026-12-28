@@ -46,13 +46,13 @@ The handshake, from `ControlInterface.cpp` (`authenticate`, `completeAuthenticat
 - **Request:** `<SessionAuthentication client_id="..." public_key="..." signature="..."/>`. `client_id` is the app id, sent in the clear. `public_key` is the base64 public value of a temporary secp256r1 key. `signature` is the base64 signature of that value by the app's own signing key.
 - **App signing key:** an Ed25519 key pair whose public half is registered with Signalyst together with the app id. It is a different key from the temporary secp256r1 one.
 - **Reply:** `public_key` and `signature` from the daemon, verified against the Ed25519 public key embedded in the source, plus an optional encrypted `version` with its `nonce`.
-- **Signature input:** both sides sign with Botan's `"SHA-256"` parameter. Whether that means Ed25519 over the SHA-256 digest is unconfirmed.
-- **Session key:** 32 bytes, ECDH through `HKDF(SHA-256)`.
-- **Payloads:** ChaCha20Poly1305 with a random 12-byte nonce per message, ciphertext and `nonce` both base64.
+- **Signature input:** both sides sign with Botan's `"SHA-256"` parameter, which is plain Ed25519 (not Ed25519ph) over the 32-byte SHA-256 digest of the raw public value. Botan 3.9.0 gives the same signature either way.
+- **Session key:** 32 bytes, ECDH through `HKDF(SHA-256)` with no salt and no info.
+- **Payloads:** ChaCha20Poly1305 with no associated data and a random 12-byte nonce per message, the 16-byte tag at the end of the ciphertext, ciphertext and `nonce` both base64.
 
 The request's signature covers only the temporary public key: it carries no timestamp or server challenge.
 
-**HQPTuner never performs this handshake**, for two reasons. The daemon rejects an unregistered client signing key: a freshly generated P-256 key returns `<SessionAuthentication result="Error">no info</SessionAuthentication>`. And on Embedded it is unnecessary: everything HQPTuner needs, including preset switching, is reachable through the port-8088 HTTP interface with ordinary Digest auth.
+`hqptuner/engine/secure/sessionauth.py` implements the client side, tested against Botan's output and not against a daemon. **HQPTuner never performs this handshake**, for two reasons. The daemon rejects an unregistered client signing key: a freshly generated P-256 key returns `<SessionAuthentication result="Error">no info</SessionAuthentication>`. And on Embedded it is unnecessary: everything HQPTuner needs, including preset switching, is reachable through the port-8088 HTTP interface with ordinary Digest auth.
 
 ## Authentication — HTTP configuration interface (port 8088) — HQPTuner's mechanism
 
