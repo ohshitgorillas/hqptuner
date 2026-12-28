@@ -6,6 +6,7 @@ requirements:
 files:
   - hqptuner/static/components/faceplate/drawers/output.js
   - tests/js/components/faceplate-drawers-output/drawers-output-mode.test.js
+  - tests/js/components/faceplate-drawers-output/drawers-output-schema.test.js
   - hqptuner/static/store/faceplate/bottom/switcher.js
   - hqptuner/static/components/faceplate/bottom/Switcher.js
   - hqptuner/static/css/switcher.css

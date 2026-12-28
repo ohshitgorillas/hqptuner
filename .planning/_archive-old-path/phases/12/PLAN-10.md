@@ -21,6 +21,7 @@ files:
   - hqptuner/data/settings.json
   - tests/js/store/narrow/localbackends.test.js
   - tests/js/components/faceplate-drawers-output/drawers-output-backenddesc.test.js
+  - .filepawl.toml
 ---
 
 # Phase 12: Station builder - Plan 10: CoreAudio is a backend HQPTuner reads and writes

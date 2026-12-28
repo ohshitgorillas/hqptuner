@@ -21,6 +21,7 @@ files:
   - tests/js/components/faceplate-builders/station-rates.test.js
   - tests/js/components/faceplate-builders/station-steps.test.js
   - tests/js/components/faceplate-builders/station-connection.test.js
+  - tests/js/support/rendered/stationwire.js
   - hqptuner/api/routes/stations.py
   - hqptuner/core/checks/limitchecks.py
   - tests/core/test_dsd48_check.py
