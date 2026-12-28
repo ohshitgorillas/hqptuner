@@ -79,6 +79,13 @@ def _reply(element_name: str, root: ET.Element) -> Reply:
     return Reply(element_name, root.get("result"), (root.text or "").strip())
 
 
+def _raise_refusal(reply: Reply) -> None:
+    """Raise the daemon's refusal where ``reply`` is one."""
+    refused = reply.refusal()
+    if refused is not None:
+        raise refused
+
+
 def state_mismatch_of(expected: dict[str, str], state: dict[str, str]) -> StateMismatchError | None:
     """Return the mismatch of the ``state`` read back against ``expected``, or None when every attribute matches."""
     mismatch = {k: (want, state.get(k)) for k, want in expected.items() if state.get(k) != want}
@@ -210,6 +217,12 @@ class ControlClient:
                     await self.close()
                     raise
 
+    async def request_accepted(self, element: str) -> ET.Element:
+        """Send one XML command document and return the answer's root, raising the daemon's refusal."""
+        root = await self.request(element)
+        _raise_refusal(_reply(_element_name(element), root))
+        return root
+
     async def _recv_document(self, command: str) -> ET.Element:
         reader = self._reader
         if reader is None:
@@ -325,9 +338,7 @@ class ControlClient:
 
     async def set_command(self, element_name: str, **attrs: str) -> None:
         """Setter with result check: a refusal (result="Error") raises with the reason."""
-        refused = (await self.send(element_name, **attrs)).refusal()
-        if refused is not None:
-            raise refused
+        _raise_refusal(await self.send(element_name, **attrs))
 
     # --- typed setters (index domain) ---------------------------------
     #
@@ -347,9 +358,7 @@ class ControlClient:
 
     async def set_filter(self, nx: str, x1: str | None = None) -> None:
         """Set the filter pair (``send_filter``), raising the daemon's refusal."""
-        refused = (await self.send_filter(nx, x1)).refusal()
-        if refused is not None:
-            raise refused
+        _raise_refusal(await self.send_filter(nx, x1))
 
     async def send_volume(self, db: str) -> Reply:
         """Send absolute volume in dB via `<Volume value="..."/>`; refused when `VolumeRange` reports `enabled="0"`."""
@@ -357,9 +366,7 @@ class ControlClient:
 
     async def set_volume(self, db: str) -> None:
         """Set absolute volume in dB, raising the daemon's refusal."""
-        refused = (await self.send_volume(db)).refusal()
-        if refused is not None:
-            raise refused
+        _raise_refusal(await self.send_volume(db))
 
     async def state_readback(self) -> tuple[dict[str, str], CommandRefusedError | None]:
         """Run `<State/>` to verify a setter: the settings snapshot, and HQPlayer's refusal of the read, if it refused.

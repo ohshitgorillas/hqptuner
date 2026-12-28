@@ -14,6 +14,7 @@ dependencies = [
     "defusedxml",
     "python-multipart",
     "numpy",
+    "cryptography",
     "pystray; sys_platform == 'darwin' or sys_platform == 'win32'",
     "pillow; sys_platform == 'darwin' or sys_platform == 'win32'",
 ]
@@ -358,6 +359,7 @@ packages = [
   "hqptuner.conf",
   "hqptuner.core",
   "hqptuner.engine",
+  "hqptuner.engine.secure",
   "hqptuner.fields",
   "hqptuner.lanes",
   "hqptuner.lanes.http",

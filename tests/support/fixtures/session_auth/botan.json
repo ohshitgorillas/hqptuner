@@ -1,0 +1,18 @@
+{
+  "source": "Botan 3.9.0: PK_Signer and PK_Verifier with \"SHA-256\", PK_Key_Agreement with \"HKDF(SHA-256)\" and no salt, ChaCha20Poly1305 with no associated data. Every key is a throwaway: the app's Ed25519 seed is 32 bytes of 0x01, the engine's 32 of 0x02, the client's P-256 scalar 32 of 0x03, the engine's 32 of 0x04. The name nonce is 12 bytes of 0x05, the empty name's 12 of 0x06, the document's 12 of 0x07.",
+  "login": {
+    "client_public": "BFkat3HrvP1tnLkJTRBlKK3Rpp1EwsH2J/CJ7Fi5xhrfn05qvw0EXAxpOjxorXyXynK+ZN70om/s0mPdmKkngPA=",
+    "client_signature": "rnoJ51GbhVbjRRoRbtcBMmXAX5hfcPdbZxpyK2Cd8FXZvoe8GC8/VHVyEKQ4qzcFbEhR0j2ns69wicpKb1uRCA==",
+    "engine_public": "BHMQPsMLPM9X2q4I6TU0rvFEo1lAz2u7oSoM98vV1lpk2CyMmenTxF+SRbqbJ5gsmuqOwduUsZxEeVlCwOsiqjI=",
+    "engine_signature": "SJ4JLD8Rn+Pbn/WKWHsf3dKrfsP0pPlWi4qYU79MDgNDtvMLPUKXSDTOirIiqA/VPF7Lw7jRnI3KssSOREaSCQ=="
+  },
+  "texts": {
+    "name": { "plain": "Living room", "nonce": "BQUFBQUFBQUFBQUF", "sealed": "Ya6FMxrcylkDwSKAzz0m3naPR4KqteNMldee" },
+    "empty_name": { "plain": "", "nonce": "BgYGBgYGBgYGBgYG", "sealed": "iuvBTStBRArar3b8UHQtNw==" },
+    "document": {
+      "plain": "<?xml version=\"1.0\"?><hqplayer note=\"é &amp; more\"/>",
+      "nonce": "BwcHBwcHBwcHBwcH",
+      "sealed": "0HIarwjwlBhTCMDSJXTGP8QthuS+4dp4TjiPmGYJw6J/wPnmiRMfihW9uVciIhHrDz1gRk4SicTxQ7OHCGBDrZi32wXa"
+    }
+  }
+}
