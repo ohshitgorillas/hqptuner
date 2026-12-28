@@ -2,7 +2,7 @@
   "number": 2,
   "epic": "",
   "stories": ["ST-2", "ST-3", "ST-4"],
-  "status": "in-review",
+  "status": "closed",
   "review": "accepted",
   "branch": "cadence/sprint-2",
   "done_when": []
