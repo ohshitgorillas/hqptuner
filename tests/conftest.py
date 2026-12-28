@@ -13,6 +13,8 @@ module that wants one — and the manager fixtures built on them."""
 
 import contextlib
 import functools
+import gc
+import itertools
 import os
 import socket
 import struct
@@ -111,6 +113,26 @@ def _no_daemon_but_the_fakes(_no_inherited_environment: dict[str, str]) -> Itera
             mp.setenv(env, str(sock.getsockname()[1]))
         mp.setenv("HQPTUNER_CONTAINER_HOST_ALIAS", _UNSERVED_ADDRESS)
         yield
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _collected_once() -> None:
+    """Take the imported app and the collected tests out of the garbage collector's reach before the first test runs.
+
+    They live as long as the session, so every full collection during the run would walk them to free nothing.
+    """
+    gc.collect()
+    gc.freeze()
+
+
+#: The number each test's directory carries, so its name is the session's own without a look at the ones before it.
+_DIRECTORIES = itertools.count()
+
+
+@pytest.fixture
+def tmp_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A directory of the test's own, in place of pytest's, which lists every earlier test's directory to name one."""
+    return tmp_path_factory.mktemp(f"test-{next(_DIRECTORIES)}", numbered=False)
 
 
 @pytest.fixture
@@ -364,9 +386,9 @@ async def clamping_manager(
 # --- ports and guards for the REST app under test ---------------------------
 
 
-@pytest.fixture(scope="module", autouse=True)
+@pytest.fixture(scope="session", autouse=True)
 def _app_shells() -> Iterator[None]:
-    """Stop the app shells a module's apps ran on once the module is done (``apps.ready_app``)."""
+    """Stop the app shells the session's apps ran on once it is done (``apps.ready_app``)."""
     yield
     apps.close_shells()
 
