@@ -1,0 +1,37 @@
+{
+  "phase": "agile/sprints/3/sprint.json",
+  "story": "agile/stories/ST-5.json",
+  "trigger": "plan",
+  "discriminator": "build-b0777cd67149ac2b-0d703616",
+  "round": 1,
+  "base": "b0777cd67149ac2b",
+  "head": "b0777cd67149ac2b",
+  "base_id": "b0777cd67149ac2bacaf6cf1bfc03d143a003031",
+  "head_id": "b0777cd67149ac2bacaf6cf1bfc03d143a003031",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "/tmp/cad-LyYjKB/ST-5-plan.md",
+      "line": 53,
+      "severity": "medium",
+      "claim": "Task 2's fitness check for a Mac upload is only 'has a live hqplayerd root element' via xmledit.find_element, which is a regex match on the open tag (hqptuner/conf/xmledit.py open_tag_re/live_tags). It proves neither that the document is complete nor that it decodes. A truncated config and a config with non-UTF-8 attribute bytes therefore both pass, although the task's own reason is that on a Mac nobody but HQPTuner judges the file before it is posted.",
+      "failure_scenario": "(1) On a Mac, upload a bare hqplayerd.xml cut off after `<?xml version=\"1.0\"?><hqplayerd>` plus a few elements, as an interrupted copy leaves it. find_element matches, so it is accepted. macform.whole_config sets every page checkbox the cut file does not mention to \"0\", and matrixform.whole_matrix sets the matrix switch, Expand HF, IIR to FIR and every post-processing switch to off. send_config posts these to /config and /matrix. The read-back then matches what was sent, so the restore is reported as landed, and Task 3 makes the previous preset active again, where the next auto-save writes the damaged config into it. This is the 'every box off' post that Task 2 exists to prevent. (2) Upload a config where an attribute HQPTuner reads holds a Latin-1 byte. xmledit.get_attr calls `.decode()` and raises UnicodeDecodeError, first inside send_config at `MatrixLoad(xml)` (whole_matrix -> presetconf.read_config). That is a plain ValueError, not a GroundingError, ControlError or httpx.HTTPError, so none of the catches Task 1 lists applies and the route answers 500 internal_error. By then the carried descriptions are merged and the safety copy is written, against the plan's rule that an unfit upload is refused before anything is stored. Evidence is from reading the code; no test was run. A well-formedness parse (or root close-tag check) plus a trial read of the fields in the same pre-check would close both.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "e1b6121f11bd18aa",
+      "citation_missing": true,
+      "base_id": "b0777cd67149ac2bacaf6cf1bfc03d143a003031",
+      "head_id": "b0777cd67149ac2bacaf6cf1bfc03d143a003031"
+    }
+  ]
+}
