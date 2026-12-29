@@ -230,6 +230,7 @@ Disclosure follows staged values, not applied ones, so it updates before Apply.
 - **Transport params are per-backend, not mode-gated.** The Embedded `/config` form scopes device / DAC bits / DoP / 48k-DSD / buffer per backend (`alsa_*` vs `net_*`, independent values). "DAC bits grays in SDM / DoP grays in PCM" belongs to the *desktop* app and does not apply here. IPv6 is Network-only.
 - ALSA / Network sections **collapse** by backend rather than gray; every field still persists, because the daemon rejects a partial form.
 - FFT filter length has no card of its own: it renders inside a chain card only while that chain's OWN filter slots select an FFT-family filter, so auto mode with FFT on both sides shows it in both cards, and it is absent everywhere else. The daemon carries one `fft_size` field, so the two renders are two views of one value.
+- The switch that skips the source cleanup filter for DSD sources (`sdm_nocleanup`) is absent while the daemon's `/config` page has no field of that name, which is HQPlayer 6.2. A version number, the config file or a previewed preset never decides it.
 - E-core allocation is meaningful only on hybrid CPUs and carries a muted "hybrid CPUs only" caption.
 - Graying carries no caption where a reason string would reflow the row on a mode change (`quietGray`).
 

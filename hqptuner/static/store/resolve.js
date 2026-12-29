@@ -156,6 +156,8 @@ export const activePreset = computed(() => (config.value && config.value.active)
 
 // A previewed preset's values are the baseline for its grounded fields, so the
 // editor shows the preset before it's applied and tweaks read as dirty over it.
+// An absentOff entry the preset leaves out is off. An empty preview is one whose
+// read failed: it says nothing, so the control keeps showing what runs.
 /**
  * @param {SchemaField} entry
  * @returns {{ value: string | number | boolean } | null}
@@ -163,7 +165,9 @@ export const activePreset = computed(() => (config.value && config.value.active)
 function previewedValue(entry) {
   const preview = previewConfig.value;
   const key = fieldKey(entry);
-  return preview && key in preview ? { value: preview[key] } : null;
+  if (!preview) return null;
+  if (key in preview) return { value: preview[key] };
+  return entry.absentOff && Object.keys(preview).length ? { value: "0" } : null;
 }
 
 // The config XML is wider than the form for a few settings — volume_fixed is

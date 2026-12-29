@@ -6,7 +6,7 @@
 // use the card.
 //
 // The DSD Sources half is collapsible and starts shut: most libraries are
-// entirely PCM, so its three controls are dead weight for most users. The narrow
+// entirely PCM, so its controls are dead weight for most users. The narrow
 // bar's "Source format" switch is its auto driver, one control opening the
 // subsection in BOTH cards at once — which is the whole reason it is a narrow-bar
 // facet rather than a second copy of the subhead button.
@@ -15,7 +15,7 @@ import { html, Tri } from "../../lib/dom.js";
 import { Field } from "../widgets/Field.js";
 import { ChainPack } from "../ChainPack.js";
 import { AutopilotToggle } from "../widgets/AutopilotToggle.js";
-import { effective } from "../../store/resolve.js";
+import { configByName, effective } from "../../store/resolve.js";
 import { optionsFor } from "../../store/ui/options.js";
 import { Card, collapseFrom } from "../common.js";
 import { nSrcFormat } from "../../store/narrow/state.js";
@@ -134,6 +134,9 @@ const sdmFft = computed(() => usesFft(SDM_FILTERS));
 /** @param {{ on: { value: boolean } }} props `on` is the chain's own FFT computed */
 const FftLength = ({ on }) => (on.value ? html`<${Field} k="fft_size" />` : null);
 
+// HQPlayer 6.2 has no such setting, and its /config form no such field.
+const SkipCleanup = () => ("sdm_nocleanup" in configByName.value ? html`<${Field} k="sdm_nocleanup" />` : null);
+
 /** Pre-process card: the junk filter with its auto-pilot beneath it, and the pre-before-meter toggle beside them.
  *
  * A chain pack rather than a plain one, by the relatedness rule (`docs/design-system.md`): the switch belongs under
@@ -184,6 +187,7 @@ export const SdmChainCard = () =>
         <${Field} k="sdm_integrator" />
         <${Field} k="sdm_conversion" />
         <${Field} k="direct_sdm" />
+        <${SkipCleanup} />
       <//>
     <//>
   <//>`;

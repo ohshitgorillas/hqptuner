@@ -162,6 +162,16 @@ export const dsp = {
     lane: "http",
     field: "direct_sdm",
   },
+  // HQPlayer 6.3's own setting: rendered only where the daemon's /config form
+  // has it (ConversionCards.js).
+  sdm_nocleanup: {
+    label: "Skip HF Filter",
+    group: "dsp",
+    widget: "checkbox",
+    lane: "http",
+    field: "sdm_nocleanup",
+    absentOff: true,
+  },
   dsd_gain_6db: {
     label: "Source gain",
     bool: true,
