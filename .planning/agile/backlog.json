@@ -9,6 +9,7 @@
     "BL-8",
     "BL-9",
     "BL-10",
+    "BL-30",
     "BL-11",
     "BL-2",
     "BL-12",
@@ -357,6 +358,15 @@
       "epic": "",
       "done_when": [],
       "outcome": "Owner 2026-11-30 (session 43ccd1d8), titles: owner's greeting writes \"Station Builder\"; the page titles read \"Station builder\" and \"Profile builder\". Asked whether both become \"Station Builder\" and \"Profile Builder\" everywhere: \"I literally don't give a fuck\", then \"make the titles fucking consistent I don't fucking care goddamn\".",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-30",
+      "name": "Add and remove stations from the header's station list while the Station Builder is hidden. Add: a last row \"New station\" opens a name field with Save and Cancel; Save stores the running config under that name with no restart, and asks before overwriting a name in use. Remove: a × on every station row except the loaded one, which asks first, then deletes the station with its snapshots and listening mode. Wording reused from the Station Builder, proposed and not yet owner-approved for this place. Needed for the release, before the v2 cutover (BL-11).",
+      "epic": "",
+      "done_when": [],
+      "outcome": "",
       "requirements": [],
       "spine_decisions": []
     }
