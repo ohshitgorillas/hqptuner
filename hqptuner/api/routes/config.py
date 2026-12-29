@@ -20,13 +20,15 @@ from hqptuner.api.models import EngineBody
 from hqptuner.conf import presetzip
 from hqptuner.conf.engineconf import UnreadableArchiveError
 from hqptuner.conf.httpforms import FormField
+from hqptuner.conf.xmledit import GroundingError
 from hqptuner.core import engineread
 from hqptuner.core.applyops import EngineApplyResult
+from hqptuner.core.manager import ConnectionManager
 from hqptuner.engine.controlerrors import ControlError
 from hqptuner.engine.devicecaps import DeviceCaps
-from hqptuner.lanes import rescan, settle
+from hqptuner.lanes import archivesource, rescan, settle
 from hqptuner.lanes.live import overrides
-from hqptuner.presets import fileconfig, presetlane
+from hqptuner.presets import fileconfig, maclane, presetlane
 from hqptuner.presets.presetlane import PresetOption
 from hqptuner.presets.store.descriptions import DescriptionError, DescriptionStore
 from hqptuner.presets.store.export import state_archive
@@ -77,7 +79,7 @@ class PresetPreview:
 
 @dataclass(frozen=True)
 class RestoreAnswer:
-    """``POST /api/restore``: how many bytes of the upload reached the daemon."""
+    """``POST /api/restore``: how many bytes of the upload were taken."""
 
     bytes: int
 
@@ -367,14 +369,41 @@ async def _read_upload(cfgfile: UploadFile) -> bytes:
     return data
 
 
+async def _push(manager: ConnectionManager, data: bytes) -> None:
+    """Send the upload to ``POST /restore`` as it is, and wait for the daemon to come back."""
+    mark = settle.mark_connect(manager)
+    await settle.restore(manager, data, mark=mark)
+    # The restore restarted the daemon under us. Answering here would report a restore
+    # done while both lanes are still down, and the page would read Unreachable a moment
+    # after being told it succeeded; the answer waits for the daemon to come back whole.
+    await settle.await_ready(manager, mark)
+
+
+async def _restore(manager: ConnectionManager, data: bytes) -> None:
+    """Make the upload the running config: through a Mac daemon's forms, and through ``/restore`` on any other."""
+    try:
+        if archivesource.is_mac(manager.readings.info):
+            await maclane.restore(manager, maclane.uploaded_config(data))
+        else:
+            await _push(manager, data)
+    except GroundingError as exc:
+        raise refuse(InvalidInputError(error=exc)) from exc
+    except (ControlError, httpx.HTTPError) as exc:
+        raise refuse(RestoreFailedError(error=exc)) from exc
+
+
 @router.post("/restore")
 async def restore(cfgfile: Annotated[UploadFile, File()], manager: HttpMgr, request: Request) -> RestoreAnswer:
-    """Push a user-uploaded settings archive to the daemon, recording its name, size, and SHA-256 first.
+    """Restore a user-uploaded settings archive, recording its name, size, and SHA-256 first.
 
     The daemon self-restarts on it, interrupting playback. The one thing taken out of the archive first is
     HQPTuner's own descriptions member, which ``GET /api/backup`` put there: it is folded into this install's store
     and never handed to hqplayerd, which did not write it and has no idea what it is. Everything else — including a
-    bare XML upload, which is not an archive at all — reaches the daemon exactly as the user sent it.
+    bare XML upload, which is not an archive at all — reaches the daemon exactly as the user sent it, except on a Mac.
+
+    A Mac daemon takes no archive. The upload's working config is posted through its ``/config`` and ``/matrix`` forms
+    instead, and the rest of the archive stays out: speaker settings, saved matrix profiles, HQPlayer's own presets
+    and filter files are left as they are there.
     """
     data = await _read_upload(cfgfile)
     manager.audit.restore_upload(cfgfile.filename or "", len(data), hashlib.sha256(data).hexdigest())
@@ -396,13 +425,5 @@ async def restore(cfgfile: Annotated[UploadFile, File()], manager: HttpMgr, requ
             # in front of the user's restore.
             log.warning("carried descriptions not restored: %s", exc)
     async with manager.applyops.write_lock:
-        mark = settle.mark_connect(manager)
-        try:
-            await settle.restore(manager, data, mark=mark)
-        except (ControlError, httpx.HTTPError) as exc:
-            raise refuse(RestoreFailedError(error=exc)) from exc
-        # The restore restarted the daemon under us. Answering here would report a restore
-        # done while both lanes are still down, and the page would read Unreachable a moment
-        # after being told it succeeded; the answer waits for the daemon to come back whole.
-        await settle.await_ready(manager, mark)
+        await _restore(manager, data)
     return RestoreAnswer(bytes=len(data))

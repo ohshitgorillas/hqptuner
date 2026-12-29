@@ -1,4 +1,4 @@
-"""The preset lane's half that only a Mac daemon has, which serves no ``/restore``.
+"""The preset lane's half that only a Mac daemon has, which serves no ``/restore``, and an uploaded backup's restore.
 
 A preset is loaded through the daemon's own forms (``lanes/http/macload.py``) and put into HQPlayer's profile list by
 the daemon itself (``lanes/http/profilelist.py``). ``presetlane`` runs both where the restore stands elsewhere.
@@ -10,7 +10,7 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from hqptuner.conf import presetconf
+from hqptuner.conf import presetconf, presetzip
 from hqptuner.conf.mac import ownelements
 from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.http import macload, profilelist
@@ -85,3 +85,20 @@ async def send(mgr: ConnectionManager, name: str, xml: bytes) -> PresetLoad:
     # before the preset is active, so that no auto-save can take the speaker settings left running for its own
     mgr.presetops.speakers.record(name, running_config(await archivesource.settings_archive(mgr)))
     return PresetLoad(name, result)
+
+
+def uploaded_config(data: bytes) -> bytes:
+    """Return the config an uploaded settings backup holds: the archive's working one, or a bare upload itself."""
+    return running_config(data) if presetzip.is_archive(data) else data
+
+
+async def restore(mgr: ConnectionManager, xml: bytes) -> RestoreResult:
+    """Make ``xml``, the config of an uploaded settings backup, the running one, and say what did not land."""
+    mgr.presetops.persist_backup_for_restore(await archivesource.settings_archive(mgr), held=False)
+    result = await macload.send_config(mgr, xml, posting=lambda: None)
+    if result.outcome is not RestoreOutcome.APPLIED:
+        log.warning("an uploaded settings backup did not land: %s", result)
+    # the posts restarted the daemon, so what was read before them is the previous engine's
+    await settle.resync_engine_state(mgr)
+    await mgr.refresh_http_forms()
+    return result
