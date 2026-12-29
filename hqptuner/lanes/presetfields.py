@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from hqptuner.conf import engineconf, presetconf, xmledit
+from hqptuner.conf import engineconf, presetconf, presetiface, xmledit
 from hqptuner.lanes.live import overrides
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
@@ -63,6 +63,12 @@ def _mirrored_preset(mgr: ConnectionManager) -> str | None:
     return name
 
 
+def mirrors_newer_settings(mgr: ConnectionManager) -> bool:
+    """Whether the preset auto-save mirrors holds a setting only a newer daemon has, so its copy depends on the page."""
+    name = _mirrored_preset(mgr)
+    return name is not None and bool(presetiface.newer_settings(mgr.presetops.store.read(name)))
+
+
 def autosave_mirror(mgr: ConnectionManager, intended_xml: bytes | None = None) -> dict[str, bytes]:
     """Return the ``data/cfgs`` member a restore should carry.
 
@@ -71,13 +77,14 @@ def autosave_mirror(mgr: ConnectionManager, intended_xml: bytes | None = None) -
     Auto-save itself never restores, so the mirror rides restores that happen
     anyway. ``intended_xml`` is the working config that restore lands; folded with
     the live overrides it is exactly what the next auto-save will store. Without it
-    (an engine-lane restore) the store file itself is the freshest mirror. Empty
-    when auto-save is off, no preset is active, or the preset has no store file yet.
+    (an engine-lane restore) the store file itself is the freshest mirror, less the
+    settings the last ``/config`` page read says this daemon lacks. Empty when
+    auto-save is off, no preset is active, or the preset has no store file yet.
     """
     name = _mirrored_preset(mgr)
     if name is None:
         return {}
     member = engineconf.snapshot_member_name(name)
     if intended_xml is None or xmledit.find_element(intended_xml, xmledit.ROOT) is None:
-        return {member: mgr.presetops.store.read(name)}
+        return {member: presetiface.drop_lacking(mgr.presetops.store.read(name), mgr.readings.config_form)}
     return {member: presetconf.apply_edits(intended_xml, overrides.live_overrides(mgr))}

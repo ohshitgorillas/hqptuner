@@ -179,3 +179,19 @@ async def test_an_autosave_on_a_mac_page_without_the_box_keeps_the_setting(start
     )
     await presetlane.autosave(mac.manager)
     assert preset_attributes(mac.manager, "engine", "sdm_nocleanup") == ("1",)
+
+
+# --- the copy an engine apply carries under auto-save ---------------------------
+
+
+@pytest.mark.parametrize("reread", [False, True], ids=["last page a 6.3 one", "page read since"])
+@pytest.mark.parametrize(("release", "value"), RELEASES)
+def test_an_engine_apply_uploads_the_presets_copy_with_the_attribute_only_to_a_daemon_that_has_it(
+    http_client: TestClient, http_daemon: dict[str, Any], release: str, value: str | None, *, reread: bool
+) -> None:
+    _save(http_client, autosave=True)
+    _become(http_daemon, release)
+    if reread:
+        http_client.post("/api/config/refresh")
+    http_client.post("/api/engine", json={"overrides": {"cuda": "0"}})
+    assert _nocleanup(_uploaded(http_daemon, MIRROR)) == value

@@ -17,7 +17,7 @@ from hqptuner import voltrace
 from hqptuner.conf import engineconf, httpauth
 from hqptuner.conf.matrixprofiles import MATRIX_PROFILE_SAVE
 from hqptuner.engine.controlerrors import ControlError
-from hqptuner.lanes import archivesource, settle
+from hqptuner.lanes import archivesource, presetfields, settle
 from hqptuner.lanes.http import engineattrs, macbatch, restore
 from hqptuner.lanes.http.engineattrs import EngineVerification
 from hqptuner.lanes.http.readback import ReplacedDevice
@@ -240,6 +240,9 @@ class ApplyOps:
             raise declined
         backup = await archivesource.settings_archive(mgr)
         mgr.presetops.persist_backup_for_apply(backup)
+        if presetfields.mirrors_newer_settings(mgr):
+            # the restore carries that preset, judged by the page: the last one read can be another daemon's
+            await mgr.refresh_http_forms()
         result = await engineattrs.apply(mgr, backup, overrides, mgr.readings.active_config, all_presets=all_presets)
         # same restart, same stale readings as the staged-apply path above
         await settle.resync_engine_state(mgr)
