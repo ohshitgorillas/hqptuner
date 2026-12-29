@@ -9,6 +9,7 @@ import { Field } from "../widgets/Field.js";
 import { BypassNote } from "../matrix/BypassNote.js";
 import { noteFor } from "../../store/prose.js";
 import { effective } from "../../store/resolve.js";
+import { schema } from "../../store/schema.js";
 import { optionsFor } from "../../store/ui/options.js";
 import { BACKEND_LABELS, fieldOf, localBackends } from "../../store/ui/backends.js";
 import { NarrowBar } from "../narrowbar/Bar.js";
@@ -33,7 +34,9 @@ const disclosure = (name) => ({
   override: signal(null),
 });
 // One per backend that can own a section, whether or not this daemon has it.
-const SECTIONS = Object.fromEntries(["alsa", "asio", "wasapi", "network"].map((name) => [name, disclosure(name)]));
+const SECTIONS = Object.fromEntries(
+  ["alsa", "asio", "wasapi", "coreaudio", "network"].map((name) => [name, disclosure(name)]),
+);
 
 // DAC correction applies in every mode and on every backend, so there is no
 // automatic disclosure for it to follow: it stands open until the user folds it.
@@ -76,7 +79,8 @@ function DeviceAlert() {
 }
 
 // The backend sections, each revealing itself when its backend is selected. A
-// daemon's local backends (ALSA, or ASIO and WASAPI) share one layout.
+// daemon's local backends (ALSA, or ASIO and WASAPI, or CoreAudio) share one
+// layout, less any setting the backend does not have.
 /** @param {{ name: string }} props the local backend's wire value */
 const LocalCard = ({ name }) => {
   const { open, override } = SECTIONS[name];
@@ -86,9 +90,9 @@ const LocalCard = ({ name }) => {
     collapse=${collapseFrom(open, override)}
   >
     <div class="pack">
-      ${["device", "offset", "bits", "period", "dop", "anydsd"].map(
-        (setting) => html`<${Field} key=${setting} k=${fieldOf(name, setting)} />`,
-      )}
+      ${["device", "offset", "bits", "period", "dop", "anydsd"]
+        .filter((setting) => fieldOf(name, setting) in schema)
+        .map((setting) => html`<${Field} key=${setting} k=${fieldOf(name, setting)} />`)}
     </div>
   <//>`;
 };

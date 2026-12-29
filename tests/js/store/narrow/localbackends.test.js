@@ -1,9 +1,10 @@
-// Behavioral suite for the narrowing a Windows daemon's local backends take part
-// in. ASIO and WASAPI carry the same per-backend settings ALSA does, under their
-// own field names, so each question the store asks of "the active backend" has
-// to reach that backend's own field: its device (store/narrow/devicecaps.js),
-// its DoP switch (same module) and its DSD rate-family flag
-// (store/narrow/match.js).
+// Behavioral suite for the narrowing a Windows or Mac daemon's local backends take
+// part in. ASIO, WASAPI and CoreAudio carry the same per-backend settings ALSA
+// does, under their own field names, so each question the store asks of "the
+// active backend" has to reach that backend's own field: its device
+// (store/narrow/devicecaps.js), its DoP switch (same module) and its DSD
+// rate-family flag (store/narrow/match.js). No daemon announces a CoreAudio
+// device's rates in a known form, so only the last of the three is asked of it.
 //
 // Every case seeds the /api/config payload whole, through the exported `config`
 // signal over a staging wire, and clears the pending buffer first (the shared
@@ -34,7 +35,8 @@ import {
 /** @typedef {import("../../support/devicecaps-harness.js").MenuOption} MenuOption */
 
 const SDM_OPTIONS = /** @type {MenuOption[]} */ (schema.sdm_rate.options);
-const LOCAL = ["asio", "wasapi"];
+const RATED = ["asio", "wasapi"];
+const LOCAL = [...RATED, "coreaudio"];
 // A device name no other field in a fixture carries.
 const DEVICE = "Studio interface";
 
@@ -64,7 +66,7 @@ async function seed(fields, deviceCaps = null) {
  */
 const grayed = (options, tier) => options.find((o) => o.value === tier)?.disabled === true;
 
-for (const backend of LOCAL) {
+for (const backend of RATED) {
   test(`test_the_${backend}_backend_matches_the_capability_against_its_own_device`, async () => {
     await seed({ backend, [`${backend}_device`]: DEVICE, net_device: NET_DEVICE }, caps(DEVICE, PCM_TO_192, []));
     assert.equal(grayed(grayRatesByDevice(PCM_OPTIONS, "pcm"), PCM_8X), true);
@@ -81,7 +83,9 @@ for (const backend of LOCAL) {
     const out = grayRatesByDevice(SDM_OPTIONS, "sdm");
     assert.deepEqual([grayed(out, DSD64), grayed(out, DSD128)], [false, true]);
   });
+}
 
+for (const backend of LOCAL) {
   test(`test_the_${backend}_backend_is_44_1k_only_when_its_own_dsd_rates_flag_is_off`, async () => {
     await seed({ mode: "sdm", backend, [`${backend}_anydsd`]: "0", net_anydsd: "1" });
     assert.equal(dsd44kOnly.value, true);
