@@ -3,14 +3,16 @@
 import { isPcm, isSdm } from "./gray.js";
 import { DISCOVERY, DSD_RATE_FAMILIES, DSD_RATES, DSD_TRANSPORT, MODES, PCM_RATES } from "./options.js";
 
-// The six settings of a local output backend. ALSA on a Linux daemon, ASIO and
-// WASAPI on a Windows one: the daemon's form carries the same six per backend,
-// each named with the backend's own prefix.
+// The settings of a local output backend. ALSA on a Linux daemon, ASIO and
+// WASAPI on a Windows one, CoreAudio on a Mac: the daemon's form carries the same
+// ones per backend, each named with the backend's own prefix. CoreAudio alone has
+// no buffer time.
 /**
  * @param {string} prefix the backend's wire value, which its form fields carry
+ * @param {boolean} [buffered] whether the backend has a buffer time
  * @returns {Record<string, SchemaField>}
  */
-const localBackend = (prefix) => ({
+const localBackend = (prefix, buffered = true) => ({
   [`${prefix}_device`]: {
     label: "Output Device",
     group: "output",
@@ -42,17 +44,28 @@ const localBackend = (prefix) => ({
     // while the output is in SDM is a perfectly reasonable thing to stage.
     adviseWhen: isSdm,
   },
-  [`${prefix}_period`]: {
-    label: "Buffer time",
-    group: "output",
-    note: "buffer_time",
-    widget: "number",
-    lane: "http",
-    field: `${prefix}_period`,
-    unit: "ms",
-  },
+  ...(buffered ? localPeriod(prefix) : {}),
   ...localDsd(prefix),
 });
+
+// The buffer time of a local output backend that has one.
+/**
+ * @param {string} prefix
+ * @returns {Record<string, SchemaField>}
+ */
+function localPeriod(prefix) {
+  return {
+    [`${prefix}_period`]: {
+      label: "Buffer time",
+      group: "output",
+      note: "buffer_time",
+      widget: "number",
+      lane: "http",
+      field: `${prefix}_period`,
+      unit: "ms",
+    },
+  };
+}
 
 // The two DSD transport switches of a local output backend.
 /**
@@ -234,6 +247,7 @@ export const output = {
   ...localBackend("alsa"),
   ...localBackend("asio"),
   ...localBackend("wasapi"),
+  ...localBackend("coreaudio", false),
 
   // --- Output: Network Audio backend section (backend network|combo) ---
   net_device: {

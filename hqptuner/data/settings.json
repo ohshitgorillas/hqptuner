@@ -36,6 +36,11 @@
       "tooltip": "Lists all the available audio endpoints in addition to the default endpoint, which is the one selected in Windows Control Panel.",
       "source": "manual §4"
     },
+    "coreaudio_device": {
+      "label": "Output device",
+      "tooltip": "Lists all the available CoreAudio audio endpoints.",
+      "source": "manual §4"
+    },
     "net_device": {
       "label": "Output device",
       "tooltip": "A list of remote audio devices is shown. This is always a combination of the NAA device plus the hardware device ID.",
