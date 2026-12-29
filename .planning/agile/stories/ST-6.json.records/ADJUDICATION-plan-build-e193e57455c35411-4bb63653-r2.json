@@ -1,0 +1,36 @@
+{
+  "phase": "agile/sprints/3/sprint.json",
+  "story": "agile/stories/ST-6.json",
+  "trigger": "plan",
+  "discriminator": "build-e193e57455c35411-4bb63653",
+  "round": 2,
+  "base": "e193e57455c35411",
+  "head": "e193e57455c35411",
+  "base_id": "e193e57455c354117e53b2124d75342fda27f1ec",
+  "head_id": "e193e57455c354117e53b2124d75342fda27f1ec",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "hqptuner/core/applyops.py",
+      "line": 190,
+      "severity": "medium",
+      "claim": "The fresh page read was added to preset loads only. Task 5 still judges a staged sdm_nocleanup by the last page read, which the revised Task 3 itself says can be another daemon's after a change of address or a failed refresh. Pointing HQPTuner at a 6.2 daemon with the edit still staged is the exact case Task 5 exists for. The auto-save rule added in Task 3 and the drop in Task 4 do not ask for a fresh read either.",
+      "failure_scenario": "sdm_nocleanup is staged on 6.3, then the user repoints to a 6.2 daemon whose web server is still starting. The refresh in apply_connection (api/routes/connection.py:204) fails, and readings.config_form keeps the 6.3 page. If the user applies without a preset switch before a later refresh succeeds, _apply_staged sees the box on the stale page and keeps the edit. The restore lane then waits in await_http_ready until the 6.2 web server answers, and writes the attribute to it. That breaks 'On 6.2 ... applying a leftover staged sdm_nocleanup writes no sdm_nocleanup attribute'. The window is short, because the connect and poll refreshes replace the page. Reading the page afresh in Task 5 when the batch holds a setting from the map, as Task 3 now does for loads, closes it. Task 4's function is synchronous, so its caller would have to do the read.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "0de6486360e52bb6",
+      "base_id": "e193e57455c354117e53b2124d75342fda27f1ec",
+      "head_id": "e193e57455c354117e53b2124d75342fda27f1ec"
+    }
+  ]
+}
