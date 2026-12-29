@@ -1,5 +1,5 @@
 {
-  "order": ["BL-3", "BL-4", "BL-6", "BL-7", "BL-8", "BL-9", "BL-10"],
+  "order": ["BL-3", "BL-4", "BL-6", "BL-7", "BL-8", "BL-9", "BL-10", "BL-11"],
   "items": [
     {
       "id": "BL-1",
@@ -89,6 +89,15 @@
     {
       "id": "BL-10",
       "name": "An acceptance line about approved copy quotes the exact text, and its check compares with that text.",
+      "epic": "",
+      "done_when": [],
+      "outcome": "",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-11",
+      "name": "A review finding that survives its check is fixed or has its own backlog item before its story is accepted.",
       "epic": "",
       "done_when": [],
       "outcome": "",

@@ -1,0 +1,89 @@
+{
+  "sprint": 4,
+  "evidence": {
+    "sprint": 4,
+    "outcome": "accepted",
+    "stories": [
+      {
+        "id": "ST-7",
+        "status": "done",
+        "held": "",
+        "no_commit": false,
+        "acceptance": {
+          "lines": [
+            {
+              "line": "`node --import ./tests/js/support/vendor-resolve.js --test tests/js/components/tabs/outputtab.test.js` passes a test where a form with the Mac daemon's fields shows a CoreAudio section holding exactly device, channel offset, DAC bits, DoP and 48k DSD, and a test where that form shows no ALSA section",
+              "ruling": "pass",
+              "showed": "The command (with a tap reporter added) exited 0 with 56 of 56 tests passing. Test 25, test_the_coreaudio_section_holds_exactly_the_five_settings_of_the_mac_form, passed: it renders the tab from a form with the five coreaudio_* fields and deep-equals every field key in the CoreAudio section to coreaudio_anydsd, coreaudio_bits, coreaudio_device, coreaudio_dop, coreaudio_offset. Test 26, test_a_mac_form_renders_no_alsa_section, passed: the same form renders no alsa-backend card head."
+            },
+            {
+              "line": "`node --import ./tests/js/support/vendor-resolve.js --test tests/js/components/tabs/outputtab.test.js` passes tests where the CoreAudio section is open for the coreaudio and combo backends and closed for network",
+              "ruling": "pass",
+              "showed": "In the same run, tests 27, 28 and 29 passed: the coreaudio-backend section's state is asserted equal to open for the coreaudio backend, open for combo and closed for network, each on the Mac form."
+            },
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" --no-cov -q tests/apply/mac_config/test_mac_coreaudio_settings.py` passes a test where all five CoreAudio settings staged through the API reach a Mac daemon, and the daemon's whole list of POSTs is one POST /config carrying the staged values, so no POST /restore is made",
+              "ruling": "pass",
+              "showed": "The command exited 0 with 1 passed. The test, test_mac_coreaudio_settings_staged_together_reach_the_daemon_in_one_config_post, stages device 83, offset 2, bits 24, DoP 1 and any-DSD 1 through the API, posts /api/config/apply, and asserts the fake Mac daemon's posts equal [(\"/config\", STAGED)]. The fake appends every POST it receives to that list, whatever the path, before answering, so a POST /restore would fail the assertion."
+            },
+            {
+              "line": "In hqptuner/data/settings.json, `jq -r .output.coreaudio_device.tooltip` prints exactly \"Lists all the available CoreAudio audio endpoints.\", and `jq -r .output.backend.tooltip` holds exactly \"WASAPI uses a Windows audio endpoint. CoreAudio uses a macOS audio endpoint. Network uses\"",
+              "ruling": "pass",
+              "showed": "The first jq printed: Lists all the available CoreAudio audio endpoints. The second jq's output, searched as a fixed string, contains: WASAPI uses a Windows audio endpoint. CoreAudio uses a macOS audio endpoint. Network uses"
+            },
+            {
+              "line": "`scripts/gate.sh make check` passes",
+              "ruling": "pass",
+              "showed": "Ran scripts/gate.sh make check once at c92f4f2e: exit=0 in 66 s. The saved log, /tmp/gate-make-d8Cimomi.log, shows pytest at 4107 passed, 184 deselected, and the JS suite at 4985 of 4985 passing, 0 failed. The tree check was clean before and after the run."
+            }
+          ],
+          "paired": true,
+          "result_text": ""
+        },
+        "commits": 6,
+        "commits_unread": "",
+        "findings": {
+          "own": {
+            "refuted": 0,
+            "fixed": 0,
+            "survived": 1,
+            "open": 0,
+            "advisory": 2
+          },
+          "other_sprints": {
+            "refuted": 0,
+            "fixed": 0,
+            "survived": 0,
+            "open": 0,
+            "advisory": 0
+          }
+        }
+      }
+    ],
+    "sprint_findings": {
+      "refuted": 0,
+      "fixed": 0,
+      "survived": 0,
+      "open": 0,
+      "advisory": 0
+    },
+    "sent_back": null,
+    "unreadable": []
+  },
+  "went_well": [
+    "ST-7 passed all five acceptance lines and never went back.",
+    "Acceptance lines named the test file to run and left the whole suite to the `make check` line.",
+    "The tooltip line quoted the approved text, and its check compared with that text."
+  ],
+  "do_better": [
+    "One finding survived its check, and the sprint's evidence shows no fix for it.",
+    "Two advisory findings were reported and never checked.",
+    "The CoreAudio write was proven only against a fake Mac daemon."
+  ],
+  "change_next": [
+    {
+      "line": "A review finding that survives its check is fixed or has its own backlog item before its story is accepted.",
+      "item": "BL-11"
+    }
+  ]
+}
