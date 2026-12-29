@@ -2,8 +2,8 @@
 
 A Mac daemon takes persistent settings as one whole ``POST /config`` (docs/protocol.md §3.6), so every field of the
 page has to be sent, filled from the daemon's own ``hqplayerd.xml``. ``presetconf.read_config`` answers for the fields
-every daemon's page has; the fields only the Mac page has are read here and kept out of ``presetconf``'s maps, which
-feed presets and ``GET /api/config`` on every platform.
+other daemons' pages have too; the fields only the Mac page has are read here and kept out of ``presetconf``'s maps,
+which feed presets and ``GET /api/config`` on every platform.
 """
 
 from __future__ import annotations
@@ -43,7 +43,6 @@ _FORM_ONLY: dict[str, tuple[str, str]] = {
     "ecores": ("engine", "ecores"),
     "lpcores": ("engine", "lpcores"),
     "nblocks": ("engine", "nblocks"),
-    "sdm_nocleanup": ("engine", "sdm_nocleanup"),
     COREAUDIO_DEVICE: ("coreaudio", "device"),
     "coreaudio_offset": ("coreaudio", "channel_offset"),
     "coreaudio_bits": ("coreaudio", "dac_bits"),
@@ -141,7 +140,7 @@ def whole_config(xml: bytes, boxes: Collection[str]) -> dict[str, str]:
     ``boxes`` are the page's checkboxes: one ``xml`` leaves out is off, and one no field is known for keeps what the
     page renders. The ``/matrix`` page's fields are not part of it, nor is the list of saved matrix profiles.
     """
-    known = presetconf.FIELD_MAP.keys() | _FORM_ONLY.keys()
+    known = presetconf.FIELD_MAP.keys() | presetconf.NEWER_DAEMON_MAP.keys() | _FORM_ONLY.keys()
     elsewhere = presetconf.MATRIX_PAGE_NAME.keys() | {MATRIX_PIPELINES, MATRIX_PROFILES}
     said = {
         name: value

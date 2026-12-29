@@ -173,10 +173,22 @@ def _input_html(st: dict[str, Any], match: re.Match[str]) -> str:
     return f'<input type="{match["kind"]}" name="{name}" value="{html.escape(str(st[name]))}"{rest}/>'
 
 
+#: The label of the box the 6.3 page has its ``sdm_nocleanup`` box after; the 6.0.4 capture has no such box.
+_DIRECT_SDM = "Direct SDM"
+
+
+def _nocleanup_html(st: dict[str, Any]) -> str:
+    checked = " checked" if st.get("sdm_nocleanup") == "1" else ""
+    return f'<input type="checkbox" name="sdm_nocleanup" value="1"{checked}/> Skip cleanup filter'
+
+
 def _http_render(st: dict[str, Any]) -> str:
     """GET /config form — the capture of the real page, current values from state."""
     page = _SELECT.sub(functools.partial(_select_html, st), _CONFIG_PAGE)
-    return _INPUT.sub(functools.partial(_input_html, st), page)
+    page = _INPUT.sub(functools.partial(_input_html, st), page)
+    if st["_nocleanup_box"]:
+        page = page.replace(_DIRECT_SDM, f"{_DIRECT_SDM}<br>\n{_nocleanup_html(st)}")
+    return page
 
 
 def _speakers_render(st: dict[str, Any]) -> str:
@@ -751,6 +763,10 @@ def state(**extra: object) -> dict[str, Any]:
         "volume_min": "-60",
         "volume_adaptive": "0",
         "defaults_volume": "-3",
+        # A 6.3 daemon's /config page has the sdm_nocleanup box; this 6.0.4 one has
+        # not. The attribute is in the config file only while a value is set.
+        "_nocleanup_box": False,
+        "sdm_nocleanup": None,
         # GET routes answered 503 instead of their page; tests move it mid-run
         "_fail_paths": [],
         "_lag": 0,

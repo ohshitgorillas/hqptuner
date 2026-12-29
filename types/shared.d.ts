@@ -205,5 +205,8 @@ interface SchemaField {
   bool?: boolean;
   appliesLive?: boolean;
   fileTruth?: boolean;
+  // The daemon leaves the setting out of a config until it is set, so a previewed
+  // preset without it means off (store/resolve.js previewedValue).
+  absentOff?: boolean;
   rescan?: boolean;
 }

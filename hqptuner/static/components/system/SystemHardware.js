@@ -12,7 +12,7 @@ import { api } from "../../lib/api.js";
 import { failText } from "../../lib/errtext.js";
 import { expireIf } from "../../lib/expiry.js";
 import { keepEdits } from "../../lib/keepedits.js";
-import { replacedText } from "../../store/apply-summary.js";
+import { persistentFailure, replacedText } from "../../store/apply-summary.js";
 import { metadata } from "../../store/signals.js";
 import { duringEngineWrite } from "../../store/enginewrite.js";
 import { notesVisible } from "../../store/ui/prefs.js";
@@ -344,6 +344,19 @@ export function HardwareCard() {
 
 const restoreStatus = signal("");
 
+// A Mac daemon takes a backup through its forms, so its answer carries a report
+// of what they left behind; every other daemon's carries none.
+/**
+ * @param {Parameters<typeof persistentFailure>[0]} report
+ * @returns {string}
+ */
+function restoredText(report) {
+  const failed = persistentFailure(report);
+  if (failed) return failed.text;
+  const restored = "Restored — daemon restarting.";
+  return report?.replaced?.length ? `${restored} ${replacedText(report.replaced)}` : restored;
+}
+
 /**
  * @param {{ target: HTMLInputElement }} e the file input's change event
  */
@@ -352,8 +365,8 @@ async function onRestore(e) {
   if (!file) return;
   restoreStatus.value = "restoring…";
   try {
-    await duringEngineWrite(() => api.restore(file));
-    restoreStatus.value = "Restored — daemon restarting.";
+    const answer = await duringEngineWrite(() => api.restore(file));
+    restoreStatus.value = restoredText(answer.persistent);
   } catch (err) {
     restoreStatus.value = failText("Restoring the settings failed: ", err);
   }

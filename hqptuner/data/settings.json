@@ -301,6 +301,11 @@
       "tooltip": "Direct playback disables all processing when the source is DSD content and the output is SDM to a DSD device or file. Note! Direct playback will disable volume control and set PCM volume to a fixed -3 dBFS value.",
       "source": "manual §4.5, readme §1.2 (direct_sdm)"
     },
+    "sdm_nocleanup": {
+      "label": "Skip HF Filter",
+      "tooltip": "Source cleanup filters are not applied to DSD sources when the output mode is SDM. This allows leaving the desired cleanup filter enabled at all times and having it applied only to PCM sources, as in most cases it is not needed for DSD sources. This also saves a considerable amount of processing power.",
+      "source": "manual §4.5, readme §1.2 (sdm_nocleanup)"
+    },
     "dsd_gain_6db": {
       "label": "Source gain",
       "tooltip": "DSDIFF or DSF files should typically have 6 dB of headroom on the signal level. By selecting \"+6 dB\", 6 decibels of gain is applied, removing this headroom from the converted signal. This way the normal playback level reaches that of normal PCM. However, this may cause overloads with some source material and may require extra attenuation using the volume control.",

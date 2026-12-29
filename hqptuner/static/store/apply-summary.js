@@ -4,8 +4,9 @@
 // Pure apart from the names: its one store import is the wire-key label
 // lookup, which reads the static control catalog and the loaded /api/metadata
 // names and nothing else. That is why it can sit outside the three-tree modules
-// with no risk of an import cycle. store/actions.js imports `summarize` and the
-// hardware card `replacedText`; the rest stays private to this module.
+// with no risk of an import cycle. store/actions.js imports `summarize`, the
+// hardware card `replacedText`, and the backup upload `replacedText` and
+// `persistentFailure`; the rest stays private to this module.
 
 import { engineStopped, liveFailureText, wireLabel } from "./ui/wirelabels.js";
 
@@ -150,10 +151,11 @@ function missingDevice(want) {
 }
 
 /**
+ * What the reader is told when a persistent write did not land, or null when it did.
  * @param {PersistentResult} [p] absent when the apply carried no persistent lane
  * @returns {Verdict | null}
  */
-function persistentFailure(p) {
+export function persistentFailure(p) {
   if (!p || p.applied) return null;
   const named = namedCause(p);
   if (named) return named;

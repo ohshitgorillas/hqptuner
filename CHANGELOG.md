@@ -10,6 +10,7 @@ Notable changes to HQPTuner. Format follows [Keep a Changelog](https://keepachan
 - **Parametric EQ stages can now be linear or minimum phase.**
 - **The maximum pre-ringing of linear phase IIR to FIR conversion can now be set.**
 - **HQPTuner now works with HQPlayer Embedded for macOS.**
+- **An option for DSD sources to skip the high-frequency filter.**
 
 ### Changed
 

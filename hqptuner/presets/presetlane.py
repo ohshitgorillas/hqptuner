@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 import httpx
 
 from hqptuner import voltrace
-from hqptuner.conf import engineconf, presetconf, presetiface, presetzip
+from hqptuner.conf import engineconf, httpauth, presetconf, presetiface, presetzip
 from hqptuner.engine.controlerrors import ControlError
 from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.live import overrides
@@ -35,6 +35,7 @@ from hqptuner.presets.store.matrixmode import MatrixModeSchemaError
 from hqptuner.presets.store.presets import canonical_name
 
 if TYPE_CHECKING:  # avoid a circular import at runtime
+    from hqptuner.conf.httpforms import ConfigForm
     from hqptuner.core.manager import ConnectionManager
 
 log = logging.getLogger(__name__)
@@ -137,6 +138,16 @@ async def read(mgr: ConnectionManager, name: str) -> dict[str, str]:
     return presetconf.read_config(mgr.presetops.store.read(name))
 
 
+async def current_page(mgr: ConnectionManager) -> ConfigForm | None:
+    """Read this daemon's ``/config`` page now, once its web interface serves; None when it does not answer.
+
+    The page in ``mgr.readings`` can be another daemon's: a change of address or a failed refresh leaves it in place.
+    """
+    if httpauth.decline_error(mgr) is not None:
+        return None
+    return await settle.poll_until(mgr, mgr.require_http().get_config, interval=settle.HTTP_READY_INTERVAL)
+
+
 async def load(mgr: ConnectionManager, name: str) -> PresetLoad:
     """Load a stored preset.
 
@@ -150,6 +161,8 @@ async def load(mgr: ConnectionManager, name: str) -> PresetLoad:
     # push — the first of three checkpoints under one name, and the only one taken
     # before the daemon has been told anything
     voltrace.observe(mgr, "preset.stored", voltrace.subset(presetconf.read_config(xml)), name=name)
+    if presetiface.newer_settings(xml):
+        xml = presetiface.drop_lacking(xml, await current_page(mgr))
     previous = mgr.presetops.store.active  # the load below overwrites the pointer
     loaded, mark = PresetLoad(name), None
     if archivesource.is_mac(mgr.readings.info):
@@ -313,7 +326,11 @@ async def autosave(mgr: ConnectionManager, *, mirror: bool = False) -> PresetSav
     if not working:
         raise NoRunningConfigToAutosaveError()
     working = _audible(mgr, name, working)
-    mgr.presetops.store.save(name, working, trigger="autosave")
+    stored = mgr.presetops.store.read(name) if mgr.presetops.store.exists(name) else b""
+    kept = working
+    if presetiface.newer_settings(stored):  # a setting this daemon lacks stays in the store file, and only there
+        kept = presetiface.keep_lacking(working, stored, await current_page(mgr))
+    mgr.presetops.store.save(name, kept, trigger="autosave")
     _record_autopilot(mgr, name)
     if mirror and archivesource.is_mac(mgr.readings.info):
         return PresetSaveResult(name, mirror=await _mirror(mgr, name, working, backup))

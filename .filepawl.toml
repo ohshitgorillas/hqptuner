@@ -2,11 +2,12 @@
 version = 1
 
 [allowance]
-"hqptuner/api/routes/config.py" = { lines = 408 }
+"hqptuner/api/routes/config.py" = { lines = 446 }
 "hqptuner/audit.py" = { lines = 406 }
-"hqptuner/conf/presetconf.py" = { lines = 433 }
+"hqptuner/conf/presetconf.py" = { lines = 435 }
 "hqptuner/engine/control.py" = { lines = 409 }
 "hqptuner/lanes/http/restore.py" = { lines = 410 }
+"hqptuner/presets/presetlane.py" = { lines = 416 }
 "hqptuner/presets/presetops.py" = { lines = 401 }
 "hqptuner/static/components/xfeed/Card.js" = { lines = 483 }
 "hqptuner/static/css/features/volume.css" = { lines = 407 }

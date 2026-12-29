@@ -46,6 +46,7 @@ const TAB_KEYS = {
     "sdm_conversion",
     "fft_size",
     "direct_sdm",
+    "sdm_nocleanup",
     "junk_filter",
     "pre_before_meter",
   ]),

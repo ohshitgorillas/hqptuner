@@ -1,0 +1,64 @@
+{
+  "phase": "agile/sprints/3/sprint.json",
+  "story": "agile/stories/ST-6.json",
+  "trigger": "plan",
+  "discriminator": "build-e193e57455c35411-4bb63653",
+  "round": 1,
+  "base": "e193e57455c35411",
+  "head": "e193e57455c35411",
+  "base_id": "e193e57455c354117e53b2124d75342fda27f1ec",
+  "head_id": "e193e57455c354117e53b2124d75342fda27f1ec",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "hqptuner/presets/presetlane.py",
+      "line": 316,
+      "severity": "high",
+      "claim": "With auto-save on, loading a 6.3 preset onto 6.2 from the UI overwrites the stored preset without the attribute. That breaks the plan's own 'The stored preset file is unchanged by the load' and Task 3's 'so the setting is still there on a return to 6.3'. No task touches autosave(), and the plan does not mention this path.",
+      "failure_scenario": "The header picker does not use the standalone load route. It previews the preset, then posts /api/config/apply with switch_to (static/store/actions.js commitApply). ApplyOps.apply calls presetlane.switch, which calls load, which drops sdm_nocleanup from what is sent and marks preset P active. The report is a success, so api/routes/apply.py _persist_after_apply (line 87) runs with_autosave even when nothing was staged. autosave() reads the 6.2 daemon's working config, which now has no attribute, and saves it over P. With auto-save on, a plain preset switch on 6.2 permanently erases the setting from P, and loading P on 6.3 later leaves it off. Task 3's tests would pass if they load through the standalone preset route with auto-save off, so they would not show it. Found by reading the code; not run.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "0de6486360e52bb6",
+      "base_id": "e193e57455c354117e53b2124d75342fda27f1ec",
+      "head_id": "e193e57455c354117e53b2124d75342fda27f1ec"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "hqptuner/static/store/resolve.js",
+      "line": 163,
+      "severity": "medium",
+      "claim": "Task 2 takes the value from the daemon's form with no handling for a preset that lacks the attribute. Previewing such a preset therefore shows the running daemon's value instead of the 'off' the load will produce. The plan itself says 6.3 leaves the attribute out until it is set, so every preset saved before 6.3, or before the box was first used, is in this state.",
+      "failure_scenario": "On 6.3 with 'Skip HF Filter' on, the user picks a preset saved without the attribute. read_config omits absent attributes, so previewedValue returns null and baseline falls through to the form value, true. The checkbox shows on. Apply restores the preset's XML without the attribute and the setting goes off. The user also cannot stage 'on' over that preset: '1' compares equal to the running true in isDirty, so cleanStagedKeys reports it as clean and it is dropped. Other fields absent from a preset have the same fallback, but for this one absence is the normal 'off' state. Task 1 handles exactly this for Mac loads (whole_config switches the box off); the preview has no equivalent.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "0de6486360e52bb6",
+      "base_id": "e193e57455c354117e53b2124d75342fda27f1ec",
+      "head_id": "e193e57455c354117e53b2124d75342fda27f1ec"
+    },
+    {
+      "voice": "claude-subagent",
+      "model": "opus",
+      "file": "hqptuner/lanes/settle.py",
+      "line": 186,
+      "severity": "medium",
+      "claim": "Task 3 re-reads /config only when no page has ever been read. readings.config_form keeps the last good page across a failed refresh and across a change of daemon address, so a load can be judged by the previous daemon's page.",
+      "failure_scenario": "HQPTuner is on a 6.3 daemon and the user repoints it (POST /api/connection) to a 6.2 daemon whose web server is not up yet. apply_connection suppresses the failure, forms.refresh records only config_error, and config_form still holds the 6.3 page with the sdm_nocleanup box. If a preset load starts before the next successful poll, load() waits in await_http_ready, which fetches the 6.2 daemon's /config and discards the result. The stale 6.3 page is not None, so the plan does no read, keeps the attribute and sends it to 6.2 in both the running config and the data/cfgs copy. In the opposite direction (6.2 to 6.3) the setting is dropped from a load that should carry it. The window is short because the poll refreshes the forms. Refreshing the page after await_http_ready on every load, not only when it is None, would close it.",
+      "ruling": "survived",
+      "convergent": false,
+      "fix_commit": "0de6486360e52bb6",
+      "base_id": "e193e57455c354117e53b2124d75342fda27f1ec",
+      "head_id": "e193e57455c354117e53b2124d75342fda27f1ec"
+    }
+  ]
+}

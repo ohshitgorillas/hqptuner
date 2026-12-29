@@ -1,4 +1,4 @@
-"""The preset lane's half that only a Mac daemon has, which serves no ``/restore``.
+"""The preset lane's half that only a Mac daemon has, which serves no ``/restore``, and an uploaded backup's restore.
 
 A preset is loaded through the daemon's own forms (``lanes/http/macload.py``) and put into HQPlayer's profile list by
 the daemon itself (``lanes/http/profilelist.py``). ``presetlane`` runs both where the restore stands elsewhere.
@@ -8,10 +8,15 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING
 
-from hqptuner.conf import presetconf
+from defusedxml.ElementTree import fromstring
+
+from hqptuner.conf import presetconf, presetzip
+from hqptuner.conf.engineconf import UnreadableArchiveError
 from hqptuner.conf.mac import ownelements
+from hqptuner.conf.xmledit import ROOT, GroundingError, NoRootElementError
 from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.http import macload, profilelist
 from hqptuner.lanes.http.macconfig import running_config
@@ -61,6 +66,12 @@ async def mirror(mgr: ConnectionManager, name: str) -> bool:
     return landed
 
 
+def _drop_active(mgr: ConnectionManager) -> None:
+    store = mgr.presetops.store
+    if store.active is not None:
+        store.set_active(None)
+
+
 async def send(mgr: ConnectionManager, name: str, xml: bytes) -> PresetLoad:
     """Make the stored preset ``xml`` the running config; the answer names it only when it landed.
 
@@ -68,14 +79,8 @@ async def send(mgr: ConnectionManager, name: str, xml: bytes) -> PresetLoad:
     would write that into whichever preset is active. So none is, and the caller makes one so once this landed. A
     load that fails before any post leaves the one before it active.
     """
-    store = mgr.presetops.store
-
-    def drop_active() -> None:
-        if store.active is not None:
-            store.set_active(None)
-
     mgr.presetops.persist_backup_for_load(await archivesource.settings_archive(mgr), name)
-    result = await macload.send_config(mgr, xml, posting=drop_active)
+    result = await macload.send_config(mgr, xml, posting=partial(_drop_active, mgr))
     if result.outcome is not RestoreOutcome.APPLIED:
         log.warning("preset %r did not load: %s", name, result)
         # the posts restarted the daemon all the same, so what was read before them is the previous engine's
@@ -85,3 +90,46 @@ async def send(mgr: ConnectionManager, name: str, xml: bytes) -> PresetLoad:
     # before the preset is active, so that no auto-save can take the speaker settings left running for its own
     mgr.presetops.speakers.record(name, running_config(await archivesource.settings_archive(mgr)))
     return PresetLoad(name, result)
+
+
+def uploaded_config(data: bytes) -> bytes:
+    """Return the config an uploaded settings backup holds: the archive's working one, or a bare upload itself.
+
+    The form takes what a config leaves out for off, so anything but a whole ``hqplayerd`` document would be posted as
+    a config with every box off. The parse judges the bytes and never rewrites them. Raises ``GroundingError`` or
+    another ``ValueError``, ``ParseError`` or ``LookupError``, each with a message for the user.
+    """
+    xml = _archived_config(data) if presetzip.is_archive(data) else data
+    xml.decode()  # the readers of the config take it for UTF-8, whatever encoding it declares
+    if fromstring(xml).tag != ROOT:
+        raise NoRootElementError()
+    return xml
+
+
+def _archived_config(data: bytes) -> bytes:
+    try:
+        return running_config(data)
+    except GroundingError:
+        raise
+    except presetzip.ARCHIVE_FAULTS as exc:
+        raise UnreadableArchiveError(data) from exc
+
+
+async def restore(mgr: ConnectionManager, xml: bytes) -> RestoreResult:
+    """Make ``xml``, the config of an uploaded settings backup, the running one, and say what did not land.
+
+    No preset is active from the first post on, for the reason ``send`` gives. Once the restore landed and the engine
+    was read again, the one that was active before is active again, unless it was deleted meanwhile.
+    """
+    store = mgr.presetops.store
+    previous = store.active
+    mgr.presetops.persist_backup_for_restore(await archivesource.settings_archive(mgr), held=False)
+    result = await macload.send_config(mgr, xml, posting=partial(_drop_active, mgr))
+    if result.outcome is not RestoreOutcome.APPLIED:
+        log.warning("an uploaded settings backup did not land: %s", result)
+    # the posts restarted the daemon, so what was read before them is the previous engine's
+    await settle.resync_engine_state(mgr)
+    await mgr.refresh_http_forms()
+    if result.outcome is RestoreOutcome.APPLIED and previous is not None and store.exists(previous):
+        store.set_active(previous)
+    return result

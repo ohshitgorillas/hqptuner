@@ -8,9 +8,11 @@ import hashlib
 import logging
 from dataclasses import dataclass
 from typing import Annotated
+from xml.etree.ElementTree import ParseError
 
 import httpx
 from fastapi import APIRouter, File, Request, Response, UploadFile
+from pydantic import Field
 
 from hqptuner import logbuffer
 from hqptuner.api import deps
@@ -20,13 +22,16 @@ from hqptuner.api.models import EngineBody
 from hqptuner.conf import presetzip
 from hqptuner.conf.engineconf import UnreadableArchiveError
 from hqptuner.conf.httpforms import FormField
+from hqptuner.conf.xmledit import GroundingError
 from hqptuner.core import engineread
 from hqptuner.core.applyops import EngineApplyResult
+from hqptuner.core.manager import ConnectionManager
 from hqptuner.engine.controlerrors import ControlError
 from hqptuner.engine.devicecaps import DeviceCaps
-from hqptuner.lanes import rescan, settle
+from hqptuner.lanes import archivesource, rescan, settle
+from hqptuner.lanes.http.restore import RestoreResult
 from hqptuner.lanes.live import overrides
-from hqptuner.presets import fileconfig, presetlane
+from hqptuner.presets import fileconfig, maclane, presetlane
 from hqptuner.presets.presetlane import PresetOption
 from hqptuner.presets.store.descriptions import DescriptionError, DescriptionStore
 from hqptuner.presets.store.export import state_archive
@@ -77,9 +82,13 @@ class PresetPreview:
 
 @dataclass(frozen=True)
 class RestoreAnswer:
-    """``POST /api/restore``: how many bytes of the upload reached the daemon."""
+    """``POST /api/restore``: how many bytes of the upload were taken, and what a Mac daemon's forms made of it.
+
+    ``persistent`` is left out on every other platform, where a restore that fails is refused.
+    """
 
     bytes: int
+    persistent: Annotated[RestoreResult | None, Field(exclude_if=lambda result: result is None)] = None
 
 
 class ReadPresetFailedError(ErrorBody):
@@ -367,14 +376,50 @@ async def _read_upload(cfgfile: UploadFile) -> bytes:
     return data
 
 
+async def _push(manager: ConnectionManager, data: bytes) -> None:
+    """Send the upload to ``POST /restore`` as it is, and wait for the daemon to come back."""
+    mark = settle.mark_connect(manager)
+    await settle.restore(manager, data, mark=mark)
+    # The restore restarted the daemon under us. Answering here would report a restore
+    # done while both lanes are still down, and the page would read Unreachable a moment
+    # after being told it succeeded; the answer waits for the daemon to come back whole.
+    await settle.await_ready(manager, mark)
+
+
+def _mac_config(data: bytes) -> bytes:
+    """Return the config the upload holds, refusing one that is not whole: a Mac daemon never judges it itself."""
+    try:
+        return maclane.uploaded_config(data)
+    except (ParseError, ValueError, LookupError) as exc:
+        raise refuse(InvalidInputError(error=exc)) from exc
+
+
+async def _restore(manager: ConnectionManager, data: bytes, mac_config: bytes | None) -> RestoreResult | None:
+    """Make the upload the running config: ``mac_config`` through a Mac daemon's forms, or ``data`` on any other."""
+    try:
+        if mac_config is not None:
+            return await maclane.restore(manager, mac_config)
+        await _push(manager, data)
+    except GroundingError as exc:
+        raise refuse(InvalidInputError(error=exc)) from exc
+    except (ControlError, httpx.HTTPError) as exc:
+        raise refuse(RestoreFailedError(error=exc)) from exc
+    return None
+
+
 @router.post("/restore")
 async def restore(cfgfile: Annotated[UploadFile, File()], manager: HttpMgr, request: Request) -> RestoreAnswer:
-    """Push a user-uploaded settings archive to the daemon, recording its name, size, and SHA-256 first.
+    """Restore a user-uploaded settings archive, recording its name, size, and SHA-256 first.
 
     The daemon self-restarts on it, interrupting playback. The one thing taken out of the archive first is
     HQPTuner's own descriptions member, which ``GET /api/backup`` put there: it is folded into this install's store
     and never handed to hqplayerd, which did not write it and has no idea what it is. Everything else — including a
-    bare XML upload, which is not an archive at all — reaches the daemon exactly as the user sent it.
+    bare XML upload, which is not an archive at all — reaches the daemon exactly as the user sent it, except on a Mac.
+
+    A Mac daemon takes no archive. The upload's working config is posted through its ``/config`` and ``/matrix`` forms
+    instead, and the rest of the archive stays out: speaker settings, saved matrix profiles, HQPlayer's own presets
+    and filter files are left as they are there. An upload without a whole config is refused with 422 there,
+    and one whose settings did not all land answers 200 with what was left behind.
     """
     data = await _read_upload(cfgfile)
     manager.audit.restore_upload(cfgfile.filename or "", len(data), hashlib.sha256(data).hexdigest())
@@ -387,6 +432,7 @@ async def restore(cfgfile: Annotated[UploadFile, File()], manager: HttpMgr, requ
         except UnreadableArchiveError as exc:
             raise refuse(ArchiveUnreadableError(error=exc)) from exc
     data, carried = taken
+    mac_config = _mac_config(data) if archivesource.is_mac(manager.readings.info) else None
     if carried is not None:
         store: DescriptionStore = request.app.state.descriptions
         try:
@@ -396,13 +442,5 @@ async def restore(cfgfile: Annotated[UploadFile, File()], manager: HttpMgr, requ
             # in front of the user's restore.
             log.warning("carried descriptions not restored: %s", exc)
     async with manager.applyops.write_lock:
-        mark = settle.mark_connect(manager)
-        try:
-            await settle.restore(manager, data, mark=mark)
-        except (ControlError, httpx.HTTPError) as exc:
-            raise refuse(RestoreFailedError(error=exc)) from exc
-        # The restore restarted the daemon under us. Answering here would report a restore
-        # done while both lanes are still down, and the page would read Unreachable a moment
-        # after being told it succeeded; the answer waits for the daemon to come back whole.
-        await settle.await_ready(manager, mark)
-    return RestoreAnswer(bytes=len(data))
+        persistent = await _restore(manager, data, mac_config)
+    return RestoreAnswer(len(data), persistent)
