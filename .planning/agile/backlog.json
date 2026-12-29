@@ -11,6 +11,7 @@
     "BL-10",
     "BL-30",
     "BL-11",
+    "BL-31",
     "BL-2",
     "BL-12",
     "BL-13",
@@ -95,7 +96,6 @@
       "epic": "",
       "done_when": [
         "The EQ curve in force is shown on the matrix page.",
-        "An N-band EQ can be built and changed on the matrix page, and its curve is the one shown.",
         "The Matrix engine drawer is reworked to a design the owner approves.",
         "Every further item on the owner's list, fixed before planning, is done.",
         "The owner confirms by eye that the page reads as one."
@@ -364,6 +364,15 @@
     {
       "id": "BL-30",
       "name": "Add and remove stations from the header's station list while the Station Builder is hidden. Add: a last row \"New station\" opens a name field with Save and Cancel; Save stores the running config under that name with no restart, and asks before overwriting a name in use. Remove: a × on every station row except the loaded one, which asks first, then deletes the station with its snapshots and listening mode. Wording reused from the Station Builder, proposed and not yet owner-approved for this place. Needed for the release, before the v2 cutover (BL-11).",
+      "epic": "",
+      "done_when": [],
+      "outcome": "",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-31",
+      "name": "N-band EQ on the matrix page: it can be built and changed there, and its curve is the one shown. Split from BL-5; not part of 2.0.0.",
       "epic": "",
       "done_when": [],
       "outcome": "",
