@@ -18,15 +18,15 @@ Rules this table assume — no shutdown persistence, live-vs-file divergence, li
 | Control | Lane | Evidence / notes |
 |---|---|---|
 | Output mode (PCM/SDM) | live | `SetMode` verified: index domain (0=[source], 1=PCM, 2=SDM); immediate; reset rate to auto, swap enumeration lists. HTTP field `mode` (`auto`/`pcm`/`sdm`) also set it persistently |
-| Backend (ALSA/Network) | http | field `backend` (`alsa`/`network`/`combo`). Windows daemon: `asio` and `wasapi` in place of `alsa` |
+| Backend (ALSA/Network) | http | field `backend` (`alsa`/`network`/`combo`). Windows daemon: `asio` and `wasapi` in place of `alsa`. Mac daemon: `coreaudio` in place of `alsa` |
 | Rate | http | `defaults_samplerate` / `defaults_bitrate`, always the tier's 48k member. **`SetRate` is never sent**: it writes the FIXED slot (`samplerate`/`bitrate`) and an exact rate there overrides automatic base-rate selection, so 44.1k material goes out at a 48k base and the engine refuses the filter (measured on 6.0.4: pin 24576000 under a 44.1 kHz source held 24576000; clearing it gave 22579200) |
 | Auto rate family | http | `auto_family`, forced on with the fixed slots at 0 (`FORCED_CONFIG`); what picks the tier member matching the source, per track |
-| Output device | http | **per-backend**: `alsa_device` / `net_device` (select) |
-| DAC bits | http | **per-backend**: `alsa_bits` / `net_bits` (0–32). Independent values (live: `alsa_bits=24`, `net_bits=20`) |
-| DoP | http | **per-backend**: `alsa_dop` / `net_dop` (checkbox) |
-| 48k DSD | http | **per-backend**: `alsa_anydsd` / `net_anydsd` (checkbox) |
-| Buffer time | http | **per-backend**: `alsa_period` / `net_period` (−1–250 ms; −1=minimum, 0=default) |
-| Channel offset | http | ALSA only: `alsa_offset` (0–31) |
+| Output device | http | **per-backend**: `alsa_device` / `net_device` (select). Mac daemon: `coreaudio_device` in place of `alsa_device` |
+| DAC bits | http | **per-backend**: `alsa_bits` / `net_bits` (0–32). Independent values (live: `alsa_bits=24`, `net_bits=20`). Mac daemon: `coreaudio_bits` in place of `alsa_bits` |
+| DoP | http | **per-backend**: `alsa_dop` / `net_dop` (checkbox). Mac daemon: `coreaudio_dop` in place of `alsa_dop` |
+| 48k DSD | http | **per-backend**: `alsa_anydsd` / `net_anydsd` (checkbox). Mac daemon: `coreaudio_anydsd` in place of `alsa_anydsd` |
+| Buffer time | http | **per-backend**: `alsa_period` / `net_period` (−1–250 ms; −1=minimum, 0=default). Mac daemon: `net_period` only |
+| Channel offset | http | Local backends only, never Network: `alsa_offset` (0–31). Mac daemon: `coreaudio_offset` in place of `alsa_offset` |
 | IPv6 | http | Network only: `net_ipv6` (checkbox) |
 | Idle time | http | field `idle_time` — **milliseconds** on wire (0=default, 10000=10 s, … 60000) |
 | UPnP freewheel | http | field `upnp_freewheel` (checkbox); input-side, backend-independent |
@@ -35,7 +35,9 @@ Rules this table assume — no shutdown persistence, live-vs-file divergence, li
 
 **Windows daemon local backends.** A Windows hqplayerd has ASIO and WASAPI where a Linux one has ALSA. Each carries the six ALSA-section fields under its own prefix: `asio_device` / `asio_offset` / `asio_bits` / `asio_period` / `asio_dop` / `asio_anydsd`, and the same six as `wasapi_*`. HQPTuner writes them to an `<asio>` or `<wasapi>` element under `<engine>` with the `<alsa>` attribute names. Basis: field names and default config in the 6.0.2 Windows installer (`hqplayerd.exe`, `hqplayerd.xml`); the `<wasapi>` element, the `any_dsd` attribute on both and the `backend` values are not yet confirmed against a running Windows daemon. HQPTuner shows a local backend's section when the daemon's form carries its device field, and offers the backends the form's `backend` select lists.
 
-**Transport params per-backend, not mode-gated.** Embedded `/config` form scope device / DAC bits / DoP / 48k-DSD / buffer per backend (`alsa_*` vs `net_*`), independent values — architecture §7.1/§7.7 "DAC bits grays in SDM / DoP grays in PCM" annotations describe *desktop* app, not this form. HQPTuner surface these in collapsible ALSA / Network sections keyed on `backend` (Combo show both), not via mode-graying.
+**Mac daemon local backend.** A Mac hqplayerd has CoreAudio where a Linux one has ALSA. Its form carries five fields, each written to an attribute of the `<coreaudio>` element: `coreaudio_device` (`device`), `coreaudio_offset` (`channel_offset`), `coreaudio_bits` (`dac_bits`), `coreaudio_dop` (`pack_sdm`) and `coreaudio_anydsd` (`any_dsd`). The form has no CoreAudio buffer time. HQPTuner writes the five by whole-form `POST /config`, never by restore. A configured device the page does not list is shown as missing, not as the page's first option. The rate menus are not narrowed to the CoreAudio device, because no Mac log shows how the daemon announces it. Basis: the 6.3.2 capture in `protocol.md` §3.6.
+
+**Transport params per-backend, not mode-gated.** Embedded `/config` form scope device / DAC bits / DoP / 48k-DSD / buffer per backend (`alsa_*`, or a Windows or Mac daemon's local fields, vs `net_*`), independent values — architecture §7.1/§7.7 "DAC bits grays in SDM / DoP grays in PCM" annotations describe *desktop* app, not this form. HQPTuner surface these in collapsible local-backend / Network sections keyed on `backend` (Combo show both), not via mode-graying.
 
 **Two rate slots per family, and they differ (`scripts/probes/rate/probe_rate_slots.py`).** Daemon's own `/config` form label them apart: `defaults_samplerate` / `defaults_bitrate` = "Rate limit" (no Auto entry), `samplerate` / `bitrate` = "Sample rate" / "Bit rate" (Auto = `0`, and the slot `SetRate` writes). Against 44.1 kHz source with limit at DSD512 — request unset → 22579200 (limit caps, follow source base family); request `12288000` → 12288000 (exact, 44.1k source out at 48k base); request `49152000` → 49152000 (exact, override limit). So limit = family-following cap, request = exact rate ignoring both.
 
