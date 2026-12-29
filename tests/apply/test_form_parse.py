@@ -65,6 +65,19 @@ def test_a_checkbox_parses_checked_as_true_and_unchecked_as_false(name: str, *, 
     assert _FIELDS[name]["value"] is expected
 
 
+@pytest.mark.parametrize(
+    ("name", "marked", "expected"),
+    [("coreaudio_device", "", ""), ("coreaudio_device", " selected", "83"), ("alsa_device", "", "110")],
+    ids=["unmarked coreaudio device", "marked coreaudio device", "unmarked list of another field"],
+)
+def test_only_a_coreaudio_device_list_with_no_option_marked_reads_as_empty(
+    name: str, marked: str, expected: str
+) -> None:
+    options = f'<option value="110">iPhone Microphone</option><option value="83"{marked}>MacBook Pro Speakers</option>'
+    html = f'<form method="post"><select name="{name}">{options}</select></form>'
+    assert parse_config_form(html)["fields"][0]["value"] == expected
+
+
 def test_text_field_reports_current_value() -> None:
     assert _FIELDS["title"]["value"] == "Opal"
 

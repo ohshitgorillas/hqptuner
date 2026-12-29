@@ -80,6 +80,11 @@ def _parse_input(el: Tag, section: str | None, label: str | None) -> FormField |
     return field
 
 
+# The device list a Mac page leaves unmarked while the configured device is not
+# connected (docs/protocol.md §3.6). Its first option is another device.
+_UNMARKED_IS_MISSING = "coreaudio_device"
+
+
 def _parse_select(el: Tag, section: str | None, label: str | None) -> ProfileSelect:
     options: list[SelectOption] = [
         {
@@ -89,12 +94,12 @@ def _parse_select(el: Tag, section: str | None, label: str | None) -> ProfileSel
         }
         for opt in el.find_all("option")
     ]
-    selected = next(
-        (o["value"] for o in options if o["selected"]),
-        options[0]["value"] if options else None,
-    )
+    name = attr(el, "name")
+    first = options[0]["value"] if options else None
+    unmarked = "" if options and name == _UNMARKED_IS_MISSING else first
+    selected = next((o["value"] for o in options if o["selected"]), unmarked)
     return {
-        "name": attr(el, "name"),
+        "name": name,
         "type": "select",
         "section": section,
         "label": label,
