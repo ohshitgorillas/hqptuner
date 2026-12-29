@@ -1,0 +1,22 @@
+{
+  "id": "ST-8",
+  "delivers": "CLAUDE.md has a \"Sprint rules\" section holding these six retrospective rules, word for word, one bullet each:\n- A story that needs facts from a machine the agent can't reach is not taken into a sprint until those captures are in tests/support/fixtures/.\n- A capture procedure for the owner never saves a daemon form. Before/after diffs use a setting changed outside the form, or the procedure names every field the save rewrites.\n- A release that changes Mac write paths is tried on a real Mac before `/cad-release`.\n- An acceptance line that says \"X, with no Y\" is proven by one test that asserts both.\n- An acceptance line about approved copy quotes the exact text, and its check compares with that text.\n- A review finding that survives its check is fixed or has its own backlog item before its story is accepted.",
+  "acceptance": [
+    "`grep -F` finds each of the six rules this story quotes, word for word, in CLAUDE.md under the heading \"Sprint rules\"",
+    "`python3 .claude/hooks/md-softwrap.py --check CLAUDE.md` exits 0"
+  ],
+  "files": ["CLAUDE.md"],
+  "builds_on": [],
+  "epic": "",
+  "size": "S",
+  "item": "BL-3",
+  "plan": "",
+  "result": "",
+  "status": "ready",
+  "range": [],
+  "no_commit": false,
+  "held": "",
+  "went_back": [],
+  "planned": false,
+  "requirements": []
+}
