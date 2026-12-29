@@ -26,7 +26,7 @@
   "status": "ready",
   "range": [],
   "no_commit": false,
-  "held": "",
+  "held": "Not too large (3 to 5 tasks): the owner-approved copy is missing. Before it can be planned the owner has to give the label, the tooltip, the changelog line, where the control shows, what happens against HQPlayer 6.2 (including a preset saved on 6.3 with sdm_nocleanup and loaded on 6.2), and whether the .filepawl.toml allowance for hqptuner/conf/presetconf.py may be raised if the mapping needs it. No split is needed: record the answers in the story, then lift the hold.",
   "went_back": [],
   "planned": false,
   "requirements": []
