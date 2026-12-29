@@ -1,11 +1,11 @@
 {
   "id": "ST-6",
-  "delivers": "HQPTuner shows HQPlayer 6.3's engine setting sdm_nocleanup (skip the source cleanup filter for DSD sources) with its value from HQPlayer, a change reaches HQPlayer, presets carry it, and against HQPlayer 6.2, which has no such attribute, HQPTuner writes none. Label and tooltip are owner-approved copy.",
+  "delivers": "HQPTuner shows HQPlayer 6.3's engine setting sdm_nocleanup (skip the source cleanup filter for DSD sources) with its value from HQPlayer, a change reaches HQPlayer, presets carry it, and against HQPlayer 6.2, which has no such attribute, HQPTuner writes none. Owner-approved copy, verbatim. Label: \"Skip HF Filter\". Tooltip: \"Source cleanup filters are not applied to DSD sources when the output mode is SDM. This allows leaving the desired cleanup filter enabled at all times and having it applied only to PCM sources, as in most cases it is not needed for DSD sources. This also saves a considerable amount of processing power.\" Changelog entry under [Unreleased], Added: \"- **An option for DSD sources to skip the high-frequency filter.**\" Owner decisions: the control sits in the DSD Sources half of the SDM Chain card (ConversionCards.js), on the Output tab. Against HQPlayer 6.2 the control is hidden, and a preset saved on 6.3 with the setting drops it when loaded there. If hqptuner/conf/presetconf.py outgrows its 433-line allowance and filepawl accept cannot raise it, the owner approved a hand edit of that one entry in .filepawl.toml.",
   "acceptance": [
     "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where a daemon config with sdm_nocleanup=\"1\" shows the setting on, and a change to it is written as engine sdm_nocleanup",
     "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where a preset saved with sdm_nocleanup set restores it",
     "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where a daemon config without the sdm_nocleanup attribute (HQPlayer 6.2) is saved with no sdm_nocleanup attribute",
-    "`scripts/gate.sh npm test` passes a test where the Conversion tab shows the setting with its owner-approved label",
+    "`scripts/gate.sh npm test` passes a test where the Output tab shows the setting with its owner-approved label",
     "`scripts/gate.sh make check` passes"
   ],
   "files": [
@@ -15,7 +15,9 @@
     "hqptuner/conf/presetconf.py",
     "hqptuner/conf/presetzip.py",
     "tests/apply/",
-    "tests/js/components/tabs/"
+    "tests/js/components/tabs/",
+    "CHANGELOG.md",
+    ".filepawl.toml"
   ],
   "builds_on": [],
   "epic": "",
@@ -26,7 +28,7 @@
   "status": "ready",
   "range": [],
   "no_commit": false,
-  "held": "Not too large (3 to 5 tasks): the owner-approved copy is missing. Before it can be planned the owner has to give the label, the tooltip, the changelog line, where the control shows, what happens against HQPlayer 6.2 (including a preset saved on 6.3 with sdm_nocleanup and loaded on 6.2), and whether the .filepawl.toml allowance for hqptuner/conf/presetconf.py may be raised if the mapping needs it. No split is needed: record the answers in the story, then lift the hold.",
+  "held": "",
   "went_back": [],
   "planned": false,
   "requirements": []
