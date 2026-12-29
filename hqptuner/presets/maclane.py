@@ -1,7 +1,8 @@
 """The preset lane's half that only a Mac daemon has, which serves no ``/restore``, and an uploaded backup's restore.
 
 A preset is loaded through the daemon's own forms (``lanes/http/macload.py``) and put into HQPlayer's profile list by
-the daemon itself (``lanes/http/profilelist.py``). ``presetlane`` runs both where the restore stands elsewhere.
+the daemon itself (``lanes/http/profilelist.py``). ``presetlane`` runs both where the restore stands elsewhere, and
+takes a preset's preview from here on every platform.
 """
 
 from __future__ import annotations
@@ -15,10 +16,10 @@ from defusedxml.ElementTree import fromstring
 
 from hqptuner.conf import presetconf, presetzip
 from hqptuner.conf.engineconf import UnreadableArchiveError
-from hqptuner.conf.mac import ownelements
+from hqptuner.conf.mac import macform, outputdevice, ownelements
 from hqptuner.conf.xmledit import ROOT, GroundingError, NoRootElementError
 from hqptuner.lanes import archivesource, settle
-from hqptuner.lanes.http import macload, profilelist
+from hqptuner.lanes.http import devices, macload, profilelist
 from hqptuner.lanes.http.macconfig import running_config
 from hqptuner.lanes.http.restore import RestoreOutcome, RestoreResult
 from hqptuner.lanes.live import overrides
@@ -56,6 +57,24 @@ def audible(mgr: ConnectionManager, name: str, working: bytes) -> bytes:
     if ops.speakers.still_left(name, working):
         xml = ownelements.with_own_speakers(xml, own)
     return ownelements.with_own_profiles(xml, own)
+
+
+def previewed(mgr: ConnectionManager, xml: bytes) -> dict[str, str]:
+    """Return the settings the preset ``xml`` holds, in form-field terms; on a Mac daemon its CoreAudio ones too.
+
+    The CoreAudio device goes by name, as a load takes it: the value the daemon's page lists it under. It reads as empty
+    when the page does not list it, since the saved id may stand for another device by now.
+    """
+    fields = presetconf.read_config(xml)
+    if not archivesource.is_mac(mgr.readings.info):
+        return fields
+    own = {name: value for name, value in macform.read_fields(xml).items() if name.startswith("coreaudio_")}
+    listed = devices.labels(mgr.readings.config_form, macform.COREAUDIO_DEVICE)
+    if own and listed is not None:
+        identity = outputdevice.read_identity(xml, macform.COREAUDIO_DEVICE)
+        value = outputdevice.listed_value(identity, own.get(macform.COREAUDIO_DEVICE, ""), listed)
+        own[macform.COREAUDIO_DEVICE] = value if value is not None and value in listed else ""
+    return {**fields, **own}
 
 
 async def mirror(mgr: ConnectionManager, name: str) -> bool:
