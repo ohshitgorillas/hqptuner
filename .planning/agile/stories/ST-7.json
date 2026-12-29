@@ -1,0 +1,37 @@
+{
+  "id": "ST-7",
+  "delivers": "On a Mac daemon, the Output tab has a CoreAudio Backend section that shows and sets the CoreAudio device, channel offset, DAC bits, DoP and 48k DSD. It has no buffer time, because the Mac /config form has none. It follows the ASIO and WASAPI sections already on the tab, and the backend switch names the backend CoreAudio. Rate menus are not narrowed to the CoreAudio device, because no Mac log shows how the daemon announces it. Owner-approved copy, verbatim. coreaudio_device tooltip: \"Lists all the available CoreAudio audio endpoints.\" Backend tooltip, one sentence added after the WASAPI one: \"CoreAudio uses a macOS audio endpoint.\" No changelog entry: the unreleased macOS support line covers it.",
+  "acceptance": [
+    "`node --test tests/js/components/tabs/outputtab.test.js` passes a test where a form with the Mac daemon's fields shows a CoreAudio section holding exactly device, channel offset, DAC bits, DoP and 48k DSD, and a test where that form shows no ALSA section",
+    "`node --test tests/js/components/tabs/outputtab.test.js` passes tests where the CoreAudio section is open for the coreaudio and combo backends and closed for network",
+    "`scripts/gate.sh .venv/bin/pytest -m \"not live\" --no-cov -q tests/apply/mac_config/test_mac_coreaudio_settings.py` passes a test where all five CoreAudio settings staged through the API reach a Mac daemon, and the daemon's whole list of POSTs is one POST /config carrying the staged values, so no POST /restore is made",
+    "In hqptuner/data/settings.json, `jq -r .output.coreaudio_device.tooltip` prints exactly \"Lists all the available CoreAudio audio endpoints.\", and `jq -r .output.backend.tooltip` holds exactly \"WASAPI uses a Windows audio endpoint. CoreAudio uses a macOS audio endpoint. Network uses\"",
+    "`scripts/gate.sh make check` passes"
+  ],
+  "files": [
+    "hqptuner/static/store/ui/backends.js",
+    "hqptuner/static/store/ui/tabmap.js",
+    "hqptuner/static/store/schema/output.js",
+    "hqptuner/static/components/tabs/OutputTab.js",
+    "hqptuner/data/settings.json",
+    "hqptuner/conf/mac/macform.py",
+    "scripts/gates/check_control_catalog.py",
+    "docs/settings-classification.md",
+    "tests/js/components/tabs/outputtab.test.js",
+    "tests/js/store/narrow/localbackends.test.js",
+    "tests/apply/mac_config/test_mac_coreaudio_settings.py"
+  ],
+  "builds_on": ["ST-2"],
+  "epic": "",
+  "size": "S",
+  "item": "BL-5",
+  "plan": "",
+  "result": "",
+  "status": "ready",
+  "range": [],
+  "no_commit": false,
+  "held": "",
+  "went_back": [],
+  "planned": false,
+  "requirements": []
+}
