@@ -1,7 +1,6 @@
 {
   "order": [
     "BL-1",
-    "BL-2",
     "BL-3",
     "BL-4",
     "BL-5",
@@ -11,6 +10,7 @@
     "BL-9",
     "BL-10",
     "BL-11",
+    "BL-2",
     "BL-12",
     "BL-13",
     "BL-14",
@@ -187,6 +187,7 @@
       "name": "v2 cutover",
       "epic": "",
       "done_when": [
+        "The Station Builder is hidden: the header shows no Station Builder button, and nothing else in the app opens it. Its code stays.",
         "The v2 faceplate is the only entry to the app.",
         "The v1 components, CSS, LIVE and METER modes and their tests are deleted, and `make check` is green without them.",
         "`README.md` and the bug-report directions in `CONTRIBUTING.md` describe the v2 shell.",
