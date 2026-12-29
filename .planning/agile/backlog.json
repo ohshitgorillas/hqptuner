@@ -95,10 +95,15 @@
       "name": "Matrix page reads as one",
       "epic": "",
       "done_when": [
-        "The EQ curve in force is shown on the matrix page.",
-        "The Matrix engine drawer is reworked to a design the owner approves.",
-        "Every further item on the owner's list, fixed before planning, is done.",
-        "The owner confirms by eye that the page reads as one."
+        "The Matrix engine drawer is one overview page with no Basic and Advanced tabs. It holds the Bypass / Engage switch, the matrix profile select, the current response graph, the four parts, and the engine's own settings (Expand HF, Engine, IIR to FIR).",
+        "With the matrix on and something shaping the response, the drawer opens showing the current response graph, and its curve matches the one in the page's Matrix profile section. With nothing shaping it, no graph is drawn.",
+        "The graph's label says what it covers: the DSP pipelines and crossfeed's EQ, not Loudness or DAC correction.",
+        "The overview lists DSP pipelines, Crossfeed, Loudness and DAC correction, each with what it is doing now, and a tap on one opens its drawer.",
+        "DSP pipelines, Crossfeed, Loudness and DAC correction keep their own drawers and, with the matrix on, their places in the chain.",
+        "With the matrix off, those four leave the chain and the Matrix engine stage stays. Its page shows the switch and a line that names the four parts and says their settings are kept.",
+        "Choosing Engage brings the four back to the chain at once, before Apply.",
+        "Every line of new copy is owner-approved.",
+        "The owner confirms by eye that the page reads as one: coherent and cohesive, with no poking around to find a setting."
       ],
       "outcome": "the matrix page shows the EQ curve, offers an N-band EQ and has a reworked Matrix engine drawer, as one coherent page",
       "requirements": [],
