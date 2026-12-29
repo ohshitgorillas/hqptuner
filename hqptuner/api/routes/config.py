@@ -12,6 +12,7 @@ from xml.etree.ElementTree import ParseError
 
 import httpx
 from fastapi import APIRouter, File, Request, Response, UploadFile
+from pydantic import Field
 
 from hqptuner import logbuffer
 from hqptuner.api import deps
@@ -28,6 +29,7 @@ from hqptuner.core.manager import ConnectionManager
 from hqptuner.engine.controlerrors import ControlError
 from hqptuner.engine.devicecaps import DeviceCaps
 from hqptuner.lanes import archivesource, rescan, settle
+from hqptuner.lanes.http.restore import RestoreResult
 from hqptuner.lanes.live import overrides
 from hqptuner.presets import fileconfig, maclane, presetlane
 from hqptuner.presets.presetlane import PresetOption
@@ -80,9 +82,13 @@ class PresetPreview:
 
 @dataclass(frozen=True)
 class RestoreAnswer:
-    """``POST /api/restore``: how many bytes of the upload were taken."""
+    """``POST /api/restore``: how many bytes of the upload were taken, and what a Mac daemon's forms made of it.
+
+    ``persistent`` is left out on every other platform, where a restore that fails is refused.
+    """
 
     bytes: int
+    persistent: Annotated[RestoreResult | None, Field(exclude_if=lambda result: result is None)] = None
 
 
 class ReadPresetFailedError(ErrorBody):
@@ -388,17 +394,17 @@ def _mac_config(data: bytes) -> bytes:
         raise refuse(InvalidInputError(error=exc)) from exc
 
 
-async def _restore(manager: ConnectionManager, data: bytes, mac_config: bytes | None) -> None:
+async def _restore(manager: ConnectionManager, data: bytes, mac_config: bytes | None) -> RestoreResult | None:
     """Make the upload the running config: ``mac_config`` through a Mac daemon's forms, or ``data`` on any other."""
     try:
-        if mac_config is None:
-            await _push(manager, data)
-        else:
-            await maclane.restore(manager, mac_config)
+        if mac_config is not None:
+            return await maclane.restore(manager, mac_config)
+        await _push(manager, data)
     except GroundingError as exc:
         raise refuse(InvalidInputError(error=exc)) from exc
     except (ControlError, httpx.HTTPError) as exc:
         raise refuse(RestoreFailedError(error=exc)) from exc
+    return None
 
 
 @router.post("/restore")
@@ -412,7 +418,8 @@ async def restore(cfgfile: Annotated[UploadFile, File()], manager: HttpMgr, requ
 
     A Mac daemon takes no archive. The upload's working config is posted through its ``/config`` and ``/matrix`` forms
     instead, and the rest of the archive stays out: speaker settings, saved matrix profiles, HQPlayer's own presets
-    and filter files are left as they are there. An upload without a whole config is refused with 422 there.
+    and filter files are left as they are there. An upload without a whole config is refused with 422 there,
+    and one whose settings did not all land answers 200 with what was left behind.
     """
     data = await _read_upload(cfgfile)
     manager.audit.restore_upload(cfgfile.filename or "", len(data), hashlib.sha256(data).hexdigest())
@@ -435,5 +442,5 @@ async def restore(cfgfile: Annotated[UploadFile, File()], manager: HttpMgr, requ
             # in front of the user's restore.
             log.warning("carried descriptions not restored: %s", exc)
     async with manager.applyops.write_lock:
-        await _restore(manager, data, mac_config)
-    return RestoreAnswer(bytes=len(data))
+        persistent = await _restore(manager, data, mac_config)
+    return RestoreAnswer(len(data), persistent)
