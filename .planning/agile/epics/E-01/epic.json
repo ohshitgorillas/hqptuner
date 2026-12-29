@@ -1,0 +1,9 @@
+{
+  "id": "E-01",
+  "name": "HQPlayer API authentication",
+  "outcome": "HQPTuner logs in to HQPlayer's Control API without the registered Ed25519 private key ever shipping: the key lives only on olivine, which also generates and holds the temporary key for each login, so the app only ever receives a session key",
+  "status": "open",
+  "requirements": [],
+  "spine_decisions": [],
+  "source": ""
+}

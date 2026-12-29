@@ -30,7 +30,12 @@
     "BL-26",
     "BL-27",
     "BL-28",
-    "BL-29"
+    "BL-29",
+    "BL-32",
+    "BL-33",
+    "BL-34",
+    "BL-35",
+    "BL-36"
   ],
   "items": [
     {
@@ -380,6 +385,78 @@
       "name": "N-band EQ on the matrix page: it can be built and changed there, and its curve is the one shown. Split from BL-5; not part of 2.0.0.",
       "epic": "",
       "done_when": [],
+      "outcome": "",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-32",
+      "name": "Signing service: start and finish handlers",
+      "epic": "E-01",
+      "done_when": [
+        "The service holds the Ed25519 private key in a root-only file on olivine.",
+        "Every call is authenticated by the build credential, for example with an HMAC over the request body and a timestamp, so the credential itself is never sent. The service checks against a list of accepted credentials, which today has one entry.",
+        "Start generates a fresh secp256r1 pair, signs the SHA-256 digest of the raw public value, keeps the private half in memory only under a random 256-bit handle that is single use and expires after 60 seconds, and returns the public value, the signature and the handle.",
+        "Finish looks up and deletes the handle before anything else, so it is single use even on failure; validates the daemon's public value as a secp256r1 point; verifies the daemon's signature as sessionauth.py does today; does the key exchange and derivation exactly as sessionauth.py does; returns only the session key, then zeroizes the private half and the session key.",
+        "Private halves, shared secrets and session keys are never logged or persisted. A restart loses pending handshakes.",
+        "Tests show that invalid points are rejected, a handle works only once, a handle expires, a bad daemon signature is rejected, and nothing secret reaches the logs.",
+        "The two handlers get a second review pass before merge."
+      ],
+      "outcome": "",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-33",
+      "name": "Client login flow",
+      "epic": "E-01",
+      "done_when": [
+        "Login calls start, sends the public value and signature to HQPlayer, passes HQPlayer's reply to finish, and receives the session key. The ChaCha20-Poly1305 session then runs directly between HQPTuner and HQPlayer.",
+        "The client keeps its own check of the daemon's signature.",
+        "The user gets a clear error if the VPS is unreachable. After a service restart the client retries from start.",
+        "There are no install keys and no enrollment.",
+        "The handshake sits behind an interface, because the Desktop format is still pending and may differ."
+      ],
+      "outcome": "",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-34",
+      "name": "Build credential module and CI injection",
+      "epic": "E-01",
+      "done_when": [
+        "One credential is shared by all releases until rotation becomes necessary. When the key is invalid the user gets a clear error recommending an update.",
+        "The credential lives in a small native module kept outside the public repo, and is injected from CI secrets at build time.",
+        "It is stored in masked, layered form, reconstructed only in memory, and zeroized after use.",
+        "The module carries a build-time text payload, injected from CI secrets alongside the credential, with content the owner supplies. The payload is stored inside the first protection layer, in the same plaintext as the material needed for the next layer, and a second copy sits next to the reconstructed credential in memory. Development and tests use a placeholder string.",
+        "Docs and comments say the masking only buys time, and that the real protection is that the Ed25519 key and the temporary private keys never leave the server.",
+        "No real secrets are in the repo, logs, tests or Docker layers. Placeholders are used, and real values come from CI secrets."
+      ],
+      "outcome": "",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-35",
+      "name": "Signing service logging and the honeytoken",
+      "epic": "E-01",
+      "done_when": [
+        "Logs record time and IP, and are kept for 30 days.",
+        "A second credential value that no genuine build uses is the honeytoken. Any request presenting it is logged and the source blocked."
+      ],
+      "outcome": "",
+      "requirements": [],
+      "spine_decisions": []
+    },
+    {
+      "id": "BL-36",
+      "name": "Does the daemon reuse its public value",
+      "epic": "E-01",
+      "done_when": [
+        "Two handshakes are run against a real HQPlayer daemon and the daemon's public values compared.",
+        "If they differ, it is recorded that session keys are not replayable. If they match, it is recorded as a known limit that a returned session key is replayable against that one daemon only."
+      ],
       "outcome": "",
       "requirements": [],
       "spine_decisions": []
