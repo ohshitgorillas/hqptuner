@@ -1,0 +1,18 @@
+{
+  "number": 3,
+  "epic": "",
+  "stories": ["ST-5", "ST-6"],
+  "status": "planned",
+  "review": "",
+  "branch": "",
+  "done_when": [
+    {
+      "item": "BL-1",
+      "lines": [
+        "The setting shows its value from HQPlayer, and a change reaches HQPlayer.",
+        "Presets carry it.",
+        "Against HQPlayer 6.2, which has no such attribute, HQPTuner writes none."
+      ]
+    }
+  ]
+}
