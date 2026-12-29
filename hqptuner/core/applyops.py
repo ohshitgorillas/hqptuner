@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from hqptuner import voltrace
-from hqptuner.conf import engineconf, httpauth
+from hqptuner.conf import engineconf, httpauth, presetconf, presetiface
 from hqptuner.conf.matrixprofiles import MATRIX_PROFILE_SAVE
 from hqptuner.engine.controlerrors import ControlError
 from hqptuner.lanes import archivesource, presetfields, settle
@@ -81,6 +81,18 @@ def _with_load(
         return persistent
     kept = [device for device in load.replaced if device.field not in fields]
     return replace(persistent, replaced=[*kept, *persistent.replaced])
+
+
+async def _without_lacking(mgr: "ConnectionManager", http_fields: dict[str, str]) -> dict[str, str]:
+    """Return the staged fields less the settings this daemon lacks, whose controls are hidden.
+
+    Such an edit was staged on a newer daemon. The page is read now, because the last one read can be that daemon's;
+    when it does not answer, the fields stay as staged and the lanes report the daemon.
+    """
+    if not presetconf.NEWER_DAEMON_MAP.keys() & http_fields.keys():
+        return http_fields
+    lacking = presetiface.lacking(http_fields, await presetlane.current_page(mgr))
+    return {field: value for field, value in http_fields.items() if field not in lacking}
 
 
 async def _persistent_apply(
@@ -195,6 +207,7 @@ class ApplyOps:
     ) -> ApplyReport:
         """Send the staged edits over the config that runs now, ``switch_to`` being the switch made before them."""
         mgr = self._mgr
+        http_fields = await _without_lacking(mgr, http_fields)
         # A fully routable batch routes live through the Control API and never
         # restarts — a staged mode goes first as its own batch
         # (lane.mode_then_split); one restore-lane field sends the whole

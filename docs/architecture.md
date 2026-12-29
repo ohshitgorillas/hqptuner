@@ -128,6 +128,8 @@ HQPTuner never refuses a user action because the daemon is playing; see the bind
 
 A staged value outside the choices its own page lists (a select's options, a checkbox's `0` and `1`, with `volume_fixed` also taking `2`) is refused at stage and at live, before anything is staged, held or written; a number or text input, or a field the page does not render, is not checked this way. Every value HQPTuner writes into `hqplayerd.xml` is escaped as an XML attribute value and read back unescaped. A staged `http` value, a matrix row's `process` string or a profile name holding a character the file cannot carry back is refused before anything is written: a control character (below U+0020, tab, line feed and carriage return included), a surrogate, U+FFFE or U+FFFF. XML cannot hold the surrogates, the two noncharacters or the control characters other than those three, and the daemon's parser reads those three back as spaces.
 
+A setting only a newer HQPlayer has (`presetconf.NEWER_DAEMON_MAP`) can still be staged when HQPTuner is pointed at a daemon without it, where its control is hidden (§7.7). An apply that holds one reads `/config` afresh and leaves it out when the page has no field for it: the rest of the batch applies, a batch of nothing else sends nothing, and the apply succeeds, so the entry leaves the buffer. When the page does not answer, the batch goes as staged. No other field a page does not render is dropped this way.
+
 ## 5. HQPTuner-owned state
 
 ### 5.1 HQPTuner owns its preset store

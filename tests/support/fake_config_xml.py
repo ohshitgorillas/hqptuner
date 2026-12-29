@@ -346,8 +346,9 @@ def adopt_cfg(st: dict[str, Any], xml: bytes) -> None:
     ipv6 = elem_attr(xml, "network", "ipv6")
     if ipv6 is not None:
         st["net_ipv6"] = ipv6 == "1"
-    # adopted as absent when the file has none, like ringlimit
-    st["sdm_nocleanup"] = elem_attr(xml, "engine", "sdm_nocleanup")
+    # adopted as absent when the file has none, like ringlimit; a daemon without
+    # the setting (no box on its page) has nothing to adopt it into
+    st["sdm_nocleanup"] = elem_attr(xml, "engine", "sdm_nocleanup") if st["_nocleanup_box"] else None
     interface = elem_attr(xml, "upnp", "interface")
     st["upnp_interface"] = "" if interface is None else interface
     _adopt_net_device(st, xml)
