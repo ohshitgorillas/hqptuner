@@ -8,6 +8,7 @@ import hashlib
 import logging
 from dataclasses import dataclass
 from typing import Annotated
+from xml.etree.ElementTree import ParseError
 
 import httpx
 from fastapi import APIRouter, File, Request, Response, UploadFile
@@ -379,13 +380,21 @@ async def _push(manager: ConnectionManager, data: bytes) -> None:
     await settle.await_ready(manager, mark)
 
 
-async def _restore(manager: ConnectionManager, data: bytes) -> None:
-    """Make the upload the running config: through a Mac daemon's forms, and through ``/restore`` on any other."""
+def _mac_config(data: bytes) -> bytes:
+    """Return the config the upload holds, refusing one that is not whole: a Mac daemon never judges it itself."""
     try:
-        if archivesource.is_mac(manager.readings.info):
-            await maclane.restore(manager, maclane.uploaded_config(data))
-        else:
+        return maclane.uploaded_config(data)
+    except (ParseError, ValueError, LookupError) as exc:
+        raise refuse(InvalidInputError(error=exc)) from exc
+
+
+async def _restore(manager: ConnectionManager, data: bytes, mac_config: bytes | None) -> None:
+    """Make the upload the running config: ``mac_config`` through a Mac daemon's forms, or ``data`` on any other."""
+    try:
+        if mac_config is None:
             await _push(manager, data)
+        else:
+            await maclane.restore(manager, mac_config)
     except GroundingError as exc:
         raise refuse(InvalidInputError(error=exc)) from exc
     except (ControlError, httpx.HTTPError) as exc:
@@ -403,7 +412,7 @@ async def restore(cfgfile: Annotated[UploadFile, File()], manager: HttpMgr, requ
 
     A Mac daemon takes no archive. The upload's working config is posted through its ``/config`` and ``/matrix`` forms
     instead, and the rest of the archive stays out: speaker settings, saved matrix profiles, HQPlayer's own presets
-    and filter files are left as they are there.
+    and filter files are left as they are there. An upload without a whole config is refused with 422 there.
     """
     data = await _read_upload(cfgfile)
     manager.audit.restore_upload(cfgfile.filename or "", len(data), hashlib.sha256(data).hexdigest())
@@ -416,6 +425,7 @@ async def restore(cfgfile: Annotated[UploadFile, File()], manager: HttpMgr, requ
         except UnreadableArchiveError as exc:
             raise refuse(ArchiveUnreadableError(error=exc)) from exc
     data, carried = taken
+    mac_config = _mac_config(data) if archivesource.is_mac(manager.readings.info) else None
     if carried is not None:
         store: DescriptionStore = request.app.state.descriptions
         try:
@@ -425,5 +435,5 @@ async def restore(cfgfile: Annotated[UploadFile, File()], manager: HttpMgr, requ
             # in front of the user's restore.
             log.warning("carried descriptions not restored: %s", exc)
     async with manager.applyops.write_lock:
-        await _restore(manager, data)
+        await _restore(manager, data, mac_config)
     return RestoreAnswer(bytes=len(data))

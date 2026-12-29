@@ -10,8 +10,12 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from defusedxml.ElementTree import fromstring
+
 from hqptuner.conf import presetconf, presetzip
+from hqptuner.conf.engineconf import UnreadableArchiveError
 from hqptuner.conf.mac import ownelements
+from hqptuner.conf.xmledit import ROOT, GroundingError, NoRootElementError
 from hqptuner.lanes import archivesource, settle
 from hqptuner.lanes.http import macload, profilelist
 from hqptuner.lanes.http.macconfig import running_config
@@ -88,8 +92,26 @@ async def send(mgr: ConnectionManager, name: str, xml: bytes) -> PresetLoad:
 
 
 def uploaded_config(data: bytes) -> bytes:
-    """Return the config an uploaded settings backup holds: the archive's working one, or a bare upload itself."""
-    return running_config(data) if presetzip.is_archive(data) else data
+    """Return the config an uploaded settings backup holds: the archive's working one, or a bare upload itself.
+
+    The form takes what a config leaves out for off, so anything but a whole ``hqplayerd`` document would be posted as
+    a config with every box off. The parse judges the bytes and never rewrites them. Raises ``GroundingError`` or
+    another ``ValueError``, ``ParseError`` or ``LookupError``, each with a message for the user.
+    """
+    xml = _archived_config(data) if presetzip.is_archive(data) else data
+    xml.decode()  # the readers of the config take it for UTF-8, whatever encoding it declares
+    if fromstring(xml).tag != ROOT:
+        raise NoRootElementError()
+    return xml
+
+
+def _archived_config(data: bytes) -> bytes:
+    try:
+        return running_config(data)
+    except GroundingError:
+        raise
+    except presetzip.ARCHIVE_FAULTS as exc:
+        raise UnreadableArchiveError(data) from exc
 
 
 async def restore(mgr: ConnectionManager, xml: bytes) -> RestoreResult:
