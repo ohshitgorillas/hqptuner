@@ -2,8 +2,8 @@
   "number": 3,
   "epic": "",
   "stories": ["ST-5", "ST-6"],
-  "status": "building",
-  "review": "",
+  "status": "in-review",
+  "review": "accepted",
   "branch": "cadence/sprint-3",
   "done_when": [
     {
