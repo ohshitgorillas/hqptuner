@@ -4,7 +4,7 @@ version = 1
 [allowance]
 "hqptuner/api/routes/config.py" = { lines = 446 }
 "hqptuner/audit.py" = { lines = 406 }
-"hqptuner/conf/presetconf.py" = { lines = 433 }
+"hqptuner/conf/presetconf.py" = { lines = 435 }
 "hqptuner/engine/control.py" = { lines = 409 }
 "hqptuner/lanes/http/restore.py" = { lines = 410 }
 "hqptuner/presets/presetops.py" = { lines = 401 }

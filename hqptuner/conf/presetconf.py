@@ -168,7 +168,9 @@ _LOCAL_BACKEND_ATTRS = {
 LOCAL_BACKEND_MAP: dict[str, tuple[str, str]] = {
     f"{tag}_{suffix}": (tag, attr) for tag in ("asio", "wasapi") for suffix, attr in _LOCAL_BACKEND_ATTRS.items()
 }
-_ATTRIBUTE_MAP = {**FIELD_MAP, **LOCAL_BACKEND_MAP}
+#: The settings only a newer daemon's page has. A page without the field is a daemon that must not be sent it.
+NEWER_DAEMON_MAP: dict[str, tuple[str, str]] = {"sdm_nocleanup": ("engine", "sdm_nocleanup")}  # readme §1.2, 6.3
+_ATTRIBUTE_MAP = {**FIELD_MAP, **LOCAL_BACKEND_MAP, **NEWER_DAEMON_MAP}
 
 # PLUGIN_MAP (<post_process><plugin type="X">) is imported from matrixconf and
 # re-exported here, where ``_route`` and ``read_config`` read it.

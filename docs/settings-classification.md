@@ -60,6 +60,7 @@ Rules this table assume — no shutdown persistence, live-vs-file divergence, li
 | Bauer crossfeed (enable/preset/params) | http | no live setter |
 | DAC correction | http | no live setter; `Status correction` read-only state |
 | DSD sources (Direct SDM, Gain +6 dB, Integrator, SDM-SDM, Noise filter, SDM-PCM) | http | no live setters |
+| DSD sources: skip the source cleanup filter | http | field `sdm_nocleanup` → `<engine sdm_nocleanup>` (readme §1.2), HQPlayer 6.3 only. No live setter. The file leaves the attribute out until it is set, so only the `/config` page says whether the daemon has the setting |
 
 ## Volume
 

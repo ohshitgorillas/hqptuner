@@ -70,6 +70,7 @@ def write_targets() -> set[str]:
     return (
         set(presetconf.FIELD_MAP)
         | set(presetconf.LOCAL_BACKEND_MAP)
+        | set(presetconf.NEWER_DAEMON_MAP)
         | set(matrixconf.PLUGIN_MAP)
         | {
             presetconf.NET_DEVICE,

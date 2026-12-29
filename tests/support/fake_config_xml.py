@@ -44,6 +44,13 @@ def _ringlimit_attr(st: dict[str, Any]) -> str:
     return "" if ringlimit is None else f' ringlimit="{ringlimit}"'
 
 
+def _nocleanup_attr(st: dict[str, Any]) -> str:
+    """The 6.3 ``sdm_nocleanup`` on ``<engine>``, rendered only while state holds
+    one: 6.3 leaves the attribute out of the file until it is set."""
+    nocleanup = st.get("sdm_nocleanup")
+    return "" if nocleanup is None else f' sdm_nocleanup="{nocleanup}"'
+
+
 def cfg_xml(st: dict[str, Any]) -> bytes:
     """The working hqplayerd.xml a /backup would carry, rendered from state."""
     net_addr, _, net_dev = st["net_device"].partition("/")
@@ -80,7 +87,7 @@ def cfg_xml(st: dict[str, Any]) -> bytes:
         # every attribute it holds, so a fake that dropped these two would report a
         # correctly written setting as one that never landed.
         f'cuda_cdev="{st["cuda_cdev"]}" ecores="{st["ecores"]}" '
-        f'cuda="{st["cuda"]}" multicore="{st["multicore"]}" nblocks="{st["nblocks"]}">'
+        f'cuda="{st["cuda"]}" multicore="{st["multicore"]}" nblocks="{st["nblocks"]}"{_nocleanup_attr(st)}>'
         # <defaults samplerate/bitrate> are the per-family RATE LIMITS, a
         # different slot from <pcm samplerate>/<sdm bitrate> above
         # (settings-classification.md) — rendered from their own state keys
@@ -339,6 +346,8 @@ def adopt_cfg(st: dict[str, Any], xml: bytes) -> None:
     ipv6 = elem_attr(xml, "network", "ipv6")
     if ipv6 is not None:
         st["net_ipv6"] = ipv6 == "1"
+    # adopted as absent when the file has none, like ringlimit
+    st["sdm_nocleanup"] = elem_attr(xml, "engine", "sdm_nocleanup")
     interface = elem_attr(xml, "upnp", "interface")
     st["upnp_interface"] = "" if interface is None else interface
     _adopt_net_device(st, xml)
