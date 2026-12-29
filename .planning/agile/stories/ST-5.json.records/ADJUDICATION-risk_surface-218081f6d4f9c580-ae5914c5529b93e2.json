@@ -1,0 +1,21 @@
+{
+  "phase": "agile/sprints/3/sprint.json",
+  "story": "agile/stories/ST-5.json",
+  "trigger": "risk_surface",
+  "discriminator": "218081f6d4f9c580-ae5914c5529b93e2",
+  "round": 1,
+  "base": "218081f6d4f9c5806fa75532d71e2b030cf8ec19",
+  "head": "ae5914c5529b93e205164d4980774ca44d96a09f",
+  "base_id": "218081f6d4f9c5806fa75532d71e2b030cf8ec19",
+  "head_id": "ae5914c5529b93e205164d4980774ca44d96a09f",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-6"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": []
+}
