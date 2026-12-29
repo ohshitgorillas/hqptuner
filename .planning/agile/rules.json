@@ -1,0 +1,14 @@
+{
+  "rules": [
+    {
+      "text": "An acceptance line names the test file or test to run, and leaves the whole suite to the `make check` line.",
+      "sprint": 3,
+      "lesson": 1,
+      "repeats": {
+        "sprint": 2,
+        "lesson": 2
+      },
+      "commit": "8bfbef78a5f0b57998820008a5247925981aa727"
+    }
+  ]
+}

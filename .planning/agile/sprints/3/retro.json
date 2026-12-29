@@ -1,0 +1,141 @@
+{
+  "sprint": 3,
+  "evidence": {
+    "sprint": 3,
+    "outcome": "accepted",
+    "stories": [
+      {
+        "id": "ST-5",
+        "status": "done",
+        "held": "",
+        "no_commit": false,
+        "acceptance": {
+          "lines": [
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a Mac, POST /api/restore with a settings backup sends the backup's /config values as POST /config and its matrix as POST /matrix, and makes no POST /restore",
+              "ruling": "pass",
+              "showed": "Ran the restore tests by name (six files and one audit case) with `scripts/gate.sh .venv/bin/pytest -m \"not live\" -v --no-cov ...` at ae5914c5: exit=0, 51 passed. tests/api/surface/test_restore_mac.py::test_mac_restore_posts_the_backups_settings_and_then_its_matrix passed for an archive, an archive made with a profile active and a bare config. It uploads through POST /api/restore and asserts that the fake Mac daemon's whole list of POSTs equals [(\"/config\", fft_size 4096, None), (\"/matrix\", None, the backup's second row)]. The fake records every POST in arrival order, unknown paths included, so a POST /restore would break the equality. The route branches on archivesource.is_mac to maclane.restore, which calls macload.send_config. The unfiltered command was not run whole: it includes the browser tests, and the suite was run once, as make check."
+            },
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where on a non-Mac daemon, POST /api/restore still sends POST /restore",
+              "ruling": "pass",
+              "showed": "In the same named run (exit=0, 51 passed), tests/api/surface/test_restore_members.py::test_an_archive_shaped_like_the_daemons_own_backup_is_restored and ::test_an_archive_with_a_preset_active_working_config_is_restored passed. Each uploads an archive to POST /api/restore against the non-Mac fake daemon and asserts _restore_attempts == 1, a counter the fake raises only when a POST /restore arrives. That test file and tests/support/fake_http.py are unchanged across the story's commit range. In the route, a daemon that is not a Mac still goes to settle.restore and then await_ready with the upload's bytes."
+            },
+            {
+              "line": "`scripts/gate.sh make check` passes",
+              "ruling": "pass",
+              "showed": "Ran `scripts/gate.sh make check` once at ae5914c5: exit=0 in 65 s, log /tmp/gate-make-1THKqwOU.log. The log shows 4062 Python tests passed with 184 deselected (live and e2e, which this target leaves out), and JS coverage of 96.47% lines and 90.38% branches. HEAD is still that commit and tree-check lists no uncommitted change, so the run was not repeated when the acceptance list changed."
+            }
+          ],
+          "paired": true,
+          "result_text": ""
+        },
+        "commits": 5,
+        "commits_unread": "",
+        "findings": {
+          "own": {
+            "refuted": 0,
+            "fixed": 1,
+            "survived": 0,
+            "open": 0,
+            "advisory": 0
+          },
+          "other_sprints": {
+            "refuted": 0,
+            "fixed": 0,
+            "survived": 0,
+            "open": 0,
+            "advisory": 0
+          }
+        }
+      },
+      {
+        "id": "ST-6",
+        "status": "done",
+        "held": "",
+        "no_commit": false,
+        "acceptance": {
+          "lines": [
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where a daemon config with sdm_nocleanup=\"1\" shows the setting on, and a change to it is written as engine sdm_nocleanup",
+              "ruling": "pass",
+              "showed": "Ran scripts/gate.sh .venv/bin/pytest -m \"not live\" -q on tests/apply/newer_daemon and tests/presets/test_sdm_nocleanup_presets.py: exit 0, 38 passed. In tests/apply/newer_daemon/test_sdm_nocleanup.py, test_the_setting_reads_as_the_config_file_has_it[on] reads \"1\" from GET /api/config with the fake's <engine> holding sdm_nocleanup=\"1\". test_an_applied_change_lands_in_the_daemons_config stages and applies \"0\" over \"1\" and \"1\" over no attribute; the fake adopts its value only from the uploaded XML's <engine sdm_nocleanup>, and it holds the staged value afterwards. The \"6.3-0\" cases of the leftover-edit test read \"0\" directly off <engine> in the uploaded archive."
+            },
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where a preset saved with sdm_nocleanup set restores it",
+              "ruling": "pass",
+              "showed": "Same run, exit 0. In tests/presets/test_sdm_nocleanup_presets.py, test_a_preset_saved_with_it_on_switches_it_back_on saves a preset while the fake holds \"1\", sets the fake to \"0\", loads the preset, and the fake holds \"1\". test_a_load_uploads_the_attribute_only_to_a_daemon_that_has_it[6.3-1-...] reads \"1\" in both hqplayerd.xml and data/cfgs/Kept.xml of the uploaded archive."
+            },
+            {
+              "line": "`scripts/gate.sh .venv/bin/pytest -m \"not live\" -q` passes a test where a daemon config without the sdm_nocleanup attribute (HQPlayer 6.2) is saved with no sdm_nocleanup attribute",
+              "ruling": "pass",
+              "showed": "Same run, exit 0. In tests/apply/newer_daemon/test_sdm_nocleanup.py, the 6.2 case of test_a_saved_preset_holds_the_attribute_only_where_the_daemon_has_it finds no attribute in the stored preset, and the 6.2 case of test_applying_another_setting_uploads_the_attribute_only_where_the_daemon_has_it finds none in the uploaded hqplayerd.xml. Both have a 6.3 case that finds \"1\"."
+            },
+            {
+              "line": "`scripts/gate.sh npm test` passes a test where the Output tab shows the setting with its owner-approved label",
+              "ruling": "pass",
+              "showed": "package.json's test script is make test-js; npm test -- -n printed the same node --test command that make check runs, so the JS suite was read from the make check log rather than run a second time through npm: 4979 tests, 4979 pass, 0 fail, including ok 2412 test_the_control_reads_as_its_catalog_label. The test file conversioncards-nocleanup.test.js also passed by name, 11 of 11. That test renders Output and compares with schema.sdm_nocleanup.label, not a literal, so the text was checked separately: rendering Output with the sdm_nocleanup box on the form gave <label>Skip HF Filter</label> with a checked checkbox, and without the box gave no such control. The schema and hqptuner/data/settings.json both hold \"Skip HF Filter\", the approved label."
+            },
+            {
+              "line": "`scripts/gate.sh make check` passes",
+              "ruling": "pass",
+              "showed": "Ran scripts/gate.sh make check once, in full: exit=0, log /tmp/gate-make-Erg3xl1j.log. The log shows pytest 4100 passed, 184 deselected, and the JS suite 4979 pass, 0 fail."
+            }
+          ],
+          "paired": true,
+          "result_text": ""
+        },
+        "commits": 6,
+        "commits_unread": "",
+        "findings": {
+          "own": {
+            "refuted": 0,
+            "fixed": 4,
+            "survived": 0,
+            "open": 0,
+            "advisory": 0
+          },
+          "other_sprints": {
+            "refuted": 0,
+            "fixed": 0,
+            "survived": 0,
+            "open": 0,
+            "advisory": 0
+          }
+        }
+      }
+    ],
+    "sprint_findings": {
+      "refuted": 0,
+      "fixed": 0,
+      "survived": 0,
+      "open": 0,
+      "advisory": 0
+    },
+    "sent_back": null,
+    "unreadable": []
+  },
+  "went_well": [
+    "Both stories passed every acceptance line, and neither went back.",
+    "All 5 findings were fixed, with none left open.",
+    "The Mac restore test compares the daemon's whole POST list, so one test proves both what is sent and that `/restore` is not."
+  ],
+  "do_better": [
+    "Five acceptance lines named the whole offline suite for one behavior, so the checks ran named tests instead of the command as written.",
+    "The approved label needed a separate check, because its test compares with the schema and not the approved text."
+  ],
+  "change_next": [
+    {
+      "line": "An acceptance line names the test file or test to run, and leaves the whole suite to the `make check` line.",
+      "item": "BL-9",
+      "repeats": {
+        "sprint": 2,
+        "lesson": 2
+      }
+    },
+    {
+      "line": "An acceptance line about approved copy quotes the exact text, and its check compares with that text.",
+      "item": "BL-10"
+    }
+  ]
+}
