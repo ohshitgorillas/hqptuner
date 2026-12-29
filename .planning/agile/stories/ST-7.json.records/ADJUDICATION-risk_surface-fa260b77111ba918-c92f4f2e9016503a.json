@@ -1,0 +1,35 @@
+{
+  "phase": "agile/sprints/4/sprint.json",
+  "story": "agile/stories/ST-7.json",
+  "trigger": "risk_surface",
+  "discriminator": "fa260b77111ba918-c92f4f2e9016503a",
+  "round": 1,
+  "base": "fa260b77111ba9187a8f1dd2fa58d0c5726cccc8",
+  "head": "c92f4f2e9016503a90e0666a3b6305e93d74c718",
+  "base_id": "fa260b77111ba9187a8f1dd2fa58d0c5726cccc8",
+  "head_id": "c92f4f2e9016503a90e0666a3b6305e93d74c718",
+  "voices": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-6"
+    }
+  ],
+  "citations": {
+    "checked": true
+  },
+  "entries": [
+    {
+      "voice": "claude-subagent",
+      "model": "claude-opus-5-6",
+      "file": "hqptuner/presets/maclane.py",
+      "line": 76,
+      "severity": "medium",
+      "claim": "The preview resolves the CoreAudio device against the page's list once, server-side, and returns \"\" when it is not listed. The browser never refetches a preview, so the missing-device alert's own remedy ('Power the device on, then Rescan devices') cannot clear it. `refreshDevices()` (hqptuner/static/store/sync.js:104) re-pulls enumerations, config, matrix and pending only. `previewConfig` is set only in `previewPreset` (hqptuner/static/store/actions.js:216), and `previewedValue` (hqptuner/static/store/resolve.js:169) returns the frozen \"\" ahead of the refreshed form. This breaks the alert's documented behavior. It also differs from the network, ALSA and Windows previews, which carry the saved value, so it matches an option once the rescan lists the device. Found by reading the code; not run.",
+      "failure_scenario": "On a Mac daemon, preset 'Lounge' names a DAC that is switched off. The user picks Lounge. GET /api/preset/Lounge returns coreaudio_device=\"\", so the Output tab shows a blank device and the 'No output device for the CoreAudio backend' alert. The user powers the DAC on and clicks Rescan devices, as told. /api/config now lists the DAC, but `effective('coreaudio_device')` is still \"\" from the old preview. `deviceMissing` therefore stays true: the alert stands and the select stays blank until the user leaves the preset and picks it again, or applies it. The same freeze applies to a device whose id changes on a rescan during the preview: the previewed id then matches no option, or another device's.",
+      "ruling": "survived",
+      "convergent": false,
+      "base_id": "fa260b77111ba9187a8f1dd2fa58d0c5726cccc8",
+      "head_id": "c92f4f2e9016503a90e0666a3b6305e93d74c718"
+    }
+  ]
+}

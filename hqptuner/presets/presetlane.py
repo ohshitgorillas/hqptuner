@@ -135,7 +135,7 @@ async def read(mgr: ConnectionManager, name: str) -> dict[str, str]:
     """
     if not name:
         return dict(mgr.readings.file_config or await fileconfig.load_file_config(mgr))
-    return presetconf.read_config(mgr.presetops.store.read(name))
+    return maclane.previewed(mgr, mgr.presetops.store.read(name))
 
 
 async def current_page(mgr: ConnectionManager) -> ConfigForm | None:

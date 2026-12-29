@@ -26,6 +26,8 @@ const TAB_KEYS = {
     ...["alsa", "asio", "wasapi"].flatMap((backend) =>
       ["device", "bits", "dop", "anydsd", "offset", "period"].map((setting) => `${backend}_${setting}`),
     ),
+    // no buffer time on a Mac daemon
+    ...["device", "bits", "dop", "anydsd", "offset"].map((setting) => `coreaudio_${setting}`),
     "net_device",
     "net_bits",
     "net_dop",

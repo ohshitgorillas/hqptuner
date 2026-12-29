@@ -302,6 +302,58 @@ test("test_combo_names_every_windows_backend_that_has_no_device", async () => {
   assert.deepEqual(String(alertBackends(tab())).split(" "), ["asio", "wasapi", "network"]);
 });
 
+// --- a Mac daemon's local backend ---------------------------------------------
+// A Mac daemon's form carries five `coreaudio_*` fields where a Linux one carries
+// the ALSA section's six: it has no buffer time.
+
+const COREAUDIO = "coreaudio-backend";
+const COREAUDIO_DEVICES = [
+  { value: "83", label: "MacBook Pro Speakers" },
+  { value: "110", label: "iPhone Microphone" },
+];
+const MAC = {
+  coreaudio_device: { value: "83", options: COREAUDIO_DEVICES },
+  coreaudio_offset: "0",
+  coreaudio_bits: "24",
+  coreaudio_dop: false,
+  coreaudio_anydsd: false,
+  net_device: netDev("naa:1"),
+};
+
+// The schema key of every field a card renders, off each one's `data-k`.
+/** @param {string} frag */
+const fieldKeys = (frag) =>
+  elements(frag)
+    .map((el) => attr(el, "data-k"))
+    .filter((key) => key !== undefined);
+
+test("test_the_coreaudio_section_holds_exactly_the_five_settings_of_the_mac_form", async () => {
+  await reset({ cfg: { backend: "coreaudio", ...MAC } });
+  assert.deepEqual(fieldKeys(section(tab(), COREAUDIO)).sort(), [
+    "coreaudio_anydsd",
+    "coreaudio_bits",
+    "coreaudio_device",
+    "coreaudio_dop",
+    "coreaudio_offset",
+  ]);
+});
+
+test("test_a_mac_form_renders_no_alsa_section", async () => {
+  await reset({ cfg: { backend: "coreaudio", ...MAC } });
+  assert.equal(cardHeadAt(tab(), ALSA), -1);
+});
+
+for (const [backend, state] of [
+  ["coreaudio", "open"],
+  ["combo", "open"],
+  ["network", "closed"],
+]) {
+  test(`test_the_coreaudio_section_is_${state}_for_the_${backend}_backend`, async () => {
+    await reset({ cfg: { backend, ...MAC } });
+    assert.equal(stateOf(tab(), COREAUDIO), state);
+  });
+}
+
 // The rescan control, by its own `data-testid` — the words on the button are
 // owner copy (docs/testing.md rule 9). Both backend sections render one, so the
 // case reads the ALSA section's own fragment rather than the whole tab.

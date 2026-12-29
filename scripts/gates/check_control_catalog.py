@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Gate: the control catalog agrees across the three tables that describe it.
+"""Gate: the control catalog agrees across the tables that describe it.
 
 One knob is spelled out in three places, and nothing else checks that they
 still agree:
 
 - ``static/store/schema.js`` — UI key -> widget, lane, and the form field it writes
-- ``conf/presetconf.py`` FIELD_MAP / PLUGIN_MAP — form field -> XML element + attribute
+- ``conf/presetconf.py`` FIELD_MAP / PLUGIN_MAP — form field -> XML element + attribute;
+  ``conf/mac/macform.py`` FORM_ONLY is the same table for the fields only a Mac daemon has
 - ``data/settings.json`` — label and tooltip prose, keyed by tab group
 
 Adding or renaming a control touches three files. Miss one and nothing fails:
@@ -33,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from hqptuner.conf import fixedvol, matrixconf, matrixprofiles, presetconf
+from hqptuner.conf.mac import macform
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 SCHEMA_JS = ROOT / "hqptuner" / "static" / "store" / "schema.js"
@@ -71,6 +73,7 @@ def write_targets() -> set[str]:
         set(presetconf.FIELD_MAP)
         | set(presetconf.LOCAL_BACKEND_MAP)
         | set(presetconf.NEWER_DAEMON_MAP)
+        | set(macform.FORM_ONLY)
         | set(matrixconf.PLUGIN_MAP)
         | {
             presetconf.NET_DEVICE,
@@ -114,9 +117,9 @@ def check_tooltips(schema: Schema, settings: Settings) -> list[str]:
 
 
 def check_write_path(schema: Schema, targets: set[str]) -> list[str]:
-    """Every persistent control writes a field presetconf can locate in the XML."""
+    """Every persistent control writes a field presetconf or macform can locate in the XML."""
     return [
-        f"{key}: http field {entry.get('field')!r} has no XML target in presetconf"
+        f"{key}: http field {entry.get('field')!r} has no XML target in presetconf or macform"
         for key, entry in schema.items()
         if entry.get("lane") == "http" and entry.get("field") not in targets
     ]
@@ -157,7 +160,7 @@ def main() -> int:
     report("prose with no control (informational)", orphan_prose(schema, settings))
 
     if problems:
-        print(f"\n{len(problems)} catalog disagreement(s) across schema.js, presetconf.py and settings.json.")
+        print(f"\n{len(problems)} catalog disagreement(s) across schema.js, presetconf.py, macform.py, settings.json.")
     return 1 if problems else 0
 
 

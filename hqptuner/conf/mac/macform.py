@@ -38,7 +38,7 @@ _OTHER_BACKENDS = ("alsa_", "asio_", "wasapi_")
 _NO_DEVICE = frozenset({"", "/"})
 
 #: Page field -> (element tag, attribute), for the fields only the Mac page has (readme §1.2, §1.3.4).
-_FORM_ONLY: dict[str, tuple[str, str]] = {
+FORM_ONLY: dict[str, tuple[str, str]] = {
     "multicore": ("engine", "multicore"),
     "ecores": ("engine", "ecores"),
     "lpcores": ("engine", "lpcores"),
@@ -109,7 +109,7 @@ def _control(el: Tag) -> PageControl:
 def read_fields(xml: bytes) -> dict[str, str]:
     """Return every page field ``xml`` has a value for, beside the other fields ``presetconf.read_config`` reads."""
     fields = presetconf.read_config(xml)
-    for name, (tag, attribute) in _FORM_ONLY.items():
+    for name, (tag, attribute) in FORM_ONLY.items():
         element = find_element(xml, tag)
         value = get_attr(element.group(0), attribute) if element is not None else None
         if value is not None:
@@ -119,8 +119,8 @@ def read_fields(xml: bytes) -> dict[str, str]:
 
 def edited_fields(xml: bytes, edits: Mapping[str, str]) -> dict[str, str]:
     """Return ``read_fields`` of ``xml`` with ``edits`` applied, each meaning what it means to a restore."""
-    form_only = {field: value for field, value in edits.items() if field in _FORM_ONLY}
-    shared = {field: value for field, value in edits.items() if field not in _FORM_ONLY}
+    form_only = {field: value for field, value in edits.items() if field in FORM_ONLY}
+    shared = {field: value for field, value in edits.items() if field not in FORM_ONLY}
     return {**read_fields(presetconf.apply_edits(xml, shared)), **form_only}
 
 
@@ -140,7 +140,7 @@ def whole_config(xml: bytes, boxes: Collection[str]) -> dict[str, str]:
     ``boxes`` are the page's checkboxes: one ``xml`` leaves out is off, and one no field is known for keeps what the
     page renders. The ``/matrix`` page's fields are not part of it, nor is the list of saved matrix profiles.
     """
-    known = presetconf.FIELD_MAP.keys() | presetconf.NEWER_DAEMON_MAP.keys() | _FORM_ONLY.keys()
+    known = presetconf.FIELD_MAP.keys() | presetconf.NEWER_DAEMON_MAP.keys() | FORM_ONLY.keys()
     elsewhere = presetconf.MATRIX_PAGE_NAME.keys() | {MATRIX_PIPELINES, MATRIX_PROFILES}
     said = {
         name: value
