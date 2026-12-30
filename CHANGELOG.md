@@ -4,6 +4,8 @@ Notable changes to HQPTuner. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+## [1.21.1] — 2026-12-29
+
 ### Changed
 
 - **CoreAudio and WASAPI now have DoP forced** when in SDM output mode to prevent fallbacks to PCM.
