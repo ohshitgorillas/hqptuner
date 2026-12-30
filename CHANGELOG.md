@@ -4,6 +4,8 @@ Notable changes to HQPTuner. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+## [1.21.0] — 2026-12-29
+
 ### Added
 
 - **Support for HQPlayer 6.3's new high-frequency filters**, 18k in linear and minimum phase and 20k in minimum phase.
