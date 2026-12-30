@@ -15,6 +15,7 @@ import { config } from "../signals.js";
 import { effective } from "../resolve.js";
 import { edit } from "../actions.js";
 import { schema } from "../schema.js";
+import { dopOnly } from "../schema/gray.js";
 import { TWIN_44K, DSD_RATES } from "../schema/options.js";
 import { fieldOf } from "../ui/backends.js";
 import { truthy } from "../../lib/coerce.js";
@@ -123,14 +124,16 @@ export function grayRatesByDevice(options, family) {
 // Whether SDM is reachable at all, and why not when it isn't. Selecting a mode
 // the device cannot do is symptom 2 of this feature: the daemon accepted it and
 // silently played PCM, with nothing anywhere saying why.
+// A DoP-only backend with its DoP switch off needs no announcement to answer:
+// it has no other DSD path, whatever the device.
+const NO_DSD_PATH = "This device has no DSD path — turn on DSD over PCM (DoP) to reach one.";
 function sdmReason() {
+  if (dopOnly(backend()) && !dopOn()) return NO_DSD_PATH;
   const caps = deviceCaps.value;
   if (!caps) return "";
   const reachable = DSD_RATES.some((o) => dsdReachable(caps, o.value));
   if (reachable) return "";
-  return dopOn()
-    ? "This device cannot carry any DSD rate."
-    : "This device has no DSD path — turn on DSD over PCM (DoP) to reach one.";
+  return dopOn() ? "This device cannot carry any DSD rate." : NO_DSD_PATH;
 }
 
 // --- falling back off an unreachable selection -------------------------------
@@ -203,9 +206,10 @@ function correctMode() {
 
 effect(() => {
   const caps = deviceCaps.value;
-  if (!caps) return;
-  correctRate(caps, "pcm");
-  correctRate(caps, "sdm");
+  if (caps) {
+    correctRate(caps, "pcm");
+    correctRate(caps, "sdm");
+  }
   correctMode();
 });
 
