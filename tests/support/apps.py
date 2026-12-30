@@ -148,7 +148,7 @@ async def _reap(before: set[asyncio.Task[object]]) -> None:
     await asyncio.gather(*left, return_exceptions=True)
 
 
-async def _start(running: contextlib.AbstractAsyncContextManager[None]) -> set[asyncio.Task[object]]:
+async def _start(running: contextlib.AbstractAsyncContextManager[object]) -> set[asyncio.Task[object]]:
     """Enter ``running`` and return the tasks the loop held before it, reaping what it started if it fails."""
     before = asyncio.all_tasks()
     try:
