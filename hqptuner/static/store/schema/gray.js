@@ -15,6 +15,28 @@ export const isSdm = (/** @type {GrayCtx} */ ctx) => (inMode(ctx, "sdm") ? "Only
 /** Grays an SDM-only control while the staged output mode is PCM. */
 export const isPcm = (/** @type {GrayCtx} */ ctx) => (inMode(ctx, "pcm") ? "Only relevant to SDM output mode." : "");
 
+// The local backends that carry DSD only inside a DoP stream, by the name the
+// lock's caption gives them. ASIO has a DSD path of its own and is not one.
+/** @type {Record<string, string>} */
+const DOP_ONLY = { wasapi: "WASAPI", coreaudio: "CoreAudio" };
+/**
+ * Whether a backend carries DSD only inside a DoP stream.
+ * @param {string} backend the backend's wire value
+ * @returns {boolean}
+ */
+export const dopOnly = (backend) => backend in DOP_ONLY;
+/**
+ * Holds a DoP-only backend's DoP switch in place while that backend is selected
+ * and the staged output mode is SDM. Leaving SDM frees it, so the lock never
+ * traps: SDM in turn grays while the switch is off (store/narrow/devicecaps.js).
+ * @param {string} prefix the backend's wire value
+ * @returns {(ctx: GrayCtx) => string}
+ */
+export const dopLocked = (prefix) => (ctx) =>
+  dopOnly(prefix) && String(ctx.effective("backend")) === prefix && inMode(ctx, "sdm")
+    ? `${DOP_ONLY[prefix]} only supports DSD output over DoP.`
+    : "";
+
 /**
  * DirectSDM "will disable volume control and set PCM volume to fixed -3 dBFS
  * value" (manual §4.5). Every persistent control that sets a volume level is

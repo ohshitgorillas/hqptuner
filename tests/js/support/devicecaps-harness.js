@@ -120,6 +120,9 @@ export const tick = async () => {
 // running-config layer is the truth for controls whose edits go out live, and
 // liverate.test.js seeds the rate pair the same way.
 //
+// `local` adds the form fields of a local backend other than ALSA, the device
+// and the DoP switch a Windows or Mac daemon's form carries.
+//
 // The buffer is cleared BEFORE the fixture payload lands, never after: the
 // fall-back correction is an effect on the capability and the current values,
 // so a discard afterwards would wipe the very thing those cases measure.
@@ -138,6 +141,7 @@ export const tick = async () => {
  *   pcmRate?: string,
  *   sdmRate?: string,
  *   mode?: string,
+ *   local?: { name: string, value: string | boolean }[],
  * }} [fixture]
  * @returns {Promise<import("./wire/wire.js").StagingWire>}
  */
@@ -151,6 +155,7 @@ export async function reset({
   pcmRate,
   sdmRate,
   mode,
+  local = [],
 } = {}) {
   const w = stagingWire();
   config.value = { fields: [], file: {}, active: "", profiles: null, device_caps: null };
@@ -162,6 +167,7 @@ export async function reset({
     { name: "alsa_device", value: alsaDevice },
     { name: "net_dop", value: netDop },
     { name: "alsa_dop", value: alsaDop },
+    ...local,
   ];
   /** @type {Record<string, string>} */
   const file = {};

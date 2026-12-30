@@ -4,6 +4,10 @@ Notable changes to HQPTuner. Format follows [Keep a Changelog](https://keepachan
 
 ## [Unreleased]
 
+### Changed
+
+- **SDM output over CoreAudio now requires DoP.** The DSD support switch stays on DoP while the output mode is SDM.
+
 ## [1.21.0] — 2026-12-29
 
 ### Added

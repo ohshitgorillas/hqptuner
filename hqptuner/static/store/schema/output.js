@@ -1,6 +1,6 @@
 // Control catalog, Output group. Assembled into `schema` by store/schema.js.
 
-import { isPcm, isSdm } from "./gray.js";
+import { dopLocked, isPcm, isSdm } from "./gray.js";
 import { DISCOVERY, DSD_RATE_FAMILIES, DSD_RATES, DSD_TRANSPORT, MODES, PCM_RATES } from "./options.js";
 
 // The settings of a local output backend. ALSA on a Linux daemon, ASIO and
@@ -88,7 +88,9 @@ function localDsd(prefix) {
       // SDM grays until it is on (store/narrow/devicecaps.js) — graying it in PCM
       // too locks the user out of DSD entirely, with both controls pointing at
       // each other. Same reasoning as volume min/max under a bypassed volume:
-      // never gray the one control that escapes the state.
+      // never gray the one control that escapes the state. The one lock it does
+      // take, on a DoP-only backend in SDM, is escaped through the mode instead.
+      grayWhen: dopLocked(prefix),
     },
     [`${prefix}_anydsd`]: {
       label: "DSD rates",
